@@ -1,12 +1,29 @@
 A7R3A 拓展菜单
-版本：V2.00 正式版（2026-12-19）
+版本：V2.01 修复版（2026-12-20）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：纯 RAM 注入 · 低风险 · 未固化（不写 Flash，拔电池即完全恢复）
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-19（V2.00 正式版）
+日期：2026-12-20（V2.01 修复版）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+
+V2.01（2026-12-20，修复版）—— FAT SD 卡 LUT 包枚举修复
+  一、修复
+  - 根因：V2.00 移植上游 v3.2 时，a7r3_lut.c 的 PrFILE2 find-info 状态缓冲区
+    由 V1.80 使用的 2112 字节退回 128 字节；在 FAT 卡上 fsnext 无法继续枚举，
+    刷新 SD 卡 LUT 包时只发现第一个 .bin。
+  - 修复：tools/port_patches_latest.py 增加回归补丁，恢复 g_find_info[2112]；
+    build.ps1 重新生成 addon_lut.so。启动仍不自动扫 SD。
+  - 刷新后“切换 LUT 包”会列出全部发现的包。上游 v3.2 的 LUT 为逐包加载；
+    V1.80 的“全部”合并目录未在本版恢复，README 与 LUT-PACKS.md 已按实际
+    行为修正。
+  二、产物
+  - addon_lut.so 1,281,988 B，SHA-256
+    81a831e8ebb99914524302cd609af1eb98aa2d4403ae40c75d630350b79705be
+  - a7r3_fl4_r3a.ko 未变：45,128 B，SHA-256
+    7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888
+  - 内核模块与 V2.00 相同；两个上游项目的署名、版本与 GPL-3.0 声明不变。
 
 V2.00（2026-12-19，正式版）—— 上游 v3.2 原生 Tab7 菜单移植 + 新 FL4 内核 ABI
   一、两个上游项目（均须保留署名）

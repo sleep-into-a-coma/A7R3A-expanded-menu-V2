@@ -1,6 +1,6 @@
 # Licenses, upstream projects, and component inventory
 
-A7R3A 拓展菜单 V2.00 is an independent, unofficial open-source project for
+A7R3A 拓展菜单 V2.01 is an independent, unofficial open-source project for
 ILCE-7RM3A (fw 1.00 / build `37161_01.2021032401`). It is not affiliated with or
 endorsed by Sony, Kevin2651486613, or 1219864497a-tech.
 
@@ -19,7 +19,7 @@ Current source repository:
   calibration, video and configuration modules.
 - The A7R3A V1.80 project supplied the ILCE-7RM3A offset tables, RAM-injection
   chain, driver automation, and the original R3A LUT/WiFi/BULB14/STAPLE/LUT-view
-  work extended by V2.00.
+  work extended by V2.00 and V2.01.
 - See [NOTICE.md](NOTICE.md) for the full upstream attribution and third-party
   notices.
 
@@ -34,7 +34,7 @@ this repository and in the source release.
 The original A7R3A V1.80 port files and injection tooling were historically
 offered under the MIT License; those original permissions remain available under
 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt). This does not remove or replace
-the GPL-3.0 obligations on the combined V2.00 work. Third-party components remain
+  the GPL-3.0 obligations on the combined V2.00/V2.01 work. Third-party components remain
 under their own licenses listed below.
 
 ## Component inventory
@@ -44,7 +44,7 @@ under their own licenses listed below.
 | `dist/addon_lut.so`, `build.ps1` output, `local/`, `tools/*latest*.py`, and `vendor/upstream-src/` | GPL-3.0 as a combined work. `vendor/upstream-src/` is a modified copy of the Kevin2651486613 v3.2 tree; upstream copyrights remain with their authors. |
 | `dist/a7r3_fl4_r3a.ko`, `prebuilt/a7r3_fl4_r3a.ko`, `kmod/fl4/` | GPL-3.0 in this distribution; the module metadata declares `license=GPL`. Portions originating from the A7R3A FL4 port carry MIT notices and remain available under MIT. |
 | `host/` injection tools, Windows driver helpers, `tools/` helper scripts | Original A7R3A tooling is MIT unless a file says otherwise. `host/gen_dual_hud_payload.py` is a GPL-3.0 clean-room generator for a runtime payload generated from the user's camera. |
-| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.00 artifacts are the two files in `dist/`. |
+| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.01 artifacts are the two files in `dist/`. |
 | `lut/*.bin` (6 packs, 60 looks) | GPL-3.0, byte-identical copies from [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit) `prebuilt/lut/`, which took them from [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT). See `lut/NOTICE.md`, `docs/LUT-PACKS.md`. |
 | `vendor/upstream-src/modules/a7r3_lut_view_font.h`, `vendor/upstream-src/modules/a7r3_display_cal_font.h` | Glyph bitmaps generated from Source Han Sans SC under SIL OFL-1.1 by the scripts in `tools/`; copyright 2014-2025 Adobe and Source Han Sans contributors. Full license: [licenses/SourceHanSans-OFL.txt](licenses/SourceHanSans-OFL.txt). |
 | `.toolchain/` | Bundled third-party Python dependencies; each retains its own license in the corresponding `*.dist-info/licenses/` directory (pyusb, pycryptodome, cffi, cryptography, keystone-engine, libusb-package, Pillow, etc.). |

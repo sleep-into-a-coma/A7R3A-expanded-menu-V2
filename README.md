@@ -1,4 +1,4 @@
-# A7R3A 拓展菜单 V2.00 正式版
+# A7R3A 拓展菜单 V2.01 修复版
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
 > 其它机型偏移不同，注入器会拒绝注入。  
@@ -7,16 +7,21 @@
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
 
+> **V2.01（2026-12-20，修复版）**：修复 FAT 格式 SD 卡只能枚举第一个 LUT 包的问题
+> （`g_find_info` 在 V2.00 上游 v3.2 移植时从 2112 字节退回 128 字节）。
+> 刷新 SD 卡 LUT 包后，“切换 LUT 包”会列出全部扫描到的包。内核模块未变。
+> 上游 v3.2 的 LUT 菜单为逐包切换，V1.80 的“全部”合并目录未在本版恢复。
+
 ## 两个上游项目
 
-本 V2.00 独立版建立在以下两个上游项目之上，特此明确署名：
+本独立版建立在以下两个上游项目之上，特此明确署名：
 
 1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
    `v3.2-5-g1e1b18d`，commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d`（2026-12-15），GPL-3.0。  
    `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频和配置等模块。
 2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
-   V2.00 沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
+   V2.00/V2.01 沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
 
 旧版 V1.80 文件中的 MIT 声明保存在 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt)；完整来源与第三方素材说明见 [NOTICE.md](NOTICE.md)。本项目为独立第三方修改，与 Sony 及上述两个上游项目均无从属或背书关系。
 
@@ -60,9 +65,9 @@ LUT 影调、相册/实时取景示波器及浮窗性能/残留/伪色、长按�
 - **双显**：运行时载荷由注入器在本机从相机的 `viewStlrec.uxc`（或用户自备副本）只读生成，**不入库、不随发布包分发**；生成失败时“水平仪 + 直方图同显”保持置灰。
 - **快门音效**：R3A 上 6 个 `ObjSystemSound` 挂起/恢复槽位未解析并已强制置 0，因此不会挂起原厂快门音；自定义 ADF 音效仍可用。
 - **5GHz WiFi**：仅旧版六档信道切换；上游 v3.2 的 SDIO 聚合/高清图传增强未移植。
-- **LUT**：正式版启动时不自动扫描 SD 卡；在 LUT 设置页点一次 **“刷新 SD 卡 LUT 包”**，会扫描所有已挂载卡并合并包。启动只额外读取 `/tmp_bt` 下的 RAM 包。
+- **LUT**：启动时不自动扫描 SD 卡；在 LUT 设置页点一次 **“刷新 SD 卡 LUT 包”** 会扫描所有已挂载卡，并把发现的全部包列进 **“切换 LUT 包”**。菜单按所选单包生效（上游 v3.2 的逐包切换，不是 V1.80 的“全部”合并目录）。启动时只额外读取 `/tmp_bt` 下的 RAM 包。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
-- **手机注入器**：V2.00 正式包以 Windows 一键注入为准；手机端方案仍参考 [docs/MOBILE-INJECT.md](docs/MOBILE-INJECT.md) 的旧版路线，未同步 V2.00 模块。
+- **手机注入器**：本版仍以 Windows 一键注入为正式支持路线；新的手机 OTG 注入器正在测试，尚未随本菜单仓库发布。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
 > 相机 dmesg 中偶见的 `Unhandled prefetch abort: breakpoint debug exception ...` 是原厂启动过程本身就存在的日志；历史各版本日志中都能看到，与本项目注入无关。
@@ -127,11 +132,11 @@ python tools\gen_lut_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-
 python tools\gen_dcal_font.py   --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### 正式版产物
+### V2.01 产物
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` | 1,281,864 B | `f55a0dde9423ae89fabf51e9442e684564a50beaaf62500d508690d66c3a8331` |
+| `dist/addon_lut.so` | 1,281,988 B | `81a831e8ebb99914524302cd609af1eb98aa2d4403ae40c75d630350b79705be` |
 | `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 45,128 B | `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888` |
 
 `dist/SHA256SUMS.txt` 记录了 `dist/` 中正式文件的完整校验值。构建要求：

@@ -121,6 +121,17 @@ PATCHES = [
     ("modules/a7r3_menu_touch.c",
      "    max_vis = (int)*(const uint8_t *)(popup + VU2_POPUP_MAX_VIS_REL);",
      "    max_vis = 6; /* A7R3A: +0x6300 is not a max-visible count (V1.80 port used 6) */"),
+
+    # PrFILE2 fsfirst/fsnext keeps its continuation state inside the find-info
+    # buffer.  The full A7R3A find state is 2112 bytes (the shutter-sfx scanner
+    # already uses that size).  With the upstream v3.2 128-byte buffer, fsnext
+    # can only enumerate the first *.bin in LUT\ / ZVC\, so only one SD LUT
+    # pack is discovered.  V1.80 fixed this regression; carry it forward.
+    ("modules/a7r3_lut.c",
+     "static uint8_t g_find_info[128] __attribute__((aligned(16)));",
+     "/* A7R3A: PrFILE2 fsnext needs the full 2112-byte find state; 128 bytes\n"
+     " * truncates directory enumeration to the first SD LUT pack (V1.80 fix). */\n"
+     "static uint8_t g_find_info[2112] __attribute__((aligned(16)));"),
 ]
 
 # Old A7R3A build never resolved the ObjSystemSound PM slots (they are local

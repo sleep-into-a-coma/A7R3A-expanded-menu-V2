@@ -5,6 +5,22 @@
 
 ---
 
+## V2.01（2026-12-20，修复版）
+
+**修复 FAT 格式 SD 卡只枚举第一个 LUT 包的问题**
+
+- 根因：V2.00 上游 v3.2 移植把 `build/src/modules/a7r3_lut.c` 的 PrFILE2
+  find-info 缓冲区从 V1.80 使用的 2112 字节改成 128 字节，`fsnext()` 无法继续
+  枚举；刷新 SD 卡 LUT 包时只能发现第一个 `.bin`。
+- 修复：`tools/port_patches_latest.py` 增加回归补丁，恢复
+  `g_find_info[2112]`，并重新构建 `addon_lut.so`。内核模块未变。
+- 刷新后“切换 LUT 包”会列出全部扫描到的包。上游 v3.2 的 LUT 菜单为逐包加载，
+  V1.80 的“全部”合并目录未在本版恢复；README/LUT-PACKS 已按实际行为修正。
+- 产物：`addon_lut.so` 1,281,988 B，SHA-256
+  `81a831e8ebb99914524302cd609af1eb98aa2d4403ae40c75d630350b79705be`；
+  `a7r3_fl4_r3a.ko` 未变（45,128 B，
+  `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888`）。
+
 ## V2.00（2026-12-19，正式版）
 
 **上游 v3.2 原生 Tab7 菜单（4 主页 + 7 二级菜单）+ 新 FL4 内核 ABI；实机验收通过**
