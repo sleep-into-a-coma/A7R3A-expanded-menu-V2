@@ -1,4 +1,4 @@
-/* Shared dynamic LUT ABI (0x7E57..0x7E5E) between a7r3_fl4.ko and a7r3_lut.c. */
+/* Shared dynamic LUT ABI (0x7E57..0x7E61) between a7r3_fl4.ko and a7r3_lut.c. */
 #ifndef A7R3_FL4_ABI_H
 #define A7R3_FL4_ABI_H
 
@@ -7,6 +7,7 @@
 
 #define A7R3_LUT_MAX_DYN_LOOKS  24
 #define A7R3_LUT_VISIBLE_LOOKS  18u
+#define A7R3_LUT_MAX_LOOKS_V2   64u
 #define A7R3_LUT_ID_BYTES       32u
 #define A7R3_LUT_NAME_BYTES     64u
 
@@ -18,6 +19,94 @@
 #define A7R3_LUT_FD_LOAD        0x7E5Cu
 #define A7R3_LUT_FD_APPLY       0x7E5Du
 #define A7R3_LUT_FD_CATALOG     0x7E5Eu
+#define A7R3_LUT_FD_BULB14      0x7E5Fu
+#define A7R3_LUT_FD_ASPECT43    0x7E60u
+#define A7R3_LUT_FD_BANK        0x7E61u
+#define A7R3_LUT_FD_VIDEO       0x7E62u
+#define A7R3_LUT_FD_STAPLE      0x7E63u
+#define A7R3_LUT_FD_LONGEXP     0x7E64u
+
+#define A7R3_LUT_FLAG_MATRIX_MUL   (1u << 1)
+#define A7R3_LUT_FLAG_GAMMA_REL    (1u << 2)
+#define A7R3_LUT_FLAG_PP_ALLOW     (1u << 3)
+#define A7R3_LUT_FLAG_LOG_MATCH    (1u << 4)
+#define A7R3_LUT_FLAG_GAMMA_REL177 (1u << 5)
+
+#define A7R3_LUT_TARGET_SHIFT    8u
+#define A7R3_LUT_TARGET_MASK     (7u << A7R3_LUT_TARGET_SHIFT)
+#define A7R3_LUT_TARGET_STD      0u
+#define A7R3_LUT_TARGET_SLOG2    1u
+#define A7R3_LUT_TARGET_SLOG3    2u
+#define A7R3_LUT_TARGET_HLG      3u
+
+#define A7R3_GAMMA_PROF_CS_STD   0u
+#define A7R3_GAMMA_PROF_REC709   1u
+#define A7R3_GAMMA_PROF_CINE     2u
+#define A7R3_GAMMA_PROF_SLOG2    3u
+#define A7R3_GAMMA_PROF_SLOG3    4u
+#define A7R3_GAMMA_PROF_HLG      5u
+#define A7R3_GAMMA_PROF_UNKNOWN  6u
+
+#define A7R3_LUT_CAP_GAMMA_REL    (1u << 0)
+#define A7R3_LUT_CAP_PP_ALLOW     (1u << 1)
+#define A7R3_LUT_CAP_PROF_MATCH   (1u << 2)
+#define A7R3_LUT_CAP_GAMMA_REL177 (1u << 3)
+
+#define A7R3_LUT_BANK_CMD_PROBE  0u
+#define A7R3_LUT_BANK_CMD_OFF    1u
+#define A7R3_LUT_BANK_CMD_CAPS   2u
+#define A7R3_LUT_BANK_CMD_STATUS 3u
+
+#define A7R3_BULB14_CMD_OFF     0u
+#define A7R3_BULB14_CMD_ON      1u
+#define A7R3_BULB14_CMD_QUERY   2u
+
+#define A7R3_ASPECT43_CMD_OFF   0u
+#define A7R3_ASPECT43_CMD_ON    1u
+#define A7R3_ASPECT43_CMD_QUERY 2u
+
+#define A7R3_STAPLE_CMD_OFF     0u
+#define A7R3_STAPLE_CMD_ON      1u
+#define A7R3_STAPLE_CMD_QUERY   2u
+#define A7R3_STAPLE_CMD_HITS    3u
+
+#define A7R3_LEXP_KCMD_OFF       0u
+#define A7R3_LEXP_KCMD_BLOCK_OFF 1u /* patches 0x638d1b94: skips body S2_OFF (release, msg[9]=0) */
+#define A7R3_LEXP_KCMD_BLOCK_ON  2u /* patches 0x638d1c36: skips body S2_ON (press, msg[9]=1) */
+#define A7R3_LEXP_KCMD_QUERY     3u
+
+#define A7R3_VID_CMD_QUERY      0u
+#define A7R3_VID_CMD_SET        1u
+#define A7R3_VID_CMD_UNHOOK     2u
+#define A7R3_VID_CMD_HEVC_STATE 3u /* query: 1 if last encoder config was converted to HEVC */
+#define A7R3_VID_CMD_NR_QUERY   4u /* query: 0=clean unhooked, 1=NR hooked, <0=mismatch */
+
+#define A7R3_VID_MAGIC          0x56494431u /* 'VID1' */
+#define A7R3_VID_FLAG_ENABLED   (1u << 0)
+#define A7R3_VID_FLAG_HEVC      (1u << 1) /* 4K H.264 -> H.265 (needs ENABLED hooks) */
+#define A7R3_VID_FLAG_NR_MOV    (1u << 2) /* disable CAMNRMOV (Block 1) in movie ApiIdx {2,4,7} */
+#define A7R3_VID_FLAG_NR_STL    (1u << 3) /* also disable CAMNRSTL (Block 2) in movie ApiIdx==2 */
+#define A7R3_VID_FLAG_NR_MASK   (A7R3_VID_FLAG_NR_MOV | A7R3_VID_FLAG_NR_STL)
+#define A7R3_VID_FLAG_CHROMA422 (1u << 4) /* H.264 High 4:2:2 (profile_idc=122, chroma=2) */
+#define A7R3_VID_FLAG_BIT10     (1u << 5) /* 10-bit encoder container (bit_depth=1, requires CHROMA422) */
+
+#define A7R3_VID_OS_OFF         0u
+#define A7R3_VID_OS_AUTO        1u /* FF->4K, S35->5K */
+#define A7R3_VID_OS_FF4K        2u
+#define A7R3_VID_OS_S35_5K      3u
+
+#define A7R3_VID_GOP_STOCK      0u
+#define A7R3_VID_GOP_SHORT      1u
+#define A7R3_VID_GOP_ULTRA      2u
+
+typedef struct {
+    uint32_t magic;        /* A7R3_VID_MAGIC */
+    uint32_t flags;        /* bit0: A7R3_VID_FLAG_ENABLED */
+    uint16_t bitrate_mbps; /* 0 = stock, else 60..260 */
+    uint8_t  oversample;   /* A7R3_VID_OS_* */
+    uint8_t  gop_mode;     /* A7R3_VID_GOP_* */
+    uint32_t reserved;
+} A7r3VideoConfig;
 
 #define A7R3_LUT_CATALOG_COMMIT    0x100u
 #define A7R3_LUT_CATALOG_ABORT     0x101u
@@ -47,9 +136,22 @@ typedef struct {
 } A7r3LookAdjust;
 
 typedef struct {
+    uint32_t sel;           /* 0 = OFF, 1..64 = active look */
+    uint32_t mask;          /* bit0=mat, bit1=coef, bit2=gamma, bit3=grid */
+    uint32_t flags;         /* bit1 = A7R3_LUT_FLAG_MATRIX_MUL */
+    uint32_t grid_enabled;  /* 0 = zero identity grid, 1 = use grid1620 */
+    int16_t  matrix[9];
+    int16_t  coef[8];
+    uint16_t pad0;
+    uint32_t gamma96[96];
+    uint32_t grid1620[405];
+} A7r3BankPacket;
+
+typedef struct {
     uint32_t generation;
     uint32_t sel;
     uint32_t mask;
+    uint32_t flags;
     uint32_t strength10;
     uint32_t restore_grid;
     int32_t  tone_low;
@@ -76,7 +178,7 @@ static inline int a7r3_lut_adjust_valid(A7r3LookAdjust a)
            a.saturation >= -9 && a.saturation <= 9 &&
            a.highlights >= -9 && a.highlights <= 9 &&
            a.shadows >= -9 && a.shadows <= 9 &&
-           a.fade <= 9 && a.strength10 >= 1 && a.strength10 <= 10;
+           a.fade <= 9 && a.strength10 >= 1 && a.strength10 <= 20;
 }
 
 /* Packed scalar in the write buf argument; kernel never dereferences it for FD_APPLY. */
@@ -118,9 +220,11 @@ static inline uint32_t a7r3_lut_tone_ordinate(int x, int low, int high, uint32_t
 }
 
 _Static_assert(sizeof(A7r3LookSlotPacket) == 2048, "slot packet size");
+_Static_assert(sizeof(A7r3BankPacket) == 2056, "bank packet size");
 _Static_assert(offsetof(A7r3LookSlotPacket, coef) == 26, "slot coef offset");
 _Static_assert(offsetof(A7r3LookSlotPacket, gamma96) == 44, "slot gamma offset");
 _Static_assert(offsetof(A7r3LookSlotPacket, grid1620) == 428, "slot grid offset");
 _Static_assert(sizeof(A7r3LookAdjust) == 6, "adjust layout");
+_Static_assert(sizeof(A7r3VideoConfig) == 16, "video config size");
 
 #endif /* A7R3_FL4_ABI_H */

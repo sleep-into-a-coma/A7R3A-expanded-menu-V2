@@ -1,10 +1,49 @@
 A7R3A 拓展菜单
-版本：V1.80（2026-12-13）
+版本：V2.00 正式版（2026-12-19）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：纯 RAM 注入 · 低风险 · 未固化（不写 Flash，拔电池即完全恢复）
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-13（V1.80）
-作者：A7R3A port（基于 Kevin2651486613/a7r3-ram-extension-menu，MIT/GPL-3.0）
+日期：2026-12-19（V2.00 正式版）
+独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
+作者：A7R3A port contributors
+许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+
+V2.00（2026-12-19，正式版）—— 上游 v3.2 原生 Tab7 菜单移植 + 新 FL4 内核 ABI
+  一、两个上游项目（均须保留署名）
+  - 核心菜单/功能上游：Kevin2651486613/a7r3-ram-extension-menu，
+    v3.2-5-g1e1b18d（commit 1e1b18d3556dff0d730a133c505e3ec34f4ec63d，
+    2026-12-15），GPL-3.0。
+  - A7R3A 移植上游：1219864497a-tech/A7R3A-expanded-menu，V1.80
+    （tag V1.80，commit f026721553eaf3b7159a0389c43afd885fa220d2，2026-12-12），
+    GPL-3.0；V2.00 沿用其 R3A 偏移表、注入链路、驱动与旧版 R3A 模块基础。
+  - 本 V2.00 为独立开源版；两个上游的版权、版本与许可声明完整保留。
+  二、菜单与功能
+  - 第 7 大类扩为 4 主页 + 7 个原生二级菜单；菜单、触摸、回放/实时取景、
+    LUT 用户态与实时浮窗等换到上游 v3.2；新 LUT 实现支持多影调模式/PP 叠加。
+  - 新 FL4 内核模块（45,128 B）：原生 4:3（SA aspect/BaseCrop/BackupRead 虚拟化）、
+    视频增强/H.265（实测 4K30/25p、1080p60/50p）、扩展长曝、LUT ABI FD_BANK
+    (0x7E65)、BULB14 14-bit、STAPLE。
+  - 正式版恢复 CONFIG.CFG 加载、自动保存与手动保存；启动日志确认
+    `SDK_CFG_LOAD=0x39`（加载既有配置）。
+  - 曝光补偿波轮：屏蔽物理拨盘与“长按按键调 EV”解耦；后者不再要求先屏蔽。
+  - 修复：单卡 LUT 扫卡死锁、LUT 设置页过期菜单指针崩溃、Framebuffer 覆盖层
+    黑像素/残留、伪色透明尺寸、原生绘制覆盖导致彩色物体花屏、示波器延迟。
+    移除高频日志与调试门控，正式构建不再依赖 nocfg 等测试开关。
+  - 开源合规：LUT 视图与屏幕校色中文字模由 SIL OFL-1.1 的 Source Han Sans SC
+    重新生成；不再包含微软雅黑点阵；补齐 GPL/OFL/第三方与两个上游署名。
+  三、实机验收
+  - 最终构建已由用户在 ILCE-7RM3A fw 1.00 上验收：触摸、H.265 视频组
+    （4K30/25p、1080p60/50p）、原生 4:3、实时取景遮罩、扩展长曝、新 LUT 设置、
+    相册/实时取景示波器与浮窗性能/残留/伪色、长按按键调 EV。
+  - 正式版启动实测加载既有 CONFIG.CFG；内核模块加载 5/5 hook，e_flags 0x05000200；
+    调试门控、测试包、调试日志循环与内核 LUT bank 诊断均已移除。
+  四、产物
+  - addon_lut.so 1,281,864 B，SHA-256
+    f55a0dde9423ae89fabf51e9442e684564a50beaaf62500d508690d66c3a8331
+  - a7r3_fl4_r3a.ko 45,128 B，SHA-256
+    7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888
+  - 发布文件：dist/addon_lut.so、dist/a7r3_fl4_r3a.ko、prebuilt/a7r3_fl4_r3a.ko；
+    源码与完整发布包见独立仓库 / Release V2.00。
 
 V1.80（2026-12-13）——相册显示增强（移植上游 v3.10 的 pb_wave）
   一、菜单：第 1 页第 3 行改为二级菜单「相册显示增强」
@@ -392,4 +431,3 @@ V1.1 变更
   - 新增 docs/ISSUE-1-LUT-GAMMA-SITE.md：社区 issue #1 给的 b.w 照片 gamma 站点
     （0x63DC41CA → 0x63BDE354，cave 0x635C62E0）核对通过；本项目未采用该路径，
     LUT-PROGRESS 里“R3A 没有等价 b.w 站点”的旧结论已标注作废
-

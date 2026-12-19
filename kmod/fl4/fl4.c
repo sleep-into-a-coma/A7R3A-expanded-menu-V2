@@ -30,6 +30,7 @@
 #include "fl4_abi.h"
 #include "fl4_data.h"
 #include "a7r3_staple_data.h"
+#include "a7r3_aspect43_data.h"
 
 /* ------------------------------------------------------------------ */
 /* A7R3A av-cam.bin (base 0x635C6000) hook addresses                  */
@@ -98,6 +99,8 @@ static A7r3LookSlotPacket staged_catalog[A7R3_LUT_VISIBLE_LOOKS];
 static volatile A7r3LiveSnapshot snapshots[2];
 static volatile uint32_t generation;
 static volatile uint32_t load_busy;
+static A7r3BankPacket bank_rx __attribute__((aligned(16)));
+static uint32_t bank_grids[2][405] __attribute__((aligned(16)));
 
 static volatile uint32_t hook_hits[A7R3_HOOK_COUNT];
 static volatile uint32_t hook_calls[A7R3_HOOK_COUNT];
@@ -109,6 +112,8 @@ static volatile uint32_t obs_preview_ok;
 static volatile uint32_t obs_photo_ok;
 /* 1 = Picture Profile (S-Log/HLG) detected: every pipeline passes through. */
 static volatile uint32_t pp_active;
+static volatile uint32_t gamma_profile;
+static volatile uint32_t lut_active_now;
 
 /* Relative-matrix (.zplook) support: remember the stock matrix of the last
  * frame so the multiply does not feed on its own output. */
@@ -148,6 +153,47 @@ static int known_segments(const uint32_t *segment)
     return 0;
 }
 
+static int seg_eq9(const uint32_t *segment, const uint32_t ref[9])
+{
+    unsigned i;
+
+    for (i = 0u; i < 9u; i++) {
+        if (segment[i] != ref[i])
+            return 0;
+    }
+    return 1;
+}
+
+/* Mirror of the upstream v3.2 profile classifier.  The 9-word axis is
+ * delivered in front of the 96 gamma ordinates for both preview and photo
+ * gamma hooks; the ordinates are only needed to distinguish S-Log2/3 from
+ * Cine inside the shared Cine/Log axis. */
+static uint32_t classify_gamma_profile(const uint32_t *segment, const uint32_t *native)
+{
+    static const uint32_t seg_rec709[9] = { 2u, 2u, 4u, 3u, 4u, 3u, 4u, 4u, 3u };
+    static const uint32_t seg_cine_log[9] = { 3u, 3u, 4u, 4u, 3u, 3u, 4u, 3u, 3u };
+    static const uint32_t seg_hlg[9] = { 3u, 4u, 4u, 3u, 3u, 3u, 4u, 3u, 3u };
+
+    if (!segment)
+        return A7R3_GAMMA_PROF_UNKNOWN;
+    if (known_segments(segment))
+        return A7R3_GAMMA_PROF_CS_STD;
+    if (seg_eq9(segment, seg_rec709))
+        return A7R3_GAMMA_PROF_REC709;
+    if (seg_eq9(segment, seg_hlg))
+        return A7R3_GAMMA_PROF_HLG;
+    if (seg_eq9(segment, seg_cine_log)) {
+        if (!native)
+            return A7R3_GAMMA_PROF_UNKNOWN;
+        if (native[0] >= 58u && native[15] >= 300u && native[95] <= 845u)
+            return A7R3_GAMMA_PROF_SLOG3;
+        if (native[15] >= 225u && native[47] >= 420u)
+            return A7R3_GAMMA_PROF_SLOG2;
+        return A7R3_GAMMA_PROF_CINE;
+    }
+    return A7R3_GAMMA_PROF_UNKNOWN;
+}
+
 /* kernel functions resolved through kallsyms */
 static unsigned long (*fn_copy_from_user)(void *, const void *, unsigned long);
 static long (*fn_probe_kernel_write)(void *, const void *, unsigned long);
@@ -155,6 +201,17 @@ static long (*fn_probe_kernel_read)(void *, const void *, unsigned long);
 static int (*fn_capable)(int);
 static uint32_t *syscall_table;
 static uint32_t orig_write;
+
+/* Native 4:3 state (shared with the C BackupRead entry in
+ * fl4_video_stubs.c through the backing_* symbols below). */
+volatile uint32_t a7r3_aspect43_enabled;
+volatile uint32_t a7r3_aspect43_bk_hits;
+static volatile int aspect43_state = -1;
+static int aspect43_bk_hooked;
+static int aspect43_bc_saved;
+static uint32_t aspect43_bc_orig[3];
+static unsigned char backup_read_patch[12];
+static int aspect43_got_logged;
 
 /* ------------------------------------------------------------------ */
 /* small kernel helpers                                               */
@@ -368,6 +425,7 @@ static void publish(uint32_t sel, uint32_t mask)
     out->fade_floor = floor;
     out->strength10 = strength;
     out->matrix_mul = (look && (look->flags & A7R3_LUT_SLOT_FLAG_MATRIX_MUL)) ? 1u : 0u;
+    out->flags = out->matrix_mul ? A7R3_LUT_FLAG_MATRIX_MUL : 0u;
     out->restore_grid = snapshots[generation & 1u].restore_grid;
     if (sel && (mask & 8u))
         out->restore_grid = next ? next : 1u;
@@ -397,6 +455,197 @@ static void publish(uint32_t sel, uint32_t mask)
 }
 
 /* ------------------------------------------------------------------ */
+/* v3.2 LUT mode / profile support                                    */
+/* ------------------------------------------------------------------ */
+static inline int target_matches_profile(uint32_t target, uint32_t prof)
+{
+    if (target == A7R3_LUT_TARGET_SLOG2)
+        return prof == A7R3_GAMMA_PROF_SLOG2;
+    if (target == A7R3_LUT_TARGET_SLOG3)
+        return prof == A7R3_GAMMA_PROF_SLOG3;
+    if (target == A7R3_LUT_TARGET_HLG)
+        return prof == A7R3_GAMMA_PROF_HLG;
+    return 0;
+}
+
+static inline int lut_allowed_in_current_mode(const A7r3LiveSnapshot *live)
+{
+    uint32_t prof, target;
+
+    if (!live->sel)
+        return 0;
+    prof = gamma_profile;
+    target = (live->flags & A7R3_LUT_TARGET_MASK) >> A7R3_LUT_TARGET_SHIFT;
+    if (target != A7R3_LUT_TARGET_STD) {
+        if (!(live->flags & A7R3_LUT_FLAG_LOG_MATCH))
+            return 0;
+        return target_matches_profile(target, prof);
+    }
+    if (prof == A7R3_GAMMA_PROF_CS_STD)
+        return 1;
+    if (prof == A7R3_GAMMA_PROF_REC709 || prof == A7R3_GAMMA_PROF_CINE)
+        return (live->flags & A7R3_LUT_FLAG_PP_ALLOW) != 0u;
+    return 0;
+}
+
+static inline int gamma_can_apply(const A7r3LiveSnapshot *live)
+{
+    uint32_t target;
+
+    if (!lut_allowed_in_current_mode(live) || !(live->mask & 4u))
+        return 0;
+    target = (live->flags & A7R3_LUT_TARGET_MASK) >> A7R3_LUT_TARGET_SHIFT;
+    if (target != A7R3_LUT_TARGET_STD)
+        return (live->flags & A7R3_LUT_FLAG_GAMMA_REL) == 0u;
+    if (gamma_profile == A7R3_GAMMA_PROF_CS_STD)
+        return 1;
+    return (live->flags & (A7R3_LUT_FLAG_PP_ALLOW | A7R3_LUT_FLAG_GAMMA_REL)) ==
+           (A7R3_LUT_FLAG_PP_ALLOW | A7R3_LUT_FLAG_GAMMA_REL);
+}
+
+static inline uint32_t eval_rel_gamma129(const uint16_t *t, uint32_t y)
+{
+    uint32_t idx, frac;
+
+    if (y >= 1023u)
+        return (uint32_t)t[128];
+    idx = y >> 3;
+    frac = y & 7u;
+    return ((uint32_t)t[idx] * (8u - frac) + (uint32_t)t[idx + 1u] * frac + 4u) >> 3;
+}
+
+static inline uint32_t eval_rel_gamma177(const uint16_t *t, uint32_t y)
+{
+    uint32_t d, idx, frac;
+
+    if (y >= 1023u)
+        return (uint32_t)t[176];
+    if (y < 128u) {
+        idx = y >> 1;
+        frac = y & 1u;
+        return ((uint32_t)t[idx] * (2u - frac) + (uint32_t)t[idx + 1u] * frac + 1u) >> 1;
+    }
+    if (y < 256u) {
+        d = y - 128u;
+        idx = 64u + (d >> 2);
+        frac = d & 3u;
+        return ((uint32_t)t[idx] * (4u - frac) + (uint32_t)t[idx + 1u] * frac + 2u) >> 2;
+    }
+    if (y < 768u) {
+        d = y - 256u;
+        idx = 96u + (d >> 3);
+        frac = d & 7u;
+        return ((uint32_t)t[idx] * (8u - frac) + (uint32_t)t[idx + 1u] * frac + 4u) >> 3;
+    }
+    d = y - 768u;
+    idx = 160u + (d >> 4);
+    frac = d & 15u;
+    return ((uint32_t)t[idx] * (16u - frac) + (uint32_t)t[idx + 1u] * frac + 8u) >> 4;
+}
+
+static void publish_bank(const A7r3BankPacket *pkt)
+{
+    uint32_t next = generation + 1u;
+    uint32_t slot = next & 1u;
+    volatile A7r3LiveSnapshot *out = &snapshots[slot];
+    unsigned i;
+    uint32_t mask = pkt->mask & 15u;
+
+    out->generation = next;
+    out->sel = pkt->sel;
+    out->mask = mask;
+    out->strength10 = 10u;
+    out->restore_grid = snapshots[generation & 1u].restore_grid;
+    if (pkt->sel && (mask & 8u))
+        out->restore_grid = next ? next : 1u;
+    out->tone_low = 0;
+    out->tone_high = 0;
+    out->fade_floor = 0u;
+    out->flags = pkt->flags;
+    out->matrix_mul = (pkt->flags & A7R3_LUT_FLAG_MATRIX_MUL) ? 1u : 0u;
+    for (i = 0u; i < 9u; i++)
+        out->matrix[i] = pkt->matrix[i];
+    for (i = 0u; i < 8u; i++)
+        out->coef[i] = pkt->coef[i];
+    for (i = 0u; i < 96u; i++)
+        out->gamma[i] = pkt->gamma96[i];
+    if (pkt->grid_enabled) {
+        for (i = 0u; i < 405u; i++)
+            bank_grids[slot][i] = pkt->grid1620[i] & 0x007F7F7Fu;
+        out->grid = bank_grids[slot];
+    } else {
+        out->grid = FL4_ZERO_GRID_1620;
+    }
+    dmb_ish();
+    generation = next;
+}
+
+static long write_bank_packet(const void *buf, unsigned long count)
+{
+    unsigned i;
+    uint32_t allowed_flags = A7R3_LUT_FLAG_MATRIX_MUL | A7R3_LUT_FLAG_GAMMA_REL |
+                             A7R3_LUT_FLAG_PP_ALLOW | A7R3_LUT_FLAG_LOG_MATCH |
+                             A7R3_LUT_FLAG_GAMMA_REL177 | A7R3_LUT_TARGET_MASK;
+
+    if (!buf && count == A7R3_LUT_BANK_CMD_PROBE)
+        return 0;
+    if (!buf && count == A7R3_LUT_BANK_CMD_CAPS)
+        return (long)(A7R3_LUT_CAP_GAMMA_REL | A7R3_LUT_CAP_PP_ALLOW |
+                      A7R3_LUT_CAP_PROF_MATCH | A7R3_LUT_CAP_GAMMA_REL177);
+    if (!buf && count == A7R3_LUT_BANK_CMD_STATUS) {
+        uint32_t st = (pp_active ? 1u : 0u) |
+                      ((obs_preview_ok ? 1u : 0u) << 1) |
+                      ((obs_photo_ok ? 1u : 0u) << 2) |
+                      ((gamma_profile & 7u) << 4) |
+                      ((lut_active_now ? 1u : 0u) << 7);
+        return (long)st;
+    }
+    if (!fn_capable || !fn_capable(21)) /* CAP_SYS_ADMIN */
+        return -1;
+    if (!buf && count == A7R3_LUT_BANK_CMD_OFF) {
+        if (generation == UINT32_MAX)
+            return -75;
+        publish(0, 0);
+        return 0;
+    }
+    if (!buf || count != sizeof(bank_rx))
+        return -22;
+    if (generation == UINT32_MAX)
+        return -75;
+    if (!fn_copy_from_user || (uintptr_t)buf > UINTPTR_MAX - sizeof(bank_rx) ||
+        fn_copy_from_user(&bank_rx, buf, sizeof(bank_rx)))
+        return -14;
+
+    if (bank_rx.sel > A7R3_LUT_MAX_DYN_LOOKS || bank_rx.mask > 15u ||
+        bank_rx.grid_enabled > 1u || bank_rx.pad0 != 0u ||
+        (bank_rx.flags & ~allowed_flags))
+        return -22;
+    for (i = 0u; i < 9u; i++)
+        if (bank_rx.matrix[i] < -4096 || bank_rx.matrix[i] > 4096)
+            return -22;
+    for (i = 0u; i < 8u; i++)
+        if (bank_rx.coef[i] < (i < 4u ? -256 : 0) || bank_rx.coef[i] > 255)
+            return -22;
+    if (bank_rx.flags & A7R3_LUT_FLAG_GAMMA_REL) {
+        const uint16_t *t = (const uint16_t *)bank_rx.gamma96;
+        unsigned n_knots = (bank_rx.flags & A7R3_LUT_FLAG_GAMMA_REL177) ? 177u : 129u;
+        for (i = 0u; i < n_knots; i++)
+            if (t[i] > 1023u || (i && t[i] < t[i - 1u]))
+                return -22;
+    } else {
+        for (i = 0u; i < 96u; i++)
+            if (bank_rx.gamma96[i] > 1023u ||
+                (i && bank_rx.gamma96[i] < bank_rx.gamma96[i - 1u]))
+                return -22;
+    }
+    if (!bank_rx.sel)
+        publish(0, 0);
+    else
+        publish_bank(&bank_rx);
+    return 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* hook bodies                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -419,8 +668,8 @@ void fl4_coord_apply(uint32_t c, uint32_t b)
     mask = live.mask;
     if (!live.sel || !mask)
         return;
-    /* Picture Profile active: leave the native matrix/coef untouched. */
-    if (pp_active)
+    /* Respect the LUT mode's PP/Log policy and the active gamma profile. */
+    if (!lut_allowed_in_current_mode(&live))
         return;
 
     blk = *(volatile uint32_t *)(uintptr_t)(b + 0x0cu);
@@ -517,8 +766,8 @@ void fl4_grid_adapter(uint8_t *dest, const uint8_t *compact)
                  ((uint32_t)compact[0xaf] << 24);
     pointer = native_ptr;
     enabled = compact[0xb0u];
-    if (pp_active) {
-        /* S-Log/HLG: keep the native 3D grid. */
+    if (live.sel && !lut_allowed_in_current_mode(&live)) {
+        /* PP/Log mode not matched by this LUT: keep the native 3D grid. */
     } else if (live.sel && (live.mask & 8u)) {
         pointer = (uint32_t)(uintptr_t)live.grid;
         enabled = 1u;
@@ -534,9 +783,7 @@ static void gamma_copy(uint32_t *dest, const uint32_t *native, int is_photo, int
 {
     A7r3LiveSnapshot live;
     const uint32_t *seg = native ? (native + 96) : 0;
-    const uint32_t *src;
     unsigned i;
-    int known = 1;
 
     if (!dest)
         return;
@@ -548,9 +795,8 @@ static void gamma_copy(uint32_t *dest, const uint32_t *native, int is_photo, int
             obs_photo_ok = 1u;
         else
             obs_preview_ok = 1u;
-        /* Picture Profile (S-Log/HLG) uses a non-standard axis: bypass. */
-        known = known_segments(seg);
-        pp_active = known ? 0u : 1u;
+        gamma_profile = classify_gamma_profile(seg, native);
+        pp_active = (gamma_profile != A7R3_GAMMA_PROF_CS_STD) ? 1u : 0u;
         dmb_ish();
     }
 
@@ -558,16 +804,27 @@ static void gamma_copy(uint32_t *dest, const uint32_t *native, int is_photo, int
     hook_calls[hook]++;
     hook_hits[hook] = live.generation;
 
-    if (live.sel && (live.mask & 4u) && known) {
-        src = live.gamma;
+    if (gamma_can_apply(&live)) {
+        lut_active_now = 1u;
+        if ((live.flags & A7R3_LUT_FLAG_GAMMA_REL) && native) {
+            const uint16_t *rel = (const uint16_t *)live.gamma;
+            for (i = 0u; i < 96u; i++) {
+                dest[i] = (live.flags & A7R3_LUT_FLAG_GAMMA_REL177)
+                    ? eval_rel_gamma177(rel, native[i])
+                    : eval_rel_gamma129(rel, native[i]);
+            }
+        } else {
+            for (i = 0u; i < 96u; i++)
+                dest[i] = live.gamma[i];
+        }
         applied_count[is_photo ? 1u : 0u]++;
     } else {
-        src = native;
+        lut_active_now = 0u;
+        if (native) {
+            for (i = 0u; i < 96u; i++)
+                dest[i] = native[i];
+        }
         bypass_count[is_photo ? 1u : 0u]++;
-    }
-    if (src) {
-        for (i = 0u; i < 96u; i++)
-            dest[i] = src[i];
     }
 }
 
@@ -1142,6 +1399,768 @@ static long staple_control(unsigned long cmd)
     return -22;
 }
 
+/* ------------------------------------------------------------------ */
+/* Extended long exposure (S2_OFF / S2_ON RTOS instruction patches)    */
+/*                                                                     */
+/* Verified on the A7R3A fw1.00 av-cam.bin (base 0x635C6000):          */
+/*   S2_OFF 0x638E0604: 0xB9BC (cbnz r4, ...) -> 0xE017 (b ...)         */
+/*   S2_ON  0x638E06A6: 0xB328 (cbz  r0, ...) -> 0xE025 (b ...)         */
+/* The two sites are 0xA2 bytes apart and the values were read back on  */
+/* the connected A7R3A.  Only these two known states are ever written.  */
+/* ------------------------------------------------------------------ */
+#define A7R3_LEXP_S2_OFF_VA     0x638E0604u
+#define A7R3_LEXP_S2_OFF_ORIG   0xB9BCu
+#define A7R3_LEXP_S2_OFF_PATCH  0xE017u
+#define A7R3_LEXP_S2_ON_VA      0x638E06A6u
+#define A7R3_LEXP_S2_ON_ORIG    0xB328u
+#define A7R3_LEXP_S2_ON_PATCH   0xE025u
+
+static volatile int longexp_state = -1;
+
+static int longexp_probe_live(void)
+{
+    uint16_t off_val = *(const volatile uint16_t *)(uintptr_t)A7R3_LEXP_S2_OFF_VA;
+    uint16_t on_val  = *(const volatile uint16_t *)(uintptr_t)A7R3_LEXP_S2_ON_VA;
+
+    if (off_val == A7R3_LEXP_S2_OFF_ORIG && on_val == A7R3_LEXP_S2_ON_ORIG)
+        return 0;
+    if (off_val == A7R3_LEXP_S2_OFF_PATCH && on_val == A7R3_LEXP_S2_ON_ORIG)
+        return 1;
+    if (off_val == A7R3_LEXP_S2_OFF_ORIG && on_val == A7R3_LEXP_S2_ON_PATCH)
+        return 2;
+    return -1;
+}
+
+static void flush_longexp_caches(void)
+{
+    flush_line(A7R3_LEXP_S2_OFF_VA);
+    flush_line(A7R3_LEXP_S2_ON_VA);
+    __asm__ volatile(".inst 0xf57ff04f" ::: "memory");               /* dsb */
+    __asm__ volatile("mcr p15, 0, %0, c7, c1, 0" :: "r"(0) : "memory"); /* ICIALLUIS */
+    __asm__ volatile(".inst 0xf57ff04f\n\t.inst 0xf57ff06f" ::: "memory"); /* dsb; isb */
+}
+
+static int do_longexp_toggle(void *arg)
+{
+    int want_mode = *(const int *)arg;
+    int cur = longexp_probe_live();
+    uint16_t want_off = (want_mode == 1) ? A7R3_LEXP_S2_OFF_PATCH : A7R3_LEXP_S2_OFF_ORIG;
+    uint16_t want_on  = (want_mode == 2) ? A7R3_LEXP_S2_ON_PATCH : A7R3_LEXP_S2_ON_ORIG;
+
+    if (cur < 0)
+        return -22;
+    if (cur == want_mode)
+        return 0;
+
+    *(volatile uint16_t *)(uintptr_t)A7R3_LEXP_S2_OFF_VA = want_off;
+    *(volatile uint16_t *)(uintptr_t)A7R3_LEXP_S2_ON_VA  = want_on;
+    flush_longexp_caches();
+
+    if (longexp_probe_live() != want_mode) {
+        *(volatile uint16_t *)(uintptr_t)A7R3_LEXP_S2_OFF_VA =
+            (cur == 1) ? A7R3_LEXP_S2_OFF_PATCH : A7R3_LEXP_S2_OFF_ORIG;
+        *(volatile uint16_t *)(uintptr_t)A7R3_LEXP_S2_ON_VA =
+            (cur == 2) ? A7R3_LEXP_S2_ON_PATCH : A7R3_LEXP_S2_ON_ORIG;
+        flush_longexp_caches();
+        return -5;
+    }
+    return 0;
+}
+
+static long longexp_control(unsigned long cmd)
+{
+    int want_mode, ret;
+
+    if (cmd == A7R3_LEXP_KCMD_QUERY) {
+        int s = longexp_probe_live();
+        longexp_state = s;
+        return (s >= 0) ? (long)s : -19L;
+    }
+    if (cmd > A7R3_LEXP_KCMD_BLOCK_ON)
+        return -22L;
+    if (!fn_capable || !fn_capable(21)) /* CAP_SYS_ADMIN */
+        return -1L;
+    want_mode = (int)cmd;
+    ret = stop_machine(do_longexp_toggle, &want_mode, 0);
+    if (ret != 0)
+        return (long)ret;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    longexp_state = want_mode;
+    printk("a7r3_fl4: lexp=%d\n", longexp_state);
+    return (long)longexp_state;
+}
+
+/* ------------------------------------------------------------------ */
+/* Video enhancement (H.264 bitrate/GOP, 1080p DM oversampling, 4:2:2  */
+/* channel setup and Movie NR).  The HEVC/cfg site is intentionally    */
+/* left untouched, so only the codec row stays grayed.                  */
+/* ------------------------------------------------------------------ */
+#define A7R3_VID_ENC_VA      0x639F04B8u
+#define A7R3_VID_DM_PAL_VA   0x63936F1Cu
+#define A7R3_VID_DM_NTSC_VA  0x63936FF0u
+#define A7R3_VID_DM_24P_VA   0x63D3D718u
+#define A7R3_VID_CCH_VA      0x639DAC28u
+#define A7R3_VID_NRMOV_VA    0x639A53A0u
+#define A7R3_VID_NRSTL_VA    0x6399E1C4u
+#define A7R3_VID_CFG_VA      0x639F1074u
+
+static const unsigned char vid_enc_orig[12] = {
+    0x2d, 0xe9, 0xf0, 0x41, 0x05, 0x46, 0x90, 0xf8, 0x04, 0x38, 0x88, 0xb0
+};
+static const unsigned char vid_dm_pal_orig[12] = {
+    0xf8, 0xb5, 0x0d, 0x46, 0x31, 0x4c, 0x16, 0x46, 0x06, 0x9f, 0x7c, 0x44
+};
+static const unsigned char vid_dm_ntsc_orig[12] = {
+    0xf8, 0xb5, 0x16, 0x46, 0x47, 0x4c, 0x0d, 0x46, 0x06, 0x9f, 0x7c, 0x44
+};
+static const unsigned char vid_dm_24p_orig[12] = {
+    0x38, 0xb5, 0x14, 0x46, 0x04, 0x9d, 0x18, 0xbb, 0x04, 0x2b, 0x27, 0xd1
+};
+static const unsigned char vid_cch_orig[12] = {
+    0x2d, 0xe9, 0xf0, 0x4f, 0x0d, 0x46, 0x8d, 0xb0, 0x92, 0x46, 0x48, 0x69
+};
+static const unsigned char vid_nrmov_orig[12] = {
+    0xca, 0x6d, 0xf8, 0xb5, 0x07, 0x2a, 0x58, 0x4b, 0x04, 0x46, 0x7b, 0x44
+};
+static const unsigned char vid_nrstl_orig[12] = {
+    0x2d, 0xe9, 0xf0, 0x41, 0x0e, 0x46, 0x51, 0x6c, 0x14, 0x46, 0x79, 0x4b
+};
+static const unsigned char vid_cfg_orig[12] = {
+    0x2d, 0xe9, 0xf0, 0x43, 0x04, 0x46, 0x00, 0xf5, 0xdc, 0x60, 0x89, 0xb0
+};
+static unsigned char vid_enc_patch[12];
+static unsigned char vid_dm_pal_patch[12];
+static unsigned char vid_dm_ntsc_patch[12];
+static unsigned char vid_dm_24p_patch[12];
+static unsigned char vid_cch_patch[12];
+static unsigned char vid_nrmov_patch[12];
+static unsigned char vid_nrstl_patch[12];
+static unsigned char vid_cfg_patch[12];
+
+static const uintptr_t video_addrs[6] = {
+    A7R3_VID_ENC_VA, A7R3_VID_DM_PAL_VA, A7R3_VID_DM_NTSC_VA, A7R3_VID_DM_24P_VA,
+    A7R3_VID_CCH_VA, A7R3_VID_CFG_VA
+};
+static const unsigned char *const video_origs[6] = {
+    vid_enc_orig, vid_dm_pal_orig, vid_dm_ntsc_orig, vid_dm_24p_orig, vid_cch_orig,
+    vid_cfg_orig
+};
+static unsigned char *const video_patches[6] = {
+    vid_enc_patch, vid_dm_pal_patch, vid_dm_ntsc_patch, vid_dm_24p_patch, vid_cch_patch,
+    vid_cfg_patch
+};
+static const uintptr_t nr_addrs[2] = { A7R3_VID_NRMOV_VA, A7R3_VID_NRSTL_VA };
+static const unsigned char *const nr_origs[2] = { vid_nrmov_orig, vid_nrstl_orig };
+static unsigned char *const nr_patches[2] = { vid_nrmov_patch, vid_nrstl_patch };
+
+volatile A7r3VideoConfig a7r3_video_cfg;
+volatile uint32_t a7r3_hevc_active;
+static volatile int video_hooks_state = -1;
+static volatile int nr_hooks_state = -1;
+static int video_patches_ready;
+static int nr_patches_ready;
+
+extern int video_enc_param_entry(uint8_t *enc_obj, uint8_t *start_param);
+extern uint32_t video_dm_pal_entry(uint32_t is_apsc, uint32_t r1, uint32_t r2,
+                                   uint32_t movie_size, uint32_t arg4);
+extern uint32_t video_dm_ntsc_entry(uint32_t is_apsc, uint32_t r1, uint32_t r2,
+                                    uint32_t movie_size, uint32_t arg4, uint32_t arg5);
+extern uint32_t video_dm_24p_entry(uint32_t is_apsc, uint32_t r1, uint32_t r2,
+                                   uint32_t movie_size, uint32_t arg4);
+extern int video_cch_entry(void *ch_ctx, uint8_t *param, uint32_t mode);
+extern int video_cfg_param_entry(uint8_t *enc_obj, const uint8_t *cfg_in);
+extern void video_nrmov_entry(uint8_t *out6, const uint8_t *param);
+extern void video_nrstl_entry(uint8_t *out8, uint8_t *out4, const uint8_t *param);
+
+static int video_probe_live(void)
+{
+    int seen_orig = 0, seen_patch = 0;
+    unsigned int i;
+
+    if (!video_patches_ready)
+        return -1;
+    for (i = 0u; i < 6u; i++) {
+        const unsigned char *live = (const unsigned char *)video_addrs[i];
+        if (bytes_equal(live, video_origs[i], 12u))
+            seen_orig++;
+        else if (bytes_equal(live, video_patches[i], 12u))
+            seen_patch++;
+        else
+            return -1;
+    }
+    if (seen_patch == 6)
+        return 1;
+    if (seen_orig == 6)
+        return 0;
+    return -1;
+}
+
+static void clean_video_dcache(void)
+{
+    unsigned int i;
+    for (i = 0u; i < 6u; i++) {
+        flush_line((unsigned long)video_addrs[i]);
+        flush_line((unsigned long)video_addrs[i] + 11u);
+    }
+    __asm__ volatile("dsb" ::: "memory");
+}
+
+static int do_video_toggle(void *arg)
+{
+    int want_hook = *(const int *)arg;
+    int cur = video_probe_live();
+    unsigned int i;
+
+    if (cur < 0)
+        return -22;
+    if (cur == want_hook)
+        return 0;
+
+    for (i = 0u; i < 6u; i++) {
+        const unsigned char *want = want_hook ? video_patches[i] : video_origs[i];
+        if (safe_write((void *)video_addrs[i], want, 12u) != 0 ||
+            !bytes_equal((const unsigned char *)video_addrs[i], want, 12u)) {
+            unsigned int j;
+            for (j = 0u; j < 6u; j++) {
+                const unsigned char *rb = cur ? video_patches[j] : video_origs[j];
+                safe_write((void *)video_addrs[j], rb, 12u);
+            }
+            clean_video_dcache();
+            return -5;
+        }
+    }
+    clean_video_dcache();
+    return 0;
+}
+
+static int video_set_hooked(int want_hook)
+{
+    int ret = stop_machine(do_video_toggle, &want_hook, 0);
+    if (ret != 0)
+        return ret;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    video_hooks_state = want_hook;
+    return 0;
+}
+
+/* Split the main video sites into independently installable groups so an
+ * optional encoder feature (HEVC cfg or 4:2:2 CCH) cannot run until it is
+ * explicitly selected.  The core group is the previously verified
+ * enc + three DM sites.  NR remains a separate group below. */
+struct video_group {
+    const uintptr_t *addrs;
+    const unsigned char *const *origs;
+    unsigned char *const *patches;
+    unsigned int count;
+};
+
+static const struct video_group vid_core_group = {
+    video_addrs, video_origs, video_patches, 4u
+};
+static const struct video_group vid_cch_group = {
+    &video_addrs[4], &video_origs[4], &video_patches[4], 1u
+};
+static const struct video_group vid_cfg_group = {
+    &video_addrs[5], &video_origs[5], &video_patches[5], 1u
+};
+
+static int video_group_probe(const struct video_group *g)
+{
+    int seen_orig = 0, seen_patch = 0;
+    unsigned int i;
+
+    for (i = 0u; i < g->count; i++) {
+        const unsigned char *live = (const unsigned char *)g->addrs[i];
+        if (bytes_equal(live, g->origs[i], 12u))
+            seen_orig++;
+        else if (bytes_equal(live, g->patches[i], 12u))
+            seen_patch++;
+        else
+            return -1;
+    }
+    if (seen_patch == (int)g->count)
+        return 1;
+    if (seen_orig == (int)g->count)
+        return 0;
+    return -1;
+}
+
+static int video_ready_live(void)
+{
+    unsigned int i;
+
+    if (!video_patches_ready)
+        return -1;
+    for (i = 0u; i < 6u; i++) {
+        const unsigned char *live = (const unsigned char *)video_addrs[i];
+        if (!bytes_equal(live, video_origs[i], 12u) &&
+            !bytes_equal(live, video_patches[i], 12u))
+            return -1;
+    }
+    return 0;
+}
+
+static void clean_group_dcache(const struct video_group *g)
+{
+    unsigned int i;
+    for (i = 0u; i < g->count; i++) {
+        flush_line((unsigned long)g->addrs[i]);
+        flush_line((unsigned long)g->addrs[i] + 11u);
+    }
+    __asm__ volatile("dsb" ::: "memory");
+}
+
+struct video_toggle_ctx {
+    const struct video_group *group;
+    int want;
+};
+
+static int do_video_group_toggle(void *arg)
+{
+    const struct video_toggle_ctx *ctx = (const struct video_toggle_ctx *)arg;
+    const struct video_group *g = ctx->group;
+    int want_hook = ctx->want;
+    int cur = video_group_probe(g);
+    unsigned int i;
+
+    if (cur < 0)
+        return -22;
+    if (cur == want_hook)
+        return 0;
+    for (i = 0u; i < g->count; i++) {
+        const unsigned char *want = want_hook ? g->patches[i] : g->origs[i];
+        if (safe_write((void *)g->addrs[i], want, 12u) != 0 ||
+            !bytes_equal((const unsigned char *)g->addrs[i], want, 12u)) {
+            unsigned int j;
+            for (j = 0u; j < g->count; j++) {
+                const unsigned char *rb = cur ? g->patches[j] : g->origs[j];
+                safe_write((void *)g->addrs[j], rb, 12u);
+            }
+            clean_group_dcache(g);
+            return -5;
+        }
+    }
+    clean_group_dcache(g);
+    return 0;
+}
+
+static int video_group_set_hooked(const struct video_group *g, int want_hook)
+{
+    struct video_toggle_ctx ctx;
+    int ret;
+
+    ctx.group = g;
+    ctx.want = want_hook;
+    ret = stop_machine(do_video_group_toggle, &ctx, 0);
+    if (ret != 0)
+        return ret;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    return 0;
+}
+
+static int nr_probe_live(void)
+{
+    int seen_orig = 0, seen_patch = 0;
+    unsigned int i;
+
+    if (!nr_patches_ready)
+        return -1;
+    for (i = 0u; i < 2u; i++) {
+        const unsigned char *live = (const unsigned char *)nr_addrs[i];
+        if (bytes_equal(live, nr_origs[i], 12u))
+            seen_orig++;
+        else if (bytes_equal(live, nr_patches[i], 12u))
+            seen_patch++;
+        else
+            return -1;
+    }
+    if (seen_patch == 2)
+        return 1;
+    if (seen_orig == 2)
+        return 0;
+    return -1;
+}
+
+static void clean_nr_dcache(void)
+{
+    unsigned int i;
+    for (i = 0u; i < 2u; i++) {
+        flush_line((unsigned long)nr_addrs[i]);
+        flush_line((unsigned long)nr_addrs[i] + 11u);
+    }
+    __asm__ volatile("dsb" ::: "memory");
+}
+
+static int do_nr_toggle(void *arg)
+{
+    int want_hook = *(const int *)arg;
+    int cur = nr_probe_live();
+    unsigned int i;
+
+    if (cur < 0)
+        return -22;
+    if (cur == want_hook)
+        return 0;
+
+    for (i = 0u; i < 2u; i++) {
+        const unsigned char *want = want_hook ? nr_patches[i] : nr_origs[i];
+        if (safe_write((void *)nr_addrs[i], want, 12u) != 0 ||
+            !bytes_equal((const unsigned char *)nr_addrs[i], want, 12u)) {
+            unsigned int j;
+            for (j = 0u; j < 2u; j++) {
+                const unsigned char *rb = cur ? nr_patches[j] : nr_origs[j];
+                safe_write((void *)nr_addrs[j], rb, 12u);
+            }
+            clean_nr_dcache();
+            return -5;
+        }
+    }
+    clean_nr_dcache();
+    return 0;
+}
+
+static int nr_set_hooked(int want_hook)
+{
+    int ret = stop_machine(do_nr_toggle, &want_hook, 0);
+    if (ret != 0)
+        return ret;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    nr_hooks_state = want_hook;
+    return 0;
+}
+
+static void video_prepare_patches(void)
+{
+    build_movwt_jump(vid_enc_patch, (uint32_t)(uintptr_t)&video_enc_param_entry, 0);
+    build_movwt_jump(vid_dm_pal_patch, (uint32_t)(uintptr_t)&video_dm_pal_entry, 0);
+    build_movwt_jump(vid_dm_ntsc_patch, (uint32_t)(uintptr_t)&video_dm_ntsc_entry, 0);
+    build_movwt_jump(vid_dm_24p_patch, (uint32_t)(uintptr_t)&video_dm_24p_entry, 0);
+    build_movwt_jump(vid_cch_patch, (uint32_t)(uintptr_t)&video_cch_entry, 0);
+    build_movwt_jump(vid_cfg_patch, (uint32_t)(uintptr_t)&video_cfg_param_entry, 0);
+    build_movwt_jump(vid_nrmov_patch, (uint32_t)(uintptr_t)&video_nrmov_entry, 0);
+    build_movwt_jump(vid_nrstl_patch, (uint32_t)(uintptr_t)&video_nrstl_entry, 0);
+    video_patches_ready = 1;
+    nr_patches_ready = 1;
+}
+
+static long video_control(const void *buf, unsigned long count)
+{
+    A7r3VideoConfig rx;
+    uint32_t flags, supported;
+    int core_cur, cch_cur, cfg_cur, nr_cur, ret;
+    int want_core, want_cch, want_cfg, want_nr;
+
+    if (!buf && count == A7R3_VID_CMD_QUERY) {
+        int s = video_ready_live();
+        video_hooks_state = s;
+        return (s >= 0) ? (long)s : -22L;
+    }
+    if (!buf && count == A7R3_VID_CMD_NR_QUERY) {
+        int s = nr_probe_live();
+        nr_hooks_state = s;
+        return (s >= 0) ? (long)s : -22L;
+    }
+    if (!buf && count == A7R3_VID_CMD_HEVC_STATE)
+        return (long)a7r3_hevc_active;
+    if (!fn_capable || !fn_capable(21)) /* CAP_SYS_ADMIN */
+        return -1L;
+    if (!buf && count == A7R3_VID_CMD_UNHOOK) {
+        int ret = 0, r, s;
+        a7r3_video_cfg.flags = 0u;
+        a7r3_video_cfg.bitrate_mbps = 0u;
+        a7r3_video_cfg.oversample = 0u;
+        a7r3_video_cfg.gop_mode = 0u;
+        a7r3_hevc_active = 0u;
+        dmb_ish();
+        if (nr_probe_live() == 1) {
+            r = nr_set_hooked(0);
+            ret = ret ? ret : r;
+        }
+        s = video_group_probe(&vid_cfg_group);
+        if (s == 1) {
+            r = video_group_set_hooked(&vid_cfg_group, 0);
+            ret = ret ? ret : r;
+        } else if (s < 0) {
+            ret = ret ? ret : -22;
+        }
+        s = video_group_probe(&vid_cch_group);
+        if (s == 1) {
+            r = video_group_set_hooked(&vid_cch_group, 0);
+            ret = ret ? ret : r;
+        } else if (s < 0) {
+            ret = ret ? ret : -22;
+        }
+        s = video_group_probe(&vid_core_group);
+        if (s == 1) {
+            r = video_group_set_hooked(&vid_core_group, 0);
+            ret = ret ? ret : r;
+        } else if (s < 0) {
+            ret = ret ? ret : -22;
+        }
+        printk("a7r3_fl4: video_unhook=%d\n", ret);
+        return (long)ret;
+    }
+    if (!buf || count != sizeof(rx))
+        return -22L;
+    if ((uintptr_t)buf > UINTPTR_MAX - sizeof(rx) ||
+        fn_copy_from_user(&rx, buf, sizeof(rx)))
+        return -14L;
+    if (rx.magic != A7R3_VID_MAGIC)
+        return -22L;
+
+    supported = A7R3_VID_FLAG_ENABLED | A7R3_VID_FLAG_HEVC |
+                A7R3_VID_FLAG_CHROMA422 | A7R3_VID_FLAG_BIT10 |
+                A7R3_VID_FLAG_NR_MASK;
+    flags = rx.flags & supported;
+    if (rx.flags & ~supported)
+        printk("a7r3_fl4: video unsupported flags %x ignored\n", rx.flags);
+
+    core_cur = video_group_probe(&vid_core_group);
+    cch_cur = video_group_probe(&vid_cch_group);
+    cfg_cur = video_group_probe(&vid_cfg_group);
+    nr_cur = nr_probe_live();
+    if (core_cur < 0 || cch_cur < 0 || cfg_cur < 0 || nr_cur < 0)
+        return -22L;
+
+    want_core = (flags & A7R3_VID_FLAG_ENABLED) != 0u;
+    want_cch = ((flags & A7R3_VID_FLAG_ENABLED) &&
+                (flags & A7R3_VID_FLAG_CHROMA422)) != 0u;
+    want_cfg = ((flags & A7R3_VID_FLAG_ENABLED) &&
+                (flags & A7R3_VID_FLAG_HEVC)) != 0u;
+    want_nr = (flags & A7R3_VID_FLAG_NR_MASK) != 0u;
+
+    /* Store the fields before enabling the hooks; the hooks read this state. */
+    a7r3_video_cfg.magic = rx.magic;
+    a7r3_video_cfg.bitrate_mbps = rx.bitrate_mbps;
+    a7r3_video_cfg.oversample = rx.oversample;
+    a7r3_video_cfg.gop_mode = rx.gop_mode;
+    a7r3_video_cfg.reserved = rx.reserved;
+    dmb_ish();
+    a7r3_video_cfg.flags = flags;
+    dmb_ish();
+    if (!want_core || !want_cfg)
+        a7r3_hevc_active = 0u;
+
+    if (want_core && core_cur == 0) {
+        ret = video_group_set_hooked(&vid_core_group, 1);
+        if (ret != 0) {
+            a7r3_video_cfg.flags = flags & ~(A7R3_VID_FLAG_ENABLED |
+                                              A7R3_VID_FLAG_CHROMA422 |
+                                              A7R3_VID_FLAG_HEVC);
+            dmb_ish();
+            printk("a7r3_fl4: vgrp core err=%d\n", ret);
+            return (long)ret;
+        }
+        printk("a7r3_fl4: vgrp core=1\n");
+    } else if (!want_core && core_cur == 1) {
+        ret = video_group_set_hooked(&vid_core_group, 0);
+        if (ret != 0)
+            return (long)ret;
+        printk("a7r3_fl4: vgrp core=0\n");
+    }
+
+    if (want_cch && cch_cur == 0) {
+        ret = video_group_set_hooked(&vid_cch_group, 1);
+        if (ret != 0) {
+            a7r3_video_cfg.flags = flags & ~(A7R3_VID_FLAG_CHROMA422 |
+                                              A7R3_VID_FLAG_BIT10);
+            dmb_ish();
+            printk("a7r3_fl4: vgrp cch err=%d\n", ret);
+            return (long)ret;
+        }
+        printk("a7r3_fl4: vgrp cch=1\n");
+    } else if (!want_cch && cch_cur == 1) {
+        ret = video_group_set_hooked(&vid_cch_group, 0);
+        if (ret != 0)
+            return (long)ret;
+        printk("a7r3_fl4: vgrp cch=0\n");
+    }
+
+    if (want_cfg && cfg_cur == 0) {
+        ret = video_group_set_hooked(&vid_cfg_group, 1);
+        if (ret != 0) {
+            a7r3_video_cfg.flags = flags & ~A7R3_VID_FLAG_HEVC;
+            dmb_ish();
+            printk("a7r3_fl4: vgrp cfg err=%d\n", ret);
+            return (long)ret;
+        }
+        printk("a7r3_fl4: vgrp cfg=1\n");
+    } else if (!want_cfg && cfg_cur == 1) {
+        ret = video_group_set_hooked(&vid_cfg_group, 0);
+        if (ret != 0)
+            return (long)ret;
+        printk("a7r3_fl4: vgrp cfg=0\n");
+    }
+
+    if (want_nr && nr_cur == 0) {
+        ret = nr_set_hooked(1);
+        if (ret != 0) {
+            a7r3_video_cfg.flags = flags & ~A7R3_VID_FLAG_NR_MASK;
+            dmb_ish();
+            printk("a7r3_fl4: nr_hook_err=%d\n", ret);
+            return (long)ret;
+        }
+        printk("a7r3_fl4: nr_hooked=1\n");
+    } else if (!want_nr && nr_cur == 1) {
+        ret = nr_set_hooked(0);
+        if (ret != 0)
+            return (long)ret;
+        printk("a7r3_fl4: nr_hooked=0\n");
+    }
+    return 0L;
+}
+
+/* ------------------------------------------------------------------ */
+/* Native 4:3: SA aspect field + BaseCrop dims + RTOS BackupRead hook */
+/* ------------------------------------------------------------------ */
+extern int a7r3_backup_read_entry(uint32_t id, void *out_buf);
+
+static void aspect43_log_got_chain(void)
+{
+    uint32_t p0 = 0u, p1 = 0u, fn = 0u;
+
+    /* Use probe_kernel_read when available so a bad candidate cannot oops. */
+    if (fn_probe_kernel_read) {
+        (void)fn_probe_kernel_read(&p0,
+                                   (const void *)(uintptr_t)A7R3_BACKUP_READ_GOT_PTR, 4u);
+        if (p0)
+            (void)fn_probe_kernel_read(&p1, (const void *)(uintptr_t)(p0 + 0x14u), 4u);
+        if (p1)
+            (void)fn_probe_kernel_read(&fn, (const void *)(uintptr_t)(p1 + 0x298u), 4u);
+    } else {
+        p0 = *(volatile uint32_t *)(uintptr_t)A7R3_BACKUP_READ_GOT_PTR;
+        p1 = p0 ? *(volatile uint32_t *)(uintptr_t)(p0 + 0x14u) : 0u;
+        fn = p1 ? *(volatile uint32_t *)(uintptr_t)(p1 + 0x298u) : 0u;
+    }
+    printk("a7r3_fl4: aspect43 bkgot=%08x p0=%08x p1=%08x fn=%08x\n",
+           (unsigned int)A7R3_BACKUP_READ_GOT_PTR,
+           (unsigned int)p0, (unsigned int)p1, (unsigned int)fn);
+}
+
+static void flush_aspect43_caches(void)
+{
+    flush_line(A7R3_SA_ASPECT_VA);
+    flush_line(A7R3_SA_ASPECT_VA + A7R3_SA_ASPECT_LEN - 1u);
+    flush_line(A7R3_BACKUP_READ_VA);
+    flush_line(A7R3_BACKUP_READ_VA + 11u);
+    flush_line(A7R3_BASECROP_43_VA);
+    flush_line(A7R3_BASECROP_43_VA + A7R3_BASECROP_43_LEN - 1u);
+    __asm__ volatile(".inst 0xf57ff04f" ::: "memory"); /* dsb */
+    __asm__ volatile("mcr p15, 0, %0, c7, c1, 0" :: "r"(0) : "memory"); /* ICIALLUIS */
+    __asm__ volatile(".inst 0xf57ff04f\n\t.inst 0xf57ff06f" ::: "memory"); /* dsb; isb */
+}
+
+static int aspect43_probe_live(void)
+{
+    const unsigned char *sa = (const unsigned char *)(uintptr_t)A7R3_SA_ASPECT_VA;
+    const unsigned char *bk = (const unsigned char *)(uintptr_t)A7R3_BACKUP_READ_VA;
+    const volatile uint32_t *bc = (const volatile uint32_t *)(uintptr_t)A7R3_BASECROP_43_VA;
+    int sa_patched = 0;
+    int bk_ok = 0;
+    unsigned int i;
+
+    if (bytes_equal(sa, A7R3_SA_ASPECT_ORIG, A7R3_SA_ASPECT_LEN))
+        sa_patched = 0;
+    else if (bytes_equal(sa, A7R3_SA_ASPECT_PATCH, A7R3_SA_ASPECT_LEN))
+        sa_patched = 1;
+    else
+        return -1;
+
+    for (i = 0u; i < 3u; i++) {
+        if (bc[i * 2u] != A7R3_BASECROP_43_IDS[i])
+            return -1;
+    }
+
+    if (bytes_equal(bk, A7R3_BACKUP_READ_ORIG, A7R3_BACKUP_READ_LEN)) {
+        bk_ok = 1;
+    } else if (bytes_equal(bk, backup_read_patch, 12u) &&
+               bytes_equal(bk + 12u, A7R3_BACKUP_READ_ORIG + 12u,
+                           A7R3_BACKUP_READ_LEN - 12u)) {
+        bk_ok = 1;
+        aspect43_bk_hooked = 1;
+    }
+    if (!bk_ok)
+        return -1;
+
+    return (sa_patched && a7r3_aspect43_enabled) ? 1 : 0;
+}
+
+static int do_aspect43_toggle(void *arg)
+{
+    int want_on = *(const int *)arg;
+    volatile uint32_t *bc = (volatile uint32_t *)(uintptr_t)A7R3_BASECROP_43_VA;
+    volatile unsigned char *bk_dst =
+        (volatile unsigned char *)(uintptr_t)A7R3_BACKUP_READ_VA;
+    int cur = aspect43_probe_live();
+    unsigned int i;
+
+    if (cur < 0)
+        return -22;
+
+    if (!aspect43_bc_saved) {
+        for (i = 0u; i < 3u; i++)
+            aspect43_bc_orig[i] = bc[i * 2u + 1u];
+        aspect43_bc_saved = 1;
+    }
+
+    if (want_on) {
+        if (!aspect43_bk_hooked) {
+            for (i = 0u; i < 12u; i++)
+                bk_dst[i] = backup_read_patch[i];
+            if (!bytes_equal((const unsigned char *)(uintptr_t)A7R3_BACKUP_READ_VA,
+                             backup_read_patch, 12u)) {
+                for (i = 0u; i < 12u; i++)
+                    bk_dst[i] = A7R3_BACKUP_READ_ORIG[i];
+                flush_aspect43_caches();
+                return -5;
+            }
+            aspect43_bk_hooked = 1;
+        }
+        *(volatile uint16_t *)(uintptr_t)A7R3_SA_ASPECT_HW_VA =
+            A7R3_SA_ASPECT_HW_PATCH;
+        for (i = 0u; i < 3u; i++)
+            bc[i * 2u + 1u] = A7R3_BASECROP_43_DIMS[i];
+        a7r3_aspect43_enabled = 1u;
+    } else {
+        a7r3_aspect43_enabled = 0u;
+        *(volatile uint16_t *)(uintptr_t)A7R3_SA_ASPECT_HW_VA =
+            A7R3_SA_ASPECT_HW_ORIG;
+        for (i = 0u; i < 3u; i++)
+            bc[i * 2u + 1u] = aspect43_bc_orig[i];
+    }
+
+    flush_aspect43_caches();
+    return 0;
+}
+
+static long aspect43_control(unsigned long cmd)
+{
+    int want_on, ret;
+
+    if (cmd == A7R3_ASPECT43_CMD_QUERY) {
+        int s = aspect43_probe_live();
+        aspect43_state = s;
+        if (!aspect43_got_logged) {
+            aspect43_got_logged = 1;
+            aspect43_log_got_chain();
+        }
+        return (s >= 0) ? (long)s : -19L;
+    }
+    if (cmd != A7R3_ASPECT43_CMD_OFF && cmd != A7R3_ASPECT43_CMD_ON)
+        return -22L;
+    if (!fn_capable || !fn_capable(21)) /* CAP_SYS_ADMIN */
+        return -1L;
+    want_on = (cmd == A7R3_ASPECT43_CMD_ON) ? 1 : 0;
+    ret = stop_machine(do_aspect43_toggle, &want_on, 0);
+    if (ret != 0)
+        return (long)ret;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    aspect43_state = want_on;
+    printk("a7r3_fl4: aspect43=%d bk_hooked=%d\n",
+           aspect43_state, aspect43_bk_hooked);
+    return (long)aspect43_state;
+}
+
 static long control(unsigned int fd, const void *buf, unsigned long count)
 {
     uint32_t sel = snapshots[generation & 1u].sel;
@@ -1172,6 +2191,14 @@ static long control(unsigned int fd, const void *buf, unsigned long count)
     }
     if (fd == A7R3_LUT_FD_STAPLE)
         return staple_control(count);
+    if (fd == A7R3_LUT_FD_LONGEXP)
+        return longexp_control(count);
+    if (fd == A7R3_LUT_FD_VIDEO)
+        return video_control(buf, count);
+    if (fd == A7R3_LUT_FD_ASPECT43)
+        return aspect43_control(count);
+    if (fd == A7R3_LUT_FD_BANK)
+        return write_bank_packet(buf, count);
     if (hot_staging && fd != A7R3_LUT_FD_STAT)
         return -16;
 
@@ -1255,7 +2282,9 @@ long fl4_write_hook(unsigned int fd, const void *buf, unsigned long count)
 {
     long result;
 
-    if (fd < A7R3_LUT_FD_SEL || (fd > A7R3_LUT_FD_STAPLE && fd != A7R3_LUT_FD_ABI))
+    if (fd < A7R3_LUT_FD_SEL ||
+        (fd > A7R3_LUT_FD_STAPLE && fd != A7R3_LUT_FD_ABI &&
+         fd != A7R3_LUT_FD_LONGEXP && fd != A7R3_LUT_FD_BANK))
         return ((long (*)(unsigned int, const void *, unsigned long))(uintptr_t)orig_write)(fd, buf, count);
     if (!try_lock_writer())
         return -16;
@@ -1328,6 +2357,11 @@ int init_module(void)
     publish(0u, 15u);
 
     setup_sites();
+    video_prepare_patches();
+    /* The 4:3 BackupRead trampoline is installed later, only when the user
+     * enables 4:3.  Build the jump now so query/toggle use a stable image. */
+    build_movwt_jump(backup_read_patch,
+                     (uint32_t)(uintptr_t)&a7r3_backup_read_entry, 0);
 
 #ifdef FL4_DRYRUN
     /* Read-only probe build: report what the *running* av-cam looks like and

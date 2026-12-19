@@ -10,7 +10,7 @@
  */
 #include "a7r3_staple_track.h"
 #include "a7r3_sys.h"
-#include "../kmod/a7r3_fl4_abi.h"
+#include "a7r3a_fl4_abi_old.h"
 
 static int g_staple_installed;
 static int g_staple_ready;

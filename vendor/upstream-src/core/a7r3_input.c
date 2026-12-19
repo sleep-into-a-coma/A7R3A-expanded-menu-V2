@@ -14,6 +14,7 @@
 #define LIBOBJ_INFRAINPUT_PTR  0x012d4ee8UL
 #define QID_INPUT_MAIN         0x007a0020u
 #define QID_TP_MAIN            0x007b0026u
+#define KEY_SYNTH_PASS_TAG     0x5A3E0001u
 #define EV_STATUS_INVALID      0x7fffffffu
 #define EV_STATUS_NOT_FOUND    0x7ffffffeu
 #define EVQ_SZ                 16u
@@ -30,9 +31,7 @@ struct raw_ev {
 };
 
 struct tap_ev {
-    int x, y;      /* release (or last) point   */
-    int x0, y0;    /* first press point of the touch: lets the menu tell a
-                    * tap from a swipe without a second consumer ring */
+    int x, y;
 };
 
 static struct raw_ev g_key_ring[EVQ_SZ];
@@ -44,7 +43,6 @@ static volatile unsigned g_tap_head, g_tap_tail;
 static volatile int g_tp_tap_watch;
 static int g_tap_down;
 static unsigned g_tap_last_w1;
-static unsigned g_tap_start_w1;   /* first press of the current touch */
 
 #define GES_RING_SZ  64u
 #define GES_MAX_FIDS 16u
@@ -99,6 +97,14 @@ static volatile int g_ev_real_valid_arr[2];
 static volatile int g_ev_log_pending;
 static volatile a7r3_ext_dismiss_cb g_ext_cb;
 static volatile a7r3_nonnative_cb g_nonnative_cb;
+static volatile a7r3_key_intercept_cb g_key_intercept_cb;
+static volatile a7r3_key_intercept_cb g_long_exp_cb;
+static volatile a7r3_key_intercept_cb g_panel_cb;
+static volatile a7r3_key_intercept_cb g_shortcut_cb;
+static volatile a7r3_key_intercept_cb g_pbwave_key_cb;
+static volatile a7r3_key_raw_cb g_ev_hold_cb;
+static volatile a7r3_touch_intercept_cb g_touch_intercept_cb;
+static unsigned g_ti_last_w1;
 static volatile unsigned g_ext_code;
 static volatile unsigned g_ext_status;
 static volatile int g_ext_pending;
@@ -145,9 +151,7 @@ static void record_ev_real(unsigned code, unsigned w1, unsigned w2)
 
 static int is_passive_sensor_event(unsigned code)
 {
-    return code == 0x18000001u || /* KEY_DIGITALLEVEL_ANGLE */
-           code == 0x17000001u || code == 0x17000002u || code == 0x17000003u || /* KEY_ILLUMI_LEVEL_* */
-           code == 0x06000001u || code == 0x06000002u || code == 0x06000081u;   /* KEY_TP_* */
+    return a7r3_input_is_passive_sensor(code);
 }
 
 static int is_nav_key(unsigned code)
@@ -159,10 +163,7 @@ static int is_nav_key(unsigned code)
 
 static int is_display_switch_event(unsigned code)
 {
-    return code == A7R3_KEY_EYE_CONTACT || code == A7R3_KEY_FINDER_LCD ||
-           code == A7R3_KEY_EVF_OPEN    || code == A7R3_KEY_EVF_CLOSE ||
-           code == A7R3_KEY_PANEL_TILT  ||
-           code == 0x70a6u || code == 0x70a7u || code == 0x70a8u || code == 0x70d1u;
+    return a7r3_input_is_display_switch(code);
 }
 
 static int nm_osal_rcv_hook(unsigned qid, void **msg_out, int timeout)
@@ -205,6 +206,71 @@ static int nm_osal_rcv_hook(unsigned qid, void **msg_out, int timeout)
                     ((unsigned *)msg)[1] = 0u;
                     ((unsigned *)msg)[2] = 0u;
                     a7r3_dsb();
+                    return rc;
+                }
+            }
+            int is_pass = (w[3] == KEY_SYNTH_PASS_TAG);
+            if (is_pass) {
+                ((unsigned *)msg)[3] = 0u;
+                a7r3_dsb();
+            }
+            if (g_key_intercept_cb) {
+                a7r3_key_intercept_cb icb = g_key_intercept_cb;
+                if (icb(w[0], w[2])) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
+                    return rc;
+                }
+            }
+            if (!is_pass && g_long_exp_cb) {
+                a7r3_key_intercept_cb lcb = g_long_exp_cb;
+                if (lcb(w[0], w[2])) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
+                    return rc;
+                }
+            }
+            if (!is_pass && g_panel_cb) {
+                a7r3_key_intercept_cb pcb = g_panel_cb;
+                if (pcb(w[0], w[2])) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
+                    return rc;
+                }
+            }
+            if (!is_pass && g_shortcut_cb) {
+                a7r3_key_intercept_cb scb = g_shortcut_cb;
+                if (scb(w[0], w[2])) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
+                    return rc;
+                }
+            }
+            if (!is_pass && g_pbwave_key_cb) {
+                a7r3_key_intercept_cb wcb = g_pbwave_key_cb;
+                if (wcb(w[0], w[2])) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
+                    return rc;
+                }
+            }
+            if (!is_pass && g_ev_hold_cb) {
+                a7r3_key_raw_cb ecb = g_ev_hold_cb;
+                if (ecb(w[0], w[1], w[2])) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
                     return rc;
                 }
             }
@@ -274,10 +340,28 @@ static int nm_osal_rcv_hook(unsigned qid, void **msg_out, int timeout)
                     continue;
                 }
             }
+            if (g_touch_intercept_cb && (w[0] == 0x01000000u || w[0] == 0x06000001u)) {
+                a7r3_touch_intercept_cb cb = g_touch_intercept_cb;
+                int phase, tx = 0, ty = 0;
+                unsigned raw;
+                if ((w[2] == 1u || w[2] == 2u) && w[1] != 0xffffffffu) {
+                    g_ti_last_w1 = w[1];
+                    raw = w[1];
+                    phase = (w[2] == 1u) ? 1 : 2;
+                } else {
+                    raw = (w[2] == 0u && w[1] != 0xffffffffu && w[1] != 0u) ? w[1] : g_ti_last_w1;
+                    phase = 0;
+                }
+                calibrate_touch(raw, &tx, &ty);
+                if (cb && cb(tx, ty, phase, a7r3_now_ms())) {
+                    if (g_osal_free_msg) {
+                        g_osal_free_msg(qid, msg);
+                        continue;
+                    }
+                }
+            }
             if (g_tp_tap_watch && (w[0] == 0x01000000u || w[0] == 0x06000001u)) {
                 if ((w[2] == 1u || w[2] == 2u) && w[1] != 0xffffffffu) {
-                    if (!g_tap_down)
-                        g_tap_start_w1 = w[1];
                     g_tap_last_w1 = w[1];
                     g_tap_down = 1;
                 } else if (w[2] == 0u || w[2] == 3u || w[1] == 0xffffffffu) {
@@ -285,22 +369,17 @@ static int nm_osal_rcv_hook(unsigned qid, void **msg_out, int timeout)
                         unsigned raw = (w[2] == 0u && w[1] != 0xffffffffu && w[1] != 0u)
                                            ? w[1]
                                            : g_tap_last_w1;
-                        unsigned raw0 = g_tap_start_w1 ? g_tap_start_w1 : raw;
-                        int tx = 0, ty = 0, tx0 = 0, ty0 = 0;
+                        int tx = 0, ty = 0;
                         unsigned h = g_tap_head;
                         calibrate_touch(raw, &tx, &ty);
-                        calibrate_touch(raw0, &tx0, &ty0);
                         if ((h - g_tap_tail) < EVQ_SZ) {
                             struct tap_ev *e = &g_tap_ring[h & (EVQ_SZ - 1u)];
                             e->x = tx;
                             e->y = ty;
-                            e->x0 = tx0;
-                            e->y0 = ty0;
                             a7r3_dsb();
                             g_tap_head = h + 1u;
                         }
                         g_tap_down = 0;
-                        g_tap_start_w1 = 0u;
                     }
                 }
             }
@@ -374,10 +453,10 @@ static int ev_get_ev_hook(void *self, int handle, int key_code, void *out_ev)
         }
         g_ev_getev_spoof_cnt++;
         /* A fabricated 0,0 event with a success return value is treated by the
-         * native menu as a pending dial action: touch polling consumes it on top
-         * of the real tap ("one tap jumps two rows") and can bounce the menu back
-         * to the shooting screen.  Report NOT_FOUND so the caller takes its
-         * normal "nothing queued" path. */
+         * native menu as a pending dial action. Touch polling consumes it in
+         * addition to the real tap ("one tap jumps two rows"), and can bounce
+         * the menu back to the shooting screen. Report NOT_FOUND instead so
+         * the caller takes its normal "nothing queued" path. */
         return (int)EV_STATUS_NOT_FOUND;
     }
     return rc;
@@ -477,10 +556,6 @@ static int send_input_msg4(unsigned w0, unsigned w1, unsigned w2, unsigned w3)
     return 0;
 }
 
-/* V1.40: no synthetic EV-dial events at all.  Every dial read is forced to 0
- * by the get_phy/get_ev hooks, so nothing has to be injected into the native
- * input queue (injecting it double-triggers menu actions). */
-
 int a7r3_input_install(void)
 {
     unsigned long obj_base, uipc_lo, orig_rcv, orig_free;
@@ -565,6 +640,13 @@ void a7r3_input_remove(void)
     }
     g_ev_dial_shield = 0;
     g_nonnative_cb = NULL;
+    g_key_intercept_cb = NULL;
+    g_long_exp_cb = NULL;
+    g_panel_cb = NULL;
+    g_shortcut_cb = NULL;
+    g_pbwave_key_cb = NULL;
+    g_ev_hold_cb = NULL;
+    g_touch_intercept_cb = NULL;
     a7r3_dsb();
     if (g_get_phy_got) {
         *g_get_phy_got = g_orig_get_phy_got;
@@ -610,8 +692,11 @@ void a7r3_input_set_ev_dial_shield(int enable)
         g_ev_need_zero_sync[1] = 0;
         g_ev_dial_shield = 1;
         a7r3_dsb();
-        /* No synthetic 0,0 dial event on enable: it would be consumed as an
-         * extra menu action.  The read hooks already force every dial read to 0. */
+        /* Do not inject synthetic 0,0 dial events here. They enter the same
+         * native input queue as touch and are consumed as an extra menu
+         * action, which makes one tap move two rows and can exit the menu.
+         * The read hooks above/below already force every dial read to 0, so
+         * no queued event is needed for shielding. */
         a7r3_log_hex("SDK_EV_SHIELD=", 1UL);
         a7r3_log_hex("SDK_EV_NZ_CODE=", (unsigned long)nz_code);
         a7r3_log_hex("SDK_EV_NZ_W1=", (unsigned long)nz_w1);
@@ -621,7 +706,10 @@ void a7r3_input_set_ev_dial_shield(int enable)
         g_ev_need_zero_sync[1] = 0;
         g_ev_dial_shield = 0;
         a7r3_dsb();
-        /* No resync event on disable either: the read hooks keep the dial at 0. */
+        /* No resync event on release. Re-injecting the real dial value while
+         * the native menu is closing is consumed as another menu action and
+         * can bounce the UI back to the shooting screen. The next physical
+         * dial move (or the normal poll path) reads the real value. */
         a7r3_log_hex("SDK_EV_SHIELD=", 0UL);
     }
 }
@@ -701,6 +789,48 @@ void a7r3_input_set_ext_dismiss_cb(a7r3_ext_dismiss_cb cb)
 void a7r3_input_set_nonnative_cb(a7r3_nonnative_cb cb)
 {
     g_nonnative_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_key_intercept_cb(a7r3_key_intercept_cb cb)
+{
+    g_key_intercept_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_long_exp_cb(a7r3_key_intercept_cb cb)
+{
+    g_long_exp_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_shortcut_cb(a7r3_key_intercept_cb cb)
+{
+    g_shortcut_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_panel_cb(a7r3_key_intercept_cb cb)
+{
+    g_panel_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_pbwave_key_cb(a7r3_key_intercept_cb cb)
+{
+    g_pbwave_key_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_ev_hold_cb(a7r3_key_raw_cb cb)
+{
+    g_ev_hold_cb = cb;
+    a7r3_dsb();
+}
+
+void a7r3_input_set_touch_intercept_cb(a7r3_touch_intercept_cb cb)
+{
+    g_touch_intercept_cb = cb;
     a7r3_dsb();
 }
 
@@ -832,6 +962,49 @@ int a7r3_input_send_key_click(unsigned key_code, unsigned hold_ms)
     return 0;
 }
 
+int a7r3_input_send_key_click_passthrough(unsigned key_code, unsigned hold_ms)
+{
+    if (hold_ms == 0u)
+        hold_ms = 20u;
+    if (send_input_msg4(key_code, 0u, 1u, KEY_SYNTH_PASS_TAG) != 0)
+        return -1;
+    a7r3_nanosleep_ms(hold_ms);
+    if (send_input_msg4(key_code, 0u, 0u, KEY_SYNTH_PASS_TAG) != 0)
+        return -1;
+    return 0;
+}
+
+int a7r3_input_send_key_state(unsigned key_code, unsigned status)
+{
+    return send_input_msg4(key_code, 0u, status ? 1u : 0u, 0u);
+}
+
+int a7r3_input_send_osal_raw(unsigned qid, const void *data, unsigned size)
+{
+    void *msg = NULL;
+    uint8_t *dst;
+    const uint8_t *src = (const uint8_t *)data;
+    unsigned i;
+    int rc;
+
+    if (!g_osal_valloc || !g_osal_snd_msg || !data || size == 0u || size > 256u)
+        return -1;
+    rc = g_osal_valloc(qid, &msg, size, 100);
+    if (rc != 0 || !msg)
+        return (rc != 0) ? rc : -1;
+    dst = (uint8_t *)msg;
+    for (i = 0u; i < size; i++)
+        dst[i] = src[i];
+    a7r3_dsb();
+    rc = g_osal_snd_msg(qid, msg);
+    if (rc != 0) {
+        if (g_osal_free_msg)
+            g_osal_free_msg(qid, msg);
+        return rc;
+    }
+    return 0;
+}
+
 void a7r3_input_set_touch_tap_watch(int enable)
 {
     int on = enable ? 1 : 0;
@@ -842,13 +1015,12 @@ void a7r3_input_set_touch_tap_watch(int enable)
     g_tap_tail = g_tap_head;
     g_tap_down = 0;
     g_tap_last_w1 = 0u;
-    g_tap_start_w1 = 0u;
     a7r3_dsb();
     g_tp_tap_watch = on;
     a7r3_dsb();
 }
 
-int a7r3_input_poll_touch_tap_ex(int *out_x, int *out_y, int *out_x0, int *out_y0)
+int a7r3_input_poll_touch_tap(int *out_x, int *out_y)
 {
     struct tap_ev e;
     if (g_tap_tail == g_tap_head)
@@ -860,16 +1032,7 @@ int a7r3_input_poll_touch_tap_ex(int *out_x, int *out_y, int *out_x0, int *out_y
         *out_x = e.x;
     if (out_y)
         *out_y = e.y;
-    if (out_x0)
-        *out_x0 = e.x0;
-    if (out_y0)
-        *out_y0 = e.y0;
     return 1;
-}
-
-int a7r3_input_poll_touch_tap(int *out_x, int *out_y)
-{
-    return a7r3_input_poll_touch_tap_ex(out_x, out_y, 0, 0);
 }
 
 void a7r3_input_set_gesture_watch(int enable)

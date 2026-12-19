@@ -1,7 +1,13 @@
 # LUT 使用与制作指南（第 7 大类第 3 页）
 
-> 适用：A7R3A 拓展菜单 V1.1 ｜ ILCE-7RM3A fw 1.00
+> 适用：A7R3A 拓展菜单 ｜ ILCE-7RM3A fw 1.00
 > LUT 的内核侧实现见 [FL4-R3A.md](FL4-R3A.md)。
+
+> **V2.00 说明**：LUT 用户态已切换到上游 v3.2 新实现，支持新影调模式/PP 叠加和
+> 实时 LUT 浮窗；除下面描述的 ZVLOOK01（`.bin`）外，还支持 ZPLOOK01
+> （`.zplook/.zpl`，见 [ZPLOOK.md](ZPLOOK.md)）。最终行为与菜单以
+> [README.md](../README.md)、[PORT-V200.md](PORT-V200.md) 为准；本文的
+> ZVLOOK01 格式和用法仍然兼容。
 
 ---
 

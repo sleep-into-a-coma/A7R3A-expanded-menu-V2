@@ -3,6 +3,22 @@
 给 `a7r3-ram-extension-menu`（HEAD）及其派生移植提供**可复现、可复核**的 A7R3A 偏移表。
 不写 flash，全部是内存里的 GOT 槽 / 虚表槽改写。
 
+## V2.00 的构建入口
+
+V2.00 不再用 `merge_port.py` / `apply_rebase.py` 做日常构建，而是：
+
+| 文件 | 作用 |
+|---|---|
+| `rebase_latest.py` | 把 `vendor/upstream-src` 整体重写成 `build/src`：`offsets_r3a.json` → `carry_map.json` → `rt_map.json`，已映射的键一律改写（不再用名字猜常量）；写 `build/rebase_report.txt` |
+| `carry_map.json` | 旧版/研究已验证的后补 R3A 偏移（VSPB、pb 状态、ParamList、网格遮罩、焦点步进等） |
+| `rt_map.json` | 运行时解析映射：42 个在相机上按符号名解析的函数/GOT/PLT |
+| `../local/core/a7r3_rt.c` | 相机端 ELF 解析器（`.dynsym` 函数 / `.rel.plt` GOT / `.plt` 跳板），失败返回 0、fail-closed |
+| `port_patches_latest.py` | 上游 v3.2 上的 A7R3A 小补丁（maps 缓冲区、GetDispType 毒槽、聚焦包围 RT 前置检查、6 个未解析的 SYSSND 槽位置 0） |
+| `offsets_r3a.json` | V1.80 从 R3A fw1.00 库解析出的 127 条（本版允许 `BYTES_OK` 进入重写） |
+
+旧的 `merge_port.py` / `apply_rebase.py` / `resolve_table.py` / `gen_header.py` 仍保留，
+用于复核历史和重新从相机库解析偏移。日常构建命令见根目录 `build.ps1`。
+
 ## 它和"签名匹配"的区别
 
 | 手段 | 证据 | 分辨率 |

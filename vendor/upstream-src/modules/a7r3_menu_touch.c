@@ -35,23 +35,11 @@
 #define VU2_BELT_VPTR             0x008b3ad0UL
 #define VU2_POPUP_GET_CNT_REAL    0x0053be95UL /* Thumb: arg = PAS_MenuListPopup * */
 #define VU2_MLT_POPUP_OFF         0x0f7c8u
-#define VU2_CAT_POPUP_OFF         0x0baa8u     /* A7R3A: categorized sub-menu */
-/* PAS_MenuListPopup members, read straight out of R3A viewUnified2.so.
- * The two bytes are easy to mix up -- they are swapped in some notes:
- *   +0x630c  byte  first visible item (top).  convHltPosToItem 0x53bf4c
- *                  returns *(u8)(self+0x630c) + offset, so item = top + row.
- *   +0x630d  byte  highlight row inside the window (getHltPos 0x53bf20 ->
- *                  0x53bf14: ldrb [r0,#13]).
- *   +0x630e  byte  popup open (openMenuPopup sets 1, close clears).
- * Mixing these up makes a tap select a row that is off by the scroll offset. */
+#define VU2_CAT_POPUP_OFF         0x0baa8u
+#define VU2_POPUP_MAX_VIS_REL     0x6300u
 #define VU2_POPUP_TOP_REL         0x630cu
 #define VU2_POPUP_HLT_REL         0x630du
 #define VU2_POPUP_OPEN_REL        0x630eu
-#define VU2_POPUP_ROWS            6
-
-/* crash breadcrumb: the last hook entered is logged by the SIGSEGV handler */
-extern volatile unsigned long g_a7r3a_mark;
-#define MT_MARK(v) do { g_a7r3a_mark = (v); a7r3_dsb(); } while (0)
 
 /* Verified A7R3 v3.10 viewUnified7.so (White Balance dedicated page) */
 #define VU7_VIEW_WB_VPTR          0x0007dd10UL
@@ -61,6 +49,33 @@ extern volatile unsigned long g_a7r3a_mark;
 #define VU7_VIEW_WB_D1_REAL       0x0002a6f9UL /* Thumb */
 #define VU7_VIEW_WB_D0_REAL       0x0002a741UL /* Thumb */
 #define VU7_VIEW_WB_EV_REAL       0x0002d851UL /* Thumb */
+
+/* Verified A7R3 v3.10 viewUnified4.so (Fn Menu ViewFnMenu) */
+#define VU4_VIEW_FN_VPTR          0x00293ff8UL
+#define VU4_VIEW_FN_D1_SLOT       0x00294018UL /* +0x020 */
+#define VU4_VIEW_FN_D0_SLOT       0x0029401cUL /* +0x024 */
+#define VU4_VIEW_FN_EV_SLOT       0x002940e4UL /* +0x0ec */
+#define VU4_VIEW_FN_ACT_SLOT      0x002940f0UL /* +0x0f8 */
+#define VU4_VIEW_FN_D1_REAL       0x00189505UL /* Thumb */
+#define VU4_VIEW_FN_D0_REAL       0x00189581UL /* Thumb */
+#define VU4_VIEW_FN_EV_REAL       0x0018fa75UL /* Thumb */
+#define VU4_VIEW_FN_ACT_REAL      0x0019432fUL /* Thumb */
+#define VU4_FN_CHECKER1_REAL      0x0018bc27UL /* Thumb */
+#define VU4_FN_UNHLT_REAL         0x0018be09UL /* Thumb */
+#define VU4_FN_OPEN_UPP_REAL      0x00191fa5UL /* Thumb */
+#define VU4_FN_UPD_ARW_REAL       0x0018cc09UL /* Thumb */
+
+/* Verified A7R3 v3.10 viewUnified2.so PAS_MenuSelectBeltFn helpers */
+#define VU2_BELTFN_GET_ID_REAL    0x00554e53UL /* Thumb */
+#define VU2_BELTFN_GET_ID1_REAL   0x00554e79UL /* Thumb */
+#define VU2_BELTFN_STOP_AN_REAL   0x00555571UL /* Thumb */
+
+enum {
+    FN_CMD_NONE = 0,
+    FN_CMD_SELECT_OPEN = 1,
+    FN_CMD_DIAL_CCW = 2,
+    FN_CMD_DIAL_CW = 3
+};
 
 struct mlt_nav_out {
     int cat;
@@ -86,6 +101,11 @@ typedef struct mlt_nav_out *(*mlt_cat_fn)(struct mlt_nav_out *out, void *self);
 typedef int   (*wgt_upd_fn)(void *self);
 typedef struct sub_nav_out *(*sub_nav_fn)(struct sub_nav_out *out, void *self, int dir);
 typedef int   (*popup_cnt_fn)(void *popup_sub);
+typedef int   (*view_action_fn)(void *self, int action_id, void *arg);
+typedef int   (*fn_checker_fn)(void *self);
+typedef void  (*fn_void_fn)(void *self);
+typedef int   (*beltfn_get_id_fn)(void *belt, int belt_id);
+typedef void  (*beltfn_stop_fn)(void *belt);
 
 struct slot_hook {
     volatile unsigned long *slot;
@@ -94,9 +114,11 @@ struct slot_hook {
 
 static int g_mt_installed;
 static int g_wb_hooked;
+static int g_fn_hooked;
 static volatile int g_menu_touch_enabled;
 static unsigned long g_vu2_base;
 static unsigned long g_vu7_base;
+static unsigned long g_vu4_base;
 
 /* Saved RW vtable slots for atomic uninstall */
 static struct slot_hook g_hk_vsm_d1, g_hk_vsm_d0, g_hk_vsm_ev;
@@ -104,6 +126,7 @@ static struct slot_hook g_hk_mlt_nav, g_hk_mlt_cat;
 static struct slot_hook g_hk_cat_upd, g_hk_cat_nav;
 static struct slot_hook g_hk_grp_upd, g_hk_grp_nav;
 static struct slot_hook g_hk_wb_d1, g_hk_wb_d0, g_hk_wb_ev;
+static struct slot_hook g_hk_fn_d1, g_hk_fn_d0, g_hk_fn_ev, g_hk_fn_act;
 
 static view_dtor_fn  g_real_vsm_d1, g_real_vsm_d0;
 static view_event_fn g_real_vsm_ev;
@@ -114,6 +137,16 @@ static sub_nav_fn    g_real_cat_nav, g_real_grp_nav;
 static view_dtor_fn  g_real_wb_d1, g_real_wb_d0;
 static view_event_fn g_real_wb_ev;
 static popup_cnt_fn  g_popup_get_cnt;
+static view_dtor_fn   g_real_fn_d1, g_real_fn_d0;
+static view_event_fn  g_real_fn_ev;
+static view_action_fn g_real_fn_action;
+static fn_checker_fn  g_fn_checker1;
+static fn_void_fn     g_fn_unhighlight;
+static fn_void_fn     g_fn_open_upper;
+static fn_void_fn     g_fn_update_arrows;
+static beltfn_get_id_fn g_beltfn_get_id;
+static beltfn_get_id_fn g_beltfn_get_id1;
+static beltfn_stop_fn   g_beltfn_stop_anim;
 
 /* Live Sony UI instance trackers (updated synchronously on Sony's UI thread) */
 static void *volatile g_cur_setting_view;
@@ -121,13 +154,17 @@ static void *volatile g_cur_mlt;
 static void *volatile g_cur_cat_wgt;
 static void *volatile g_cur_grp_wgt;
 static void *volatile g_cur_wb_view;
+static void *volatile g_cur_fn_view;
 static volatile int g_cur_mlt_row_cnt = -1;
 static volatile int g_cur_popup_cnt = -1;
 
 /* One-shot target overrides for 1-step native row / category jumps */
 static volatile int g_req_mlt_cat;      /* 1..7, 0 = inactive */
 static volatile int g_req_mlt_row = -1; /* 0..5, -1 = inactive */
+static volatile int g_req_cat_row = -1; /* 0..5, -1 = inactive */
 static volatile int g_req_grp_row = -1; /* 0..5, -1 = inactive */
+static volatile int g_fn_req_cmd;
+static volatile int g_fn_req_tile = -1;
 
 /* Diagnostics & bounce filter */
 static volatile unsigned g_mt_taps;
@@ -183,6 +220,7 @@ static void clear_setting_refs(void *self)
         g_cur_popup_cnt = -1;
         g_req_mlt_cat = 0;
         g_req_mlt_row = -1;
+        g_req_cat_row = -1;
         g_req_grp_row = -1;
         a7r3_dsb();
     }
@@ -210,7 +248,6 @@ __attribute__((noinline))
 static int hook_vsm_ev(void *self, void *ev, void *arg)
 {
     int rc;
-    MT_MARK(0x21);
     g_cur_setting_view = self;
     a7r3_dsb();
     rc = g_real_vsm_ev(self, ev, arg);
@@ -219,7 +256,6 @@ static int hook_vsm_ev(void *self, void *ev, void *arg)
         int state = *(const int *)(vp + 0x04u);
         int level = *(const int *)(vp + 0x130u);
         const uint8_t *popup = NULL;
-
         if (state == 1 && level == 2) {
             const uint8_t *mlt = (const uint8_t *)g_cur_mlt;
             if (mlt &&
@@ -227,20 +263,14 @@ static int hook_vsm_ev(void *self, void *ev, void *arg)
                 *(const unsigned long *)mlt == (g_vu2_base + VU2_MLT_VPTR))
                 popup = mlt + VU2_MLT_POPUP_OFF;
         } else if (state == 5 && level == 4) {
-            /* A7R3A: categorized sub-menu popup hangs off the cat widget. */
             const uint8_t *cat = (const uint8_t *)g_cur_cat_wgt;
             if (cat &&
                 a7r3_pm_readable(cat, VU2_CAT_POPUP_OFF + VU2_POPUP_OPEN_REL + 8u) &&
                 *(const unsigned long *)cat == (g_vu2_base + VU2_CAT_VPTR))
                 popup = cat + VU2_CAT_POPUP_OFF;
         }
-
-        if (popup && g_popup_get_cnt && state == 1 &&
+        if (popup && g_popup_get_cnt &&
             *(const uint8_t *)(popup + VU2_POPUP_OPEN_REL) == 1u) {
-            /* Only the proven mlt popup is counted.  Calling the counter on the
-             * categorized (cat) popup has never been proven on this body, and a
-             * wrong function pointer there would crash; the hit-test still works
-             * without a count (bounds check is simply skipped). */
             int cnt = g_popup_get_cnt((void *)(uintptr_t)popup);
             if (cnt >= 1 && cnt <= 64)
                 g_cur_popup_cnt = cnt;
@@ -288,7 +318,6 @@ static struct mlt_nav_out *hook_mlt_cat(struct mlt_nav_out *out, void *self)
 __attribute__((noinline))
 static int hook_cat_upd(void *self)
 {
-    MT_MARK(0x22);
     g_cur_cat_wgt = self;
     a7r3_dsb();
     return g_real_cat_upd(self);
@@ -297,10 +326,17 @@ static int hook_cat_upd(void *self)
 __attribute__((noinline))
 static struct sub_nav_out *hook_cat_nav(struct sub_nav_out *out, void *self, int dir)
 {
-    /* Passthrough: row selection is driven by real key clicks in
-     * handle_custom_cat_step, so this hook must not rewrite the result. */
-    MT_MARK(0x23);
-    return g_real_cat_nav(out, self, dir);
+    struct sub_nav_out *ret = g_real_cat_nav(out, self, dir);
+    int want = g_req_cat_row;
+    if (want >= 0 && want <= 5 && ret && self) {
+        ret->page = *(const int *)((const uint8_t *)self + 0x1ccu);
+        ret->row  = want;
+        ret->ok   = 1u;
+        *((uint8_t *)self + 0x1d8u) = 0u;
+        g_req_cat_row = -1;
+        a7r3_dsb();
+    }
+    return ret;
 }
 
 __attribute__((noinline))
@@ -379,6 +415,217 @@ static void try_hook_wb(void)
     a7r3_log_hex("SDK_MTOUCH_WB_HOOK=", 1UL);
 }
 
+static int caution_active(void);
+static int wait_int_eq(const volatile int *addr, int target, unsigned timeout_ms);
+
+static void clear_fn_refs(void *self)
+{
+    if (g_cur_fn_view == self) {
+        g_cur_fn_view = NULL;
+        g_fn_req_cmd = FN_CMD_NONE;
+        g_fn_req_tile = -1;
+        a7r3_dsb();
+    }
+}
+
+static void fn_sync_upper_label(void *self, int item_id)
+{
+    uint8_t *vp = (uint8_t *)self;
+    void *belt = *(void *const *)(vp + 0x148u);
+    void *mgr  = *(void *const *)(vp + 0x130u);
+    uint32_t belt_id = *(const uint32_t *)(vp + 0x1c4u);
+    int menu_id = -1;
+    void *node = NULL;
+    void *label_node = NULL;
+    const unsigned long *vt;
+
+    if (!belt || !mgr || item_id == 0x09 || item_id == 0x0b || item_id == 0x4f)
+        return;
+    if (!a7r3_pm_readable(mgr, 4u))
+        return;
+
+    if (belt_id == 0u && g_beltfn_get_id)
+        menu_id = g_beltfn_get_id(belt, 0);
+    else if (belt_id == 1u && g_beltfn_get_id1)
+        menu_id = g_beltfn_get_id1(belt, 1);
+    if (menu_id < 0)
+        return;
+
+    vt = *(const unsigned long *const *)mgr;
+    if (!a7r3_pm_readable(vt, 0x30u))
+        return;
+    {
+        typedef void (*get_node_fn)(void *, int, void **);
+        ((get_node_fn)(uintptr_t)vt[0x24u / 4u])(mgr, item_id, &node);
+    }
+    if (!node || !a7r3_pm_readable(node, 4u))
+        return;
+
+    vt = *(const unsigned long *const *)node;
+    if (!a7r3_pm_readable(vt, 0xb0u))
+        return;
+    {
+        typedef int (*has_sub_fn)(void *);
+        if (((has_sub_fn)(uintptr_t)vt[0xacu / 4u])(node) != 0) {
+            typedef void (*get_sub_fn)(void *, int, void **);
+            ((get_sub_fn)(uintptr_t)vt[0x24u / 4u])(node, menu_id, &label_node);
+        } else {
+            label_node = node;
+        }
+    }
+    if (!label_node || !a7r3_pm_readable(label_node, 4u))
+        return;
+
+    vt = *(const unsigned long *const *)label_node;
+    if (!a7r3_pm_readable(vt, 0x84u))
+        return;
+    {
+        typedef void (*get_str_fn)(void *, int, uint32_t *);
+        uint32_t str_id = *(const uint32_t *)(vp + 0x378u);
+        ((get_str_fn)(uintptr_t)vt[0x80u / 4u])(label_node, 0, &str_id);
+        *(uint32_t *)(vp + 0x378u) = str_id;
+    }
+}
+
+__attribute__((noinline))
+static void *hook_fn_d1(void *self)
+{
+    clear_fn_refs(self);
+    return g_real_fn_d1(self);
+}
+
+__attribute__((noinline))
+static void *hook_fn_d0(void *self)
+{
+    clear_fn_refs(self);
+    return g_real_fn_d0(self);
+}
+
+__attribute__((noinline))
+static int hook_fn_ev(void *self, void *ev, void *arg)
+{
+    g_cur_fn_view = self;
+    a7r3_dsb();
+    return g_real_fn_ev(self, ev, arg);
+}
+
+__attribute__((noinline))
+static int hook_fn_action(void *self, int action_id, void *arg)
+{
+    g_cur_fn_view = self;
+    a7r3_dsb();
+
+    if (action_id == 0x00 && g_fn_req_cmd != FN_CMD_NONE) {
+        int cmd = g_fn_req_cmd;
+        int target = g_fn_req_tile;
+        g_fn_req_cmd = FN_CMD_NONE;
+        g_fn_req_tile = -1;
+        a7r3_dsb();
+
+        if (!self || !a7r3_pm_readable(self, 0x398u) ||
+            *(const int *)((const uint8_t *)self + 0x04u) != 2)
+            return 0;
+
+        if (cmd == FN_CMD_DIAL_CCW || cmd == FN_CMD_DIAL_CW) {
+            if (!g_fn_checker1 || g_fn_checker1(self) == 0) {
+                const uint8_t *vp = (const uint8_t *)self;
+                int cur_tile = *(const int *)(vp + 0x14cu);
+                int item_id = (cur_tile >= 0 && cur_tile < 12)
+                    ? *(const int *)(vp + 0x298u + (unsigned)cur_tile * 8u)
+                    : -1;
+                int is_scale = (item_id == 0x09 || item_id == 0x0b || item_id == 0x4f);
+                int act = is_scale
+                    ? ((cmd == FN_CMD_DIAL_CW) ? 0x08 : 0x07)
+                    : ((cmd == FN_CMD_DIAL_CW) ? 0x07 : 0x08);
+                return g_real_fn_action(self, act, arg);
+            }
+            return 0;
+        }
+
+        if (cmd == FN_CMD_SELECT_OPEN && target >= 0 && target < 12) {
+            uint8_t *vp = (uint8_t *)self;
+            int item_id = *(const int *)(vp + 0x298u + (unsigned)target * 8u);
+            int cur_tile;
+
+            if (item_id == -0xe1)
+                return 0;
+
+            cur_tile = *(const int *)(vp + 0x14cu);
+            if (cur_tile != target) {
+                if (*(const int *)(vp + 0x1c4u) <= 1 && *(vp + 0x1f1u) == 0u) {
+                    void *belt = *(void *const *)(vp + 0x148u);
+                    if (belt && g_beltfn_stop_anim)
+                        g_beltfn_stop_anim(belt);
+                    *(vp + 0x1f1u) = 1u;
+                }
+                if (g_fn_unhighlight)
+                    g_fn_unhighlight(self);
+                *(int *)(vp + 0x14cu) = (target + 1) % 12;
+                a7r3_dsb();
+                (void)g_real_fn_action(self, 0x00, arg);
+                cur_tile = *(const int *)(vp + 0x14cu);
+                if (cur_tile >= 0 && cur_tile < 12)
+                    item_id = *(const int *)(vp + 0x298u + (unsigned)cur_tile * 8u);
+            } else if (*(const int *)(vp + 0x360u) == 2) {
+                return 0;
+            }
+
+            if (*(vp + 0x37cu) == 0u && *(vp + 0x1f3u) == 0u &&
+                item_id != 0x18 && item_id != 0x27 &&
+                (!g_fn_checker1 || g_fn_checker1(self) == 0) &&
+                g_fn_open_upper && g_fn_update_arrows) {
+                *(int *)(vp + 0x360u) = 2;
+                *(int *)(vp + 0x1c4u) = 0;
+                *(int *)(vp + 0x1fcu) = item_id;
+                fn_sync_upper_label(self, item_id);
+                g_fn_open_upper(self);
+                g_fn_update_arrows(self);
+                *(vp + 0x1f2u) = 0u;
+                *(vp + 0x1f1u) = 1u;
+                a7r3_dsb();
+            }
+            return 0;
+        }
+    }
+
+    return g_real_fn_action(self, action_id, arg);
+}
+
+static void try_hook_fn(void)
+{
+    unsigned long fn_base;
+    if (g_fn_hooked || !g_vu2_base)
+        return;
+    fn_base = a7r3_mod_base("/viewUnified4.so");
+    if (!fn_base)
+        return;
+    if (hook_vtable_slot(fn_base, VU4_VIEW_FN_D1_SLOT, VU4_VIEW_FN_D1_REAL,
+                         &g_hk_fn_d1, (void *)&hook_fn_d1, (void **)&g_real_fn_d1) != 0 ||
+        hook_vtable_slot(fn_base, VU4_VIEW_FN_D0_SLOT, VU4_VIEW_FN_D0_REAL,
+                         &g_hk_fn_d0, (void *)&hook_fn_d0, (void **)&g_real_fn_d0) != 0 ||
+        hook_vtable_slot(fn_base, VU4_VIEW_FN_EV_SLOT, VU4_VIEW_FN_EV_REAL,
+                         &g_hk_fn_ev, (void *)&hook_fn_ev, (void **)&g_real_fn_ev) != 0 ||
+        hook_vtable_slot(fn_base, VU4_VIEW_FN_ACT_SLOT, VU4_VIEW_FN_ACT_REAL,
+                         &g_hk_fn_act, (void *)&hook_fn_action, (void **)&g_real_fn_action) != 0) {
+        unhook_vtable_slot(&g_hk_fn_d1);
+        unhook_vtable_slot(&g_hk_fn_d0);
+        unhook_vtable_slot(&g_hk_fn_ev);
+        unhook_vtable_slot(&g_hk_fn_act);
+        a7r3_log_str("SDK_MTOUCH_FN_MISMATCH\n");
+        return;
+    }
+    g_fn_checker1      = (fn_checker_fn)(fn_base + VU4_FN_CHECKER1_REAL);
+    g_fn_unhighlight   = (fn_void_fn)(fn_base + VU4_FN_UNHLT_REAL);
+    g_fn_open_upper    = (fn_void_fn)(fn_base + VU4_FN_OPEN_UPP_REAL);
+    g_fn_update_arrows = (fn_void_fn)(fn_base + VU4_FN_UPD_ARW_REAL);
+    g_beltfn_get_id    = (beltfn_get_id_fn)(g_vu2_base + VU2_BELTFN_GET_ID_REAL);
+    g_beltfn_get_id1   = (beltfn_get_id_fn)(g_vu2_base + VU2_BELTFN_GET_ID1_REAL);
+    g_beltfn_stop_anim = (beltfn_stop_fn)(g_vu2_base + VU2_BELTFN_STOP_AN_REAL);
+    g_vu4_base = fn_base;
+    g_fn_hooked = 1;
+    a7r3_log_hex("SDK_MTOUCH_FN_HOOK=", 1UL);
+}
+
 /* =========================================================================
  * Screenshot-Calibrated Hit Testing & Safe State-Guarded Input Dispatch
  *
@@ -399,6 +646,20 @@ static int setting_view_valid(const uint8_t **out_vp)
     if (*(const unsigned long *)v != (g_vu2_base + VU2_VIEW_SETTING_VPTR))
         return 0;
     *out_vp = (const uint8_t *)v;
+    return 1;
+}
+
+static int fn_view_valid(const uint8_t **out_vp)
+{
+    const void *v = g_cur_fn_view;
+    if (!g_fn_hooked || !v || !a7r3_pm_readable(v, 0x398u))
+        return 0;
+    if (*(const unsigned long *)v != (g_vu4_base + VU4_VIEW_FN_VPTR))
+        return 0;
+    if (*(const int *)((const uint8_t *)v + 0x04u) != 2)
+        return 0;
+    if (out_vp)
+        *out_vp = (const uint8_t *)v;
     return 1;
 }
 
@@ -433,7 +694,6 @@ static int wait_int_eq(const volatile int *addr, int target, unsigned timeout_ms
 
 static int is_bottom_right_back(int x, int y)
 {
-    /* A7R3A: upstream's touch-back corner (same 640x480 panel). */
     return (x >= 480 && x < 640 && y >= 430 && y < 480);
 }
 
@@ -454,49 +714,12 @@ static int wait_popup_item_eq(const uint8_t *popup, int target, unsigned timeout
     return (popup_cur_item(popup) == target);
 }
 
-/* A7R3A: page a level-2 popup without selecting anything.
- * The firmware list scrolls only when the highlight moves, so one swipe is a
- * burst of UP/DOWN clicks (no ENTER).  Returns the number of rows moved. */
-static int popup_scroll(const uint8_t *vsm, const uint8_t *popup,
-                        int expect_state, int expect_level, int dir, int rows)
-{
-    int cur, done = 0;
-
-    if (!popup || rows <= 0 || rows > 6)
-        return 0;
-    cur = popup_cur_item(popup);
-    while (done < rows) {
-        int next_expect;
-        unsigned key;
-
-        if (*(const volatile int *)(vsm + 0x04u) != expect_state ||
-            *(const volatile int *)(vsm + 0x130u) != expect_level ||
-            *(const volatile uint8_t *)(popup + VU2_POPUP_OPEN_REL) != 1u ||
-            caution_active())
-            break;
-        key = (dir > 0) ? A7R3_KEY_DOWN : A7R3_KEY_UP;
-        next_expect = (dir > 0) ? (cur + 1) : (cur - 1);
-        if (next_expect < 0)
-            break;
-        a7r3_input_send_key_click(key, 16u);
-        if (!wait_popup_item_eq(popup, next_expect, 120u))
-            break;                      /* clamped at the first/last row */
-        cur = popup_cur_item(popup);
-        done++;
-    }
-    a7r3_log_hex("SDK_MTOUCH_SCROLL=",
-                 ((unsigned long)(dir > 0 ? 1u : 0u) << 8) | (unsigned long)(unsigned)done);
-    return done;
-}
-
 static int handle_popup_tap(const uint8_t *vsm, const uint8_t *popup,
                             int expect_state, int expect_level, int x, int y)
 {
     int vis_row, top, max_vis, target, cur, step;
 
-    MT_MARK(0x42);
-    /* Outside the modal popup box, or the bottom-right touch-back corner:
-     * MENU closes the popup (and exits the menu when nothing is open). */
+    /* Outside modal popup box or bottom-right back -> cancel and close popup */
     if (x < 49 || x >= 592 || y < 21 || y >= 456 || is_bottom_right_back(x, y)) {
         a7r3_input_send_key_click(A7R3_KEY_MENU, 20u);
         return 1;
@@ -510,7 +733,9 @@ static int handle_popup_tap(const uint8_t *vsm, const uint8_t *popup,
     if (vis_row < 0 || vis_row >= 6)
         return 0;
 
-    max_vis = VU2_POPUP_ROWS;   /* A7R3A: +0x6300 is not a count */
+    max_vis = (int)*(const uint8_t *)(popup + VU2_POPUP_MAX_VIS_REL);
+    if (max_vis <= 0 || max_vis > 6)
+        max_vis = 6;
     if (vis_row >= max_vis)
         return 0;
 
@@ -620,17 +845,10 @@ static int handle_main_menu_tap(const uint8_t *vsm, const uint8_t *mlt, int x, i
     return 0;
 }
 
-/* A7R3A: read-only row selection for the categorized list.
- * Steps the highlight with real key clicks and verifies it through the row
- * index, but never asks hook_cat_nav to overwrite the widget.  If the member
- * offsets differ on this body the verification simply fails and nothing is
- * confirmed, so the worst case is "tap does nothing". */
-static int handle_custom_cat_step(const uint8_t *vsm, const uint8_t *cat, int x, int y)
+static int handle_custom_cat_tap(const uint8_t *vsm, const uint8_t *cat, int x, int y)
 {
-    int page_rows, row, cur, step;
+    int page_rows;
     const volatile int *row_ptr;
-
-    MT_MARK(0x44);
 
     if (y >= 65 && y < 125) {
         if (x >= 12 && x <= 220) {
@@ -643,36 +861,32 @@ static int handle_custom_cat_step(const uint8_t *vsm, const uint8_t *cat, int x,
         }
         return 0;
     }
-    if (!(x >= 17 && x <= 622 && y >= 125 && y <= 429))
-        return 0;
 
-    row = ((y - 125) * 6) / 305;
-    page_rows = *(const int *)(cat + 0x1c8u);
-    row_ptr = (const volatile int *)(cat + 0x1d0u);
-    if (row < 0 || row >= 6 || page_rows <= 0 || row >= page_rows)
-        return 0;
-
-    cur = *row_ptr;
-    if (cur < 0 || cur > 5)
-        return 0;
-    for (step = 0; step < 6 && cur != row; step++) {
-        unsigned key = (row > cur) ? A7R3_KEY_DOWN : A7R3_KEY_UP;
-        int next = (row > cur) ? (cur + 1) : (cur - 1);
-        if (*(const volatile int *)(vsm + 0x04u) != 5 ||
-            *(const volatile int *)(vsm + 0x130u) != 3 ||
-            caution_active())
+    if (x >= 17 && x <= 622 && y >= 125 && y <= 429) {
+        int row = ((y - 125) * 6) / 305;
+        page_rows = *(const int *)(cat + 0x1c8u);
+        row_ptr = (const volatile int *)(cat + 0x1d0u);
+        if (row < 0 || row >= 6 || page_rows <= 0 || row >= page_rows)
             return 0;
-        a7r3_input_send_key_click(key, 16u);
-        if (!wait_int_eq(row_ptr, next, 140u))
-            break;
-        cur = *row_ptr;
-    }
-    if (*row_ptr == row &&
-        *(const volatile int *)(vsm + 0x04u) == 5 &&
-        *(const volatile int *)(vsm + 0x130u) == 3 &&
-        !caution_active()) {
-        a7r3_input_send_key_click(A7R3_KEY_ENTER, 20u);
-        return 1;
+        if (*row_ptr != row) {
+            g_req_cat_row = row;
+            a7r3_dsb();
+            a7r3_input_send_key_click(A7R3_KEY_UP, 18u);
+            if (!wait_int_eq(row_ptr, row, 260u)) {
+                g_req_cat_row = -1;
+                a7r3_dsb();
+                return 0;
+            }
+            g_req_cat_row = -1;
+            a7r3_dsb();
+        }
+        if (*(const volatile int *)(vsm + 0x04u) == 5 &&
+            *(const volatile int *)(vsm + 0x130u) == 3 &&
+            !caution_active() &&
+            *row_ptr == row) {
+            a7r3_input_send_key_click(A7R3_KEY_ENTER, 20u);
+            return 1;
+        }
     }
     return 0;
 }
@@ -791,13 +1005,46 @@ static int handle_wb_tap(int x, int y)
     return (cur_pos == target) ? 1 : 0;
 }
 
+static int handle_fn_tap(const uint8_t *fn, int x, int y)
+{
+    int row, col, target, item_id;
+
+    /* Lower 2x6 Fn tile grid calibrated from viewFnMenu.uxc (640x480):
+     * Row 0: y = 304..366, Row 1: y = 367..428; Cols: 107px stride (x = 0..639). */
+    if (x < 0 || x >= 640 || y < 304 || y >= 429)
+        return 0;
+
+    row = (y < 367) ? 0 : 1;
+    col = x / 107;
+    if (col < 0)
+        col = 0;
+    else if (col > 5)
+        col = 5;
+    target = row * 6 + col;
+
+    item_id = *(const int *)(fn + 0x298u + (unsigned)target * 8u);
+    if (item_id == -0xe1)
+        return 0;
+
+    g_fn_req_tile = target;
+    g_fn_req_cmd = FN_CMD_SELECT_OPEN;
+    a7r3_dsb();
+    a7r3_input_send_key_click(A7R3_KEY_LEFT, 15u);
+    if (!wait_int_eq(&g_fn_req_cmd, FN_CMD_NONE, 180u)) {
+        g_fn_req_cmd = FN_CMD_NONE;
+        g_fn_req_tile = -1;
+        a7r3_dsb();
+        return 0;
+    }
+    return 1;
+}
+
 static void process_one_tap(int x, int y)
 {
     const uint8_t *vsm = NULL;
     int acted = 0;
     unsigned dbg = 0u;
 
-    MT_MARK(0x41);
     if (setting_view_valid(&vsm)) {
         int state = *(const int *)(vsm + 0x04u);
         int level = *(const int *)(vsm + 0x130u);
@@ -810,7 +1057,6 @@ static void process_one_tap(int x, int y)
                 acted = 1;
             }
         } else if (is_bottom_right_back(x, y)) {
-            /* A7R3A: upstream's touch-back corner. */
             dbg |= 0x20000000u;
             a7r3_input_send_key_click(A7R3_KEY_MENU, 20u);
             acted = 1;
@@ -830,7 +1076,6 @@ static void process_one_tap(int x, int y)
                 }
             }
         } else if (state == 5) {
-            /* A7R3A: categorized sub-menu (level 3 = list, level 4 = popup). */
             const uint8_t *cat = (const uint8_t *)g_cur_cat_wgt;
             if (cat &&
                 a7r3_pm_readable(cat, VU2_CAT_POPUP_OFF + VU2_POPUP_OPEN_REL + 8u) &&
@@ -842,10 +1087,7 @@ static void process_one_tap(int x, int y)
                 if (level == 4 && popup_open) {
                     acted = handle_popup_tap(vsm, popup, 5, 4, x, y);
                 } else if (level == 3 && !popup_open) {
-                    /* A7R3A: read-only row selection; the firmware's own nav
-                     * result is never rewritten (that needed unverified member
-                     * offsets and is what used to crash this body). */
-                    acted = handle_custom_cat_step(vsm, cat, x, y);
+                    acted = handle_custom_cat_tap(vsm, cat, x, y);
                 }
             }
         } else if (state == 6) {
@@ -866,11 +1108,16 @@ static void process_one_tap(int x, int y)
                 acted = handle_wb_tap(x, y);
             }
         }
+    } else {
+        const uint8_t *fn = NULL;
+        if (fn_view_valid(&fn)) {
+            dbg = 0x03000000u | (((unsigned)*(const int *)(fn + 0x360u) & 0xffu) << 16);
+            if (!caution_active())
+                acted = handle_fn_tap(fn, x, y);
+        }
     }
 
     dbg |= ((unsigned)acted & 0xffu);
-    a7r3_log_hex("SDK_MTOUCH_TAP=", ((unsigned long)(unsigned)x << 16) | ((unsigned)y & 0xffffu));
-    a7r3_log_hex("SDK_MTOUCH_RES=", (unsigned long)dbg);
 
     if (acted) {
         g_mt_actions++;
@@ -921,6 +1168,7 @@ int a7r3_menu_touch_install(void)
     }
 
     try_hook_wb();
+    try_hook_fn();
     g_mt_installed = 1;
     a7r3_log_hex("SDK_MTOUCH_HOOKS=", 1UL);
     return 0;
@@ -929,6 +1177,12 @@ int a7r3_menu_touch_install(void)
 void a7r3_menu_touch_remove(void)
 {
     a7r3_menu_touch_set_enabled(0);
+
+    unhook_vtable_slot(&g_hk_fn_act);
+    unhook_vtable_slot(&g_hk_fn_ev);
+    unhook_vtable_slot(&g_hk_fn_d0);
+    unhook_vtable_slot(&g_hk_fn_d1);
+    g_fn_hooked = 0;
 
     unhook_vtable_slot(&g_hk_wb_ev);
     unhook_vtable_slot(&g_hk_wb_d0);
@@ -950,6 +1204,9 @@ void a7r3_menu_touch_remove(void)
     g_cur_cat_wgt = NULL;
     g_cur_grp_wgt = NULL;
     g_cur_wb_view = NULL;
+    g_cur_fn_view = NULL;
+    g_fn_req_cmd = FN_CMD_NONE;
+    g_fn_req_tile = -1;
     a7r3_dsb();
     a7r3_nanosleep_ms(30u);
 
@@ -986,51 +1243,11 @@ void a7r3_menu_touch_notify_mlt(void *mlt, int cur_cat, int cur_page, int cur_ro
     a7r3_dsb();
 }
 
-/* A7R3A: which level-2 popup (if any) is open right now.  Fills the view, the
- * popup base and the (state, level) pair the popup hit-test must guard on. */
-static int current_popup(const uint8_t **out_view, const uint8_t **out_popup,
-                         int *out_state, int *out_level)
-{
-    const uint8_t *vsm = NULL;
-    int state, level;
-
-    if (!setting_view_valid(&vsm))
-        return 0;
-    state = *(const int *)(vsm + 0x04u);
-    level = *(const int *)(vsm + 0x130u);
-
-    if (state == 1 && level == 2) {
-        const uint8_t *mlt = (const uint8_t *)g_cur_mlt;
-        if (mlt &&
-            a7r3_pm_readable(mlt, VU2_MLT_POPUP_OFF + VU2_POPUP_OPEN_REL + 8u) &&
-            *(const unsigned long *)mlt == (g_vu2_base + VU2_MLT_VPTR) &&
-            *(const uint8_t *)(mlt + VU2_MLT_POPUP_OFF + VU2_POPUP_OPEN_REL) == 1u) {
-            *out_view = vsm;
-            *out_popup = mlt + VU2_MLT_POPUP_OFF;
-            *out_state = 1;
-            *out_level = 2;
-            return 1;
-        }
-    } else if (state == 5 && level == 4) {
-        const uint8_t *cat = (const uint8_t *)g_cur_cat_wgt;
-        if (cat &&
-            a7r3_pm_readable(cat, VU2_CAT_POPUP_OFF + VU2_POPUP_OPEN_REL + 8u) &&
-            *(const unsigned long *)cat == (g_vu2_base + VU2_CAT_VPTR) &&
-            *(const uint8_t *)(cat + VU2_CAT_POPUP_OFF + VU2_POPUP_OPEN_REL) == 1u) {
-            *out_view = vsm;
-            *out_popup = cat + VU2_CAT_POPUP_OFF;
-            *out_state = 5;
-            *out_level = 4;
-            return 1;
-        }
-    }
-    return 0;
-}
-
 void a7r3_menu_touch_tick(void)
 {
     static unsigned last_wb_probe_ms;
-    int x = 0, y = 0, x0 = 0, y0 = 0;
+    static unsigned last_fn_probe_ms;
+    int x = 0, y = 0;
     unsigned now;
 
     if (!g_mt_installed || !g_menu_touch_enabled)
@@ -1041,34 +1258,16 @@ void a7r3_menu_touch_tick(void)
         last_wb_probe_ms = now;
         try_hook_wb();
     }
+    if (!g_fn_hooked && (unsigned)(now - last_fn_probe_ms) >= 250u) {
+        last_fn_probe_ms = now;
+        try_hook_fn();
+    }
 
-    while (a7r3_input_poll_touch_tap_ex(&x, &y, &x0, &y0)) {
+    while (a7r3_input_poll_touch_tap(&x, &y)) {
         int dx = x - g_last_tap_x;
         int dy = y - g_last_tap_y;
-        int sx = x - x0;             /* whole-finger travel   */
-        int sy = y - y0;
-        int ax = sx < 0 ? -sx : sx;
-        int ay = sy < 0 ? -sy : sy;
-
         now = a7r3_now_ms();
         g_mt_taps++;
-
-        /* A7R3A: vertical swipe = one popup page (6 rows), never a tap. */
-        if (ay >= 40 && ay > (ax * 2)) {
-            const uint8_t *vsm = NULL, *popup = NULL;
-            int st = 0, lv = 0;
-            if (current_popup(&vsm, &popup, &st, &lv)) {
-                g_mt_actions++;
-                a7r3_log_hex("SDK_MTOUCH_SWIPE=",
-                             ((unsigned long)(unsigned)(sy < 0 ? 1 : 0) << 16) |
-                             ((unsigned long)(unsigned)ay & 0xffffu));
-                popup_scroll(vsm, popup, st, lv, sy < 0 ? 1 : -1, 6);
-                g_last_tap_ms = 0u;      /* do not dedupe the next tap */
-                drain_taps();
-            }
-            continue;
-        }
-
         if (dx >= -4 && dx <= 4 && dy >= -4 && dy <= 4 &&
             (unsigned)(now - g_last_tap_ms) < 350u) {
             continue;
@@ -1099,4 +1298,145 @@ int a7r3_menu_touch_take_stats(unsigned *out_taps, unsigned *out_actions)
 int a7r3_menu_touch_menu_open(void)
 {
     return g_cur_setting_view != NULL;
+}
+
+int a7r3_menu_touch_fn_open(void)
+{
+    const uint8_t *fn = NULL;
+    if (!g_mt_installed || !g_menu_touch_enabled || caution_active())
+        return 0;
+    return fn_view_valid(&fn);
+}
+
+int a7r3_menu_touch_wb_open(void)
+{
+    return (g_wb_hooked && g_cur_wb_view != NULL) ? 1 : 0;
+}
+
+int a7r3_menu_touch_fn_belt_open(void)
+{
+    const uint8_t *fn = NULL;
+    int sub;
+    if (!g_mt_installed || !g_menu_touch_enabled || caution_active())
+        return 0;
+    if (!fn_view_valid(&fn))
+        return 0;
+    sub = *(const int *)(fn + 0x360u);
+    return (sub == 2 || sub == 3) ? 1 : 0;
+}
+
+int a7r3_menu_touch_fn_dial_step(int dir)
+{
+    if (!a7r3_menu_touch_fn_belt_open())
+        return 0;
+    g_fn_req_cmd = (dir > 0) ? FN_CMD_DIAL_CW : FN_CMD_DIAL_CCW;
+    a7r3_dsb();
+    a7r3_input_send_key_click(A7R3_KEY_LEFT, 12u);
+    if (!wait_int_eq(&g_fn_req_cmd, FN_CMD_NONE, 120u)) {
+        g_fn_req_cmd = FN_CMD_NONE;
+        a7r3_dsb();
+        return 0;
+    }
+    return 1;
+}
+
+void a7r3_menu_exit_begin(struct a7r3_menu_exit_sm *sm)
+{
+    if (!sm)
+        return;
+    sm->ts_ms = a7r3_now_ms();
+    sm->tries = 0;
+    a7r3_dsb();
+    sm->state = 1;
+    a7r3_dsb();
+}
+
+void a7r3_menu_exit_cancel(struct a7r3_menu_exit_sm *sm)
+{
+    if (!sm)
+        return;
+    sm->state = 0;
+    a7r3_dsb();
+}
+
+int a7r3_menu_exit_step(struct a7r3_menu_exit_sm *sm, unsigned now_ms)
+{
+    if (!sm || sm->state == 0)
+        return 0;
+
+    switch (sm->state) {
+    case 1:
+        if ((unsigned)(now_ms - sm->ts_ms) >= 120u) {
+            if (!a7r3_menu_touch_menu_open()) {
+                sm->ts_ms = now_ms;
+                sm->state = 5;
+            } else {
+                sm->ts_ms = now_ms;
+                sm->state = 2;
+                a7r3_dsb();
+                (void)a7r3_input_send_key_click_passthrough(A7R3_KEY_S1, 50u);
+            }
+            a7r3_dsb();
+        }
+        return 0;
+
+    case 2:
+        if (!a7r3_menu_touch_menu_open()) {
+            sm->ts_ms = now_ms;
+            sm->state = 5;
+            a7r3_dsb();
+        } else if ((unsigned)(now_ms - sm->ts_ms) >= 380u) {
+            sm->ts_ms = now_ms;
+            sm->state = 3;
+            a7r3_dsb();
+            (void)a7r3_input_send_key_click_passthrough(A7R3_KEY_REMOTE_S1, 50u);
+        }
+        return 0;
+
+    case 3:
+        if (!a7r3_menu_touch_menu_open()) {
+            sm->ts_ms = now_ms;
+            sm->state = 5;
+            a7r3_dsb();
+        } else if ((unsigned)(now_ms - sm->ts_ms) >= 320u) {
+            sm->tries = 0;
+            sm->ts_ms = now_ms;
+            sm->state = 4;
+            a7r3_dsb();
+            (void)a7r3_input_send_key_click_passthrough(A7R3_KEY_MENU, 60u);
+        }
+        return 0;
+
+    case 4:
+        if (!a7r3_menu_touch_menu_open()) {
+            sm->ts_ms = now_ms;
+            sm->state = 5;
+            a7r3_dsb();
+        } else if ((unsigned)(now_ms - sm->ts_ms) >= 280u) {
+            sm->tries++;
+            if (sm->tries < 3) {
+                sm->ts_ms = now_ms;
+                a7r3_dsb();
+                (void)a7r3_input_send_key_click_passthrough(A7R3_KEY_MENU, 60u);
+            } else {
+                sm->state = 0;
+                a7r3_dsb();
+                a7r3_log_str("SDK_MENU_EXIT_FAIL=1\n");
+            }
+        }
+        return 0;
+
+    case 5:
+        if ((unsigned)(now_ms - sm->ts_ms) >= 200u) {
+            sm->state = 0;
+            a7r3_dsb();
+            return 1;
+        }
+        return 0;
+
+    default:
+        sm->state = 0;
+        a7r3_dsb();
+        return 0;
+    }
 }

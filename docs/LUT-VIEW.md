@@ -2,6 +2,11 @@
 
 > 版本：V1.50 ｜ 适用：ILCE-7RM3A fw 1.00 ｜ 纯 RAM，不写 Flash
 
+> **V2.00 说明**：侧边浮窗功能继续保留，但菜单页序和 LUT 新影调能力以上游
+> v3.2 移植为准；本文件是 V1.50 的功能说明，细节菜单请以
+> [README.md](../README.md)、[PORT-V200.md](PORT-V200.md) 为准。第 8 节字模
+> 生成器和输出路径已更新为 Source Han Sans SC/OFL-1.1。
+
 ## 1. 它能做什么
 
 不用进菜单，在取景页长按一个键就能调 LUT：
@@ -73,8 +78,12 @@
 ## 8. 字模重新生成（改了文案才需要）
 
 ```powershell
-python tools\gen_lut_view_font.py --font "C:\Windows\Fonts\SourceHanSansSC-Medium.ttf"
+python tools\gen_lut_view_font.py `
+  --font-bold <SourceHanSansSC-Bold.otf> `
+  --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-需要 Pillow；生成结果写到 `local/modules/a7r3_lut_view_font.h`。
-字体使用 **Source Han Sans SC（SIL OFL-1.1）**，生成物随代码一起分发。
+需要 Pillow；生成结果写到
+`vendor/upstream-src/modules/a7r3_lut_view_font.h`。字体使用
+**Source Han Sans SC（SIL OFL-1.1）**，生成物随代码一起分发，许可全文见
+[licenses/SourceHanSans-OFL.txt](../licenses/SourceHanSans-OFL.txt)。

@@ -372,9 +372,10 @@ SPEC = [
          note="vu2 .plt[0]; same value as VU2_POPUP_OPEN_PLT0"),
 
     # ---- frame mask: PAS_Grid::setSize (semantic match, see DEVICE-TEST-PLAN) --
-    dict(k="VU2_PAS_GRID_SET_SIZE", lib="vu2", kind="const", value=0x005447DC,
+    # Thumb function at 0x5447DC; the symbol/function pointer must be 0x5447DD.
+    dict(k="VU2_PAS_GRID_SET_SIZE", lib="vu2", kind="const", value=0x005447DD,
          r3=0x00544C85, port=0x00544C85,
-         note="stores w/h to +0x1c8/+0x1cc then clamps; sits in PAS_Grid TU next to cast 0x544739"),
+         note="Thumb function at 0x5447DC (symbol 0x5447DD); stores w/h to +0x1c8/+0x1cc then clamps; sits in PAS_Grid TU next to cast 0x544739"),
 
     # ---- V1.72: Fn menu 2x6 touch (viewUnified4.so, class ViewFnMenu) --------
     # R3 v3.10's ViewFnMenu vtable lived at base 0x293FF8; on A7R3A the RTTI
@@ -643,4 +644,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

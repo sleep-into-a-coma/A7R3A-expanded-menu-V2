@@ -5,6 +5,44 @@
 
 ---
 
+## V2.00（2026-12-19，正式版）
+
+**上游 v3.2 原生 Tab7 菜单（4 主页 + 7 二级菜单）+ 新 FL4 内核 ABI；实机验收通过**
+
+**两个上游项目（完整署名与来源见 [NOTICE.md](../NOTICE.md)）**
+
+- 核心菜单/功能上游：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)，
+  `v3.2-5-g1e1b18d`（commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d`），GPL-3.0。
+- A7R3A 移植上游：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)，
+  `V1.80`（commit `f026721553eaf3b7159a0389c43afd885fa220d2`），GPL-3.0。
+
+**主要变更**
+
+- 菜单树、触摸、相册/实时取景、LUT 用户态与实时浮窗换到上游 v3.2；新 LUT 支持
+  多影调模式/PP 叠加，并修复 LUT 设置页过期菜单指针崩溃。
+- 新增/启用真实 FL4 内核模块：原生 4:3（SA aspect/BaseCrop/BackupRead 虚拟化）、
+  视频增强/H.265（4K30/25p、1080p60/50p）、扩展长曝、LUT FD_BANK (0x7E65)、
+  BULB14、STAPLE；用户态边界、运行时符号解析和 4:3/视频模块补全。
+- 恢复 `CONFIG.CFG` 加载/自动保存/手动保存；移除配置跳过与测试门控。
+- 曝光补偿波轮：“屏蔽物理曝光波轮”和“长按按键调 EV”解耦，长按项可直接选。
+- 修复单卡 LUT 扫卡死锁；启动不自动扫 SD，菜单“刷新 SD 卡 LUT 包”时扫描合并。
+- 修复覆盖层黑像素/残留、伪色透明尺寸、原生绘制覆盖造成的彩色物体花屏，
+  并去掉高频诊断日志，改善示波器/菜单延迟；实时取景改用原生绘制后重绘。
+- 开源合规：中文字模改为 OFL-1.1 Source Han Sans SC 重新生成；补齐两个上游、
+  GPL-3.0、第三方 LUT/字体/驱动与无固件分发说明。
+- `build_zig.ps1` 提供无需 ARM GCC 的内核模块可复现构建。
+
+**最终产物**
+
+- `addon_lut.so`：1,281,864 B，SHA-256
+  `f55a0dde9423ae89fabf51e9442e684564a50beaaf62500d508690d66c3a8331`
+- `a7r3_fl4_r3a.ko`：45,128 B，SHA-256
+  `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888`
+- 最终构建已在 ILCE-7RM3A fw 1.00 上实机验收；启动加载既有配置
+  （`SDK_CFG_LOAD=0x39`），新内核加载 5/5 hook。
+
+逐项状态、偏移依据和验证记录见 [PORT-V200.md](PORT-V200.md)。
+
 ## V1.80（2026-12-13）
 
 **新增：相册显示增强（移植上游 v3.10 `a7r3_pb_wave`）**

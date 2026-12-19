@@ -170,6 +170,8 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="跳过 PID/型号检查（自己确认过再用）")
     ap.add_argument("--cmd", type=str, default=None,
                     help="在相机上执行一条 shell 命令并打印输出")
+    ap.add_argument("--put", type=Path, default=None,
+                    help="上传一个文件到 /tmp_bt/<basename>")
     ap.add_argument("--kmod", type=Path, default=None,
                     help="改为加载内核模块：上传到 /tmp_bt 并 insmod（不注入 .so）")
     a = ap.parse_args()
@@ -266,6 +268,24 @@ def main() -> int:
             sh = lambda cmd, timeout=120: D.shell_command(dev, cmd, timeout=timeout)
             print(sh(a.cmd))
         return 0
+    if a.put is not None:
+        p = Path(a.put)
+        if not p.is_file():
+            raise SystemExit(f"找不到 --put {p}")
+        data = p.read_bytes()
+        remote = "/tmp_bt/" + p.name
+        with D.open_usb_drivers() as driver:
+            dev = _open_terminal(D, driver, a.force, wait_cb)
+            backend = D.SenserPlatformBackend(D.SonySenserCamera(dev))
+            sh = lambda cmd, timeout=240: D.shell_command(dev, cmd, timeout=timeout)
+            m = sh("/bin/busybox grep ' /tmp_bt ' /proc/mounts").strip()
+            if "tmpfs" not in m:
+                sh("if [ ! -d /tmp_bt ]; then mkdir -p /tmp_bt; fi")
+                sh("mount -t tmpfs -o size=16M none /tmp_bt")
+            print(f"[*] 上传 {p.name} ({len(data)} B) -> {remote}")
+            D.upload_tmpbt(backend, sh, remote, data)
+            print(f"[+] put {remote}")
+        return 0
     if a.kmod is not None:
         ko = Path(a.kmod)
         if not ko.is_file():
@@ -311,7 +331,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
 
 
 

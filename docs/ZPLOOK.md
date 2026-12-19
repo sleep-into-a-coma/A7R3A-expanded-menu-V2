@@ -1,6 +1,10 @@
 # `.zplook`（ZPLOOK01）支持说明
 
-> 版本：V1.50 ｜ 内核 ABI v2 ｜ 纯 RAM
+> 版本：V2.00（格式说明源自 V1.50）｜ 内核 ABI FD_BANK v3 ｜ 纯 RAM
+
+> V2.00 继续支持该格式；用户态已切换到上游 v3.2 新 LUT 实现，新影调模式/PP
+> 叠加与最终菜单行为以 [README.md](../README.md)、[PORT-V200.md](PORT-V200.md)
+> 为准。
 
 ## 1. 一句话
 

@@ -76,4 +76,40 @@ void a7r3_fb_pb_box_suppress(void);
 int  a7r3_fb_pb_box_is_suppressed(void);
 int  a7r3_fb_pb_box_is_active(void);
 
+/* Transient status box in the middle of the screen (plugin feedback, ASCII text only: 5x7 font).
+ * Safe to call from any thread. The box is painted after each GPU present for `ms` milliseconds;
+ * the native pixels under it are restored when it expires. Needs the present ioctl hook installed. */
+void a7r3_fb_toast_show(const char *text, unsigned ms);
+void a7r3_fb_toast_hide(void);
+
+/* Persistent opaque sidebar/panel overlay (max 176x424). Safe from any thread.
+ * Painted after each GPU present while active; underlying pixels restored on hide(). */
+void a7r3_fb_panel_set(int x0, int y0, int w, int h, const uint16_t *src_rgba4444);
+void a7r3_fb_panel_hide(void);
+void a7r3_fb_panel_drop(void);
+int  a7r3_fb_panel_is_active(void);
+void a7r3_fb_panel_pump(void);
+
+/* Persistent bitmap overlay (e.g. waveform), max 640x320 (204800 px). `pix` is w*h RGBA4444 row-major
+ * and is copied. Safe to call from any thread; painted after each GPU present (hook must be installed)
+ * and repainted only when the native UI overwrote it. The native pixels under it are saved on the first
+ * paint and written back on hide. Updates must keep the same rect; a different rect hides the old one first. */
+#define A7R3_FB_OVL_MAX_W      640u
+#define A7R3_FB_OVL_MAX_H      320u
+#define A7R3_FB_OVL_MAX_PIXELS (A7R3_FB_OVL_MAX_W * A7R3_FB_OVL_MAX_H)
+int  a7r3_fb_overlay_set(int x, int y, int w, int h, const uint16_t *pix);   /* 0 ok, -1 busy/bad arg */
+int  a7r3_fb_overlay_set_scaled(int x, int y, int w, int h, int scale, const uint16_t *pix);
+void a7r3_fb_overlay_hide(void);
+/* Apply staged set/hide now (worker thread); needed when the UI is static and no present ioctl follows. */
+void a7r3_fb_overlay_pump(void);
+int  a7r3_fb_overlay_set_fast(int x, int y, int w, int h, int scale, const uint16_t *pix);
+unsigned a7r3_fb_last_ioctl_ms(void);
+
+/* Secondary 1:1 badge overlay slot (e.g. sharpness score badge at bottom-right). */
+#define A7R3_FB_BADGE_MAX_W      160u
+#define A7R3_FB_BADGE_MAX_H      32u
+#define A7R3_FB_BADGE_MAX_PIXELS (A7R3_FB_BADGE_MAX_W * A7R3_FB_BADGE_MAX_H)
+int  a7r3_fb_badge_set(int x, int y, int w, int h, const uint16_t *pix);
+void a7r3_fb_badge_hide(void);
+
 #endif /* A7R3_FB_HEADER_H */

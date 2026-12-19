@@ -1,0 +1,172 @@
+"""A7R3A-specific source patches applied after rebase_latest.py.
+
+The old port's port_patches.py targeted the old upstream snapshot.  This file
+keeps only the small set of fixes that still apply to the v3.2 source tree.
+Every replacement is asserted exactly once so a future upstream refresh cannot
+silently produce a half-patched module.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "build" / "src"
+
+PATCHES = [
+    # /proc/self/maps on this body is larger than 128 KiB; a truncated map made
+    # viewUnified2/libmpr look unloaded.  (Same fix as old port V1.40.)
+    ("core/a7r3_sys.c",
+     "static char g_maps_buf[131072];",
+     "static char g_maps_buf[524288];   /* A7R3A: 128 KiB truncates /proc/self/maps */"),
+
+    # The A7R3 GetDispType GOT slot is bound to ~WrapperSettingUtil on A7R3A
+    # and the corresponding .text address is mid-function.  Never dereference
+    # or hook either; group-type updates fall back to the normal callback path.
+    ("modules/a7r3_pb_focus.c",
+     "    volatile unsigned long *disp_type_slot = (volatile unsigned long *)(vu2_base + VU2_GET_DISP_TYPE_GOT);",
+     "    volatile unsigned long *disp_type_slot = (volatile unsigned long *)0; /* A7R3A: poisoned slot */"),
+    ("modules/a7r3_pb_focus.c",
+     "        !a7r3_pm_writable((const void *)ev_slot, 4u)    ||\n"
+     "        !a7r3_pm_writable((const void *)act_slot, 4u)   ||\n"
+     "        !a7r3_pm_writable((const void *)disp_type_slot, 4u)) {",
+     "        !a7r3_pm_writable((const void *)ev_slot, 4u)    ||\n"
+     "        !a7r3_pm_writable((const void *)act_slot, 4u)) {"),
+    ("modules/a7r3_pb_focus.c",
+     "    g_orig_get_disp_type_got = *disp_type_slot;",
+     "    g_orig_get_disp_type_got = 0ul; /* A7R3A: poisoned slot, never read */"),
+    ("modules/a7r3_pb_focus.c",
+     "    g_real_get_disp_type = (get_disp_type_fn)(vu2_base + VU2_GET_DISP_TYPE_REAL);",
+     "    {\n"
+     "        unsigned long disp_off = VU2_GET_DISP_TYPE_REAL;\n"
+     "        g_real_get_disp_type = disp_off\n"
+     "            ? (get_disp_type_fn)(uintptr_t)(vu2_base + disp_off)\n"
+     "            : (get_disp_type_fn)0;\n"
+     "    }"),
+    ("modules/a7r3_pb_focus.c",
+     "    if (self != NULL && a7r3_pm_readable((const char *)self + 0x118, 4u))\n"
+     "        g_pb_disp_mode = *(const int *)((const char *)self + 0x118);\n"
+     "    a7r3_dsb();\n}",
+     "    if (self != NULL && a7r3_pm_readable((const char *)self + 0x118, 4u))\n"
+     "        g_pb_disp_mode = *(const int *)((const char *)self + 0x118);\n"
+     "    a7r3_pb_wave_note_group_type(g_pb_group_type);\n"
+     "    a7r3_dsb();\n}"),
+    ("modules/a7r3_pb_focus.c",
+     "    *disp_type_slot = (unsigned long)(uintptr_t)&pb_get_disp_type_hook;",
+     "    /* A7R3A: GetDispType slot binds ~WrapperSettingUtil; hook skipped. */"),
+    ("modules/a7r3_pb_focus.c",
+     "    g_get_disp_type_got = disp_type_slot;",
+     "    g_get_disp_type_got = NULL;"),
+
+    # Runtime-resolved focus/capture entry points must all resolve; otherwise
+    # base+0 would look like a valid pointer and the worker could jump into the
+    # ELF header.  Fail the install instead.
+    ("modules/a7r3_focus_bracket.c",
+     "    g_wph_focus_drive = (fb_wph_focus_fn)(uintptr_t)(vu2_base + VU2_WPH_FOCUS_DRIVE);",
+     "    if (!VU2_WPH_FOCUS_DRIVE || !VU2_GET_FOCUS_MODE ||\n"
+     "        !VU2_SET_FOCUS_MODE || !VU2_GET_FOCUS_DIST ||\n"
+     "        !VU2_CAPTURE_STATUS || !VU2_START_CAP_UMREM ||\n"
+     "        !VU2_STOP_STILL_CAP) {\n"
+     "        a7r3_log_str(\"SDK_FB_RT_MISS\\n\");\n"
+     "        return -2;\n"
+     "    }\n\n"
+     "    g_wph_focus_drive = (fb_wph_focus_fn)(uintptr_t)(vu2_base + VU2_WPH_FOCUS_DRIVE);"),
+
+    # Rear-LCD 60fps resolves its FPS setter at runtime.  If the symbol is
+    # absent, base+0 would point at the ELF header; make readiness fail closed.
+    ("modules/a7r3_rear_lcd60.c",
+     "    if (!vu2_base || !obj_base) {\n        a7r3_log_hex(\"SDK_RLCD60_READY=\", 0UL);",
+     "    if (!vu2_base || !obj_base || !VU2_SET_EE_FPS_NOADP) {\n"
+     "        a7r3_log_hex(\"SDK_RLCD60_READY=\", 0UL);"),
+
+    # All video rows are now backed by verified R3A kernel sites (HEVC cfg,
+    # CCH, NR) and the R3A libmpr vtables.  Readiness still comes from the
+    # kernel module.
+    ("modules/a7r3_native_tab7.c",
+     "    if ((proc_id >= PROC_ID_EXT_VID_ENABLE && proc_id <= PROC_ID_EXT_VID_CODEC) ||\n"
+     "        proc_id == PROC_ID_EXT_VID_CHROMA)\n"
+     "        return a7r3_video_mod_is_ready() ? 0 : 1;",
+     "    /* A7R3A: all video rows are backed by verified kernel sites. */\n"
+     "    if ((proc_id >= PROC_ID_EXT_VID_ENABLE && proc_id <= PROC_ID_EXT_VID_MAX_TIER) ||\n"
+     "        proc_id == PROC_ID_EXT_VID_CHROMA || proc_id == PROC_ID_EXT_VID_CODEC)\n"
+     "        return a7r3_video_mod_is_ready() ? 0 : 1;"),
+
+    # R3A fw1.00 libmpr.so: the M4MainRec/M4Rec vtables are at 0xb2e050 /
+    # 0xb2e1a0; the five xavcIfo_CommonRec methods are at the R3A offsets
+    # below (the old R3 v3.10 offsets were 0xb3fbb8/0xb3fd08 and 0x8fc519...).
+    ("modules/a7r3_hevc_mux.c",
+     "/* Verified A7R3 v3.10 libmpr.so offsets (M4MainRec & M4Rec share 4KB page 0xb3f000) */\n"
+     "#define VT_M4MAIN_OFF       0x00b3fbb8UL /* _ZTV17xavcIfo_M4MainRec + 8 */\n"
+     "#define VT_M4REC_OFF        0x00b3fd08UL /* _ZTV13xavcIfo_M4Rec + 8 */\n"
+     "\n"
+     "#define FN_SETATTR3_OFF     0x008fc519UL /* xavcIfo_CommonRec::SetRecAttribute (+0x08) */\n"
+     "#define FN_SETATTR2_OFF     0x008fc4b9UL /* xavcIfo_CommonRec::SetRecAttribute (+0x0c) */\n"
+     "#define FN_ADDVPS_OFF       0x008fbfb5UL /* AddVideoParamSet (+0x34) */\n"
+     "#define FN_ADDSPS_OFF       0x008fbf29UL /* AddSeqParamSet (+0x38) */\n"
+     "#define FN_ADDPPS_OFF       0x008fbe9dUL /* AddPicParamSet (+0x3c) */\n",
+     "/* A7R3A fw1.00 libmpr.so offsets (M4MainRec & M4Rec share 4KB page 0xb2e000) */\n"
+     "#define VT_M4MAIN_OFF       0x00b2e050UL /* _ZTV17xavcIfo_M4MainRec + 8 */\n"
+     "#define VT_M4REC_OFF        0x00b2e1a0UL /* _ZTV13xavcIfo_M4Rec + 8 */\n"
+     "\n"
+     "#define FN_SETATTR3_OFF     0x008ed081UL /* xavcIfo_CommonRec::SetRecAttribute (+0x08) */\n"
+     "#define FN_SETATTR2_OFF     0x008ed021UL /* xavcIfo_CommonRec::SetRecAttribute (+0x0c) */\n"
+     "#define FN_ADDVPS_OFF       0x008ecb1dUL /* AddVideoParamSet (+0x34) */\n"
+     "#define FN_ADDSPS_OFF       0x008eca91UL /* AddSeqParamSet (+0x38) */\n"
+     "#define FN_ADDPPS_OFF       0x008eca05UL /* AddPicParamSet (+0x3c) */\n"),
+
+    # The R3A popup object's +0x6300 byte is not the max-visible count (the
+    # V1.80 port explicitly used 6 there).  Reading it blindly was an
+    # unresolved R3 macro in the V2 touch module and could fault in popup
+    # hit-testing after the touch hooks finally install.
+    ("modules/a7r3_menu_touch.c",
+     "    max_vis = (int)*(const uint8_t *)(popup + VU2_POPUP_MAX_VIS_REL);",
+     "    max_vis = 6; /* A7R3A: +0x6300 is not a max-visible count (V1.80 port used 6) */"),
+]
+
+# Old A7R3A build never resolved the ObjSystemSound PM slots (they are local
+# symbols absent from .dynsym).  Force them to zero so the installer's
+# readability/resolution check always fails closed and drains no bogus slot.
+SYSSND_ZERO = [
+    ("modules/a7r3_shutter_sfx.c", "LIBOBJ_SYSSND_STOP_SLOT", "0x011e0ba0UL"),
+    ("modules/a7r3_shutter_sfx.c", "LIBOBJ_SYSSND_STOP_REAL", "0x0029283dUL"),
+    ("modules/a7r3_shutter_sfx.c", "LIBOBJ_SYSSND_RESUME_SLOT", "0x011e0bc0UL"),
+    ("modules/a7r3_shutter_sfx.c", "LIBOBJ_SYSSND_RESUME_REAL", "0x00292721UL"),
+    ("modules/a7r3_shutter_sfx.c", "LIBOBJ_SYSSND_SUSPEND_SLOT", "0x011e0bc4UL"),
+    ("modules/a7r3_shutter_sfx.c", "LIBOBJ_SYSSND_SUSPEND_REAL", "0x00292571UL"),
+]
+
+STRICT = []
+
+
+def apply_one(rel: str, old: str, new: str) -> None:
+    p = SRC / rel
+    text = p.read_text(encoding="utf-8")
+    n = text.count(old)
+    if n != 1:
+        raise SystemExit(f"patch anchor count {n} != 1 in {rel}: {old[:80]!r}")
+    p.write_text(text.replace(old, new), encoding="utf-8")
+    print(f"  patched {rel}: {old.splitlines()[0][:70]}")
+
+
+def main() -> int:
+    for rel, old, new in PATCHES:
+        apply_one(rel, old, new)
+    for rel, key, oldval in SYSSND_ZERO:
+        p = SRC / rel
+        text = p.read_text(encoding="utf-8")
+        lines = text.splitlines(keepends=True)
+        out = []
+        for line in lines:
+            if line.lstrip().startswith(f"#define {key}"):
+                if oldval not in line:
+                    raise SystemExit(f"unexpected value for {key} in {rel}: {line!r}")
+                line = f"#define {key:<28} 0x00000000UL  /* A7R3A: local symbol, keep PM hook disabled */\n"
+            out.append(line)
+        p.write_text("".join(out), encoding="utf-8")
+        print(f"  zeroed {key} in {rel}")
+    print("port patches applied")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

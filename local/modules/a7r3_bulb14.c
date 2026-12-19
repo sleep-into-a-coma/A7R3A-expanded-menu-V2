@@ -7,7 +7,7 @@
  */
 #include "a7r3_bulb14.h"
 #include "a7r3_sys.h"
-#include "../kmod/a7r3_fl4_abi.h"
+#include "a7r3a_fl4_abi_old.h"
 
 static int g_bulb14_installed;
 static int g_bulb14_ready;

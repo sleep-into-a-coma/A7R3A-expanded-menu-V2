@@ -1,24 +1,22 @@
-﻿# test.ps1 - one command per device-test session.
+# test.ps1 - one command per device-test session.
 #
 #   .\test.ps1 -Status     driver state only (no camera needed)
 #   .\test.ps1 -Log        read /tmp_bt/addon.log from the camera + verdict
-#   .\test.ps1             inject build\addon_core.so, then verdict
-#   .\test.ps1 -Gates dry  inject in dry-run mode (preflight only, no hooks)
-#   .\test.ps1 -So build\addon_all.so -Gates new
+#   .\test.ps1             inject build\addon_lut.so, then verdict
+#   .\test.ps1 -Gates dry  inject in dry-run mode (entry only, no hooks)
+#   .\test.ps1 -So build\addon_lut.so
 #   .\test.ps1 -Quit       unload the module (driver stays bound)
 #   .\test.ps1 -Arm        (once) bind libusb-win32 to MSC + service PIDs
 #   .\test.ps1 -Restore    hand the driver back to Windows
 #
 #   -Build picks the module by name instead of hunting for a file:
-#     lut      build\addon_lut.so      full build (LUT + touch + STAPLE)
-#     release  build\addon_release.so  device-proven set without LUT
-#     core     build\addon_core.so     original 6 modules only
-#     v11-lut  prebuilt\addon_lut_v1.1.so  known-good V1.1 LUT build
+#     lut      build\addon_lut.so      current V2.00 build (default)
+#     v11-lut  prebuilt\addon_lut_v1.1.so  historical V1.1 LUT build
 #   Both -OneClick and the plain path honour it; an explicit -So always wins.
 
 param(
     [string]$So = "",
-    [ValidateSet('', 'lut', 'release', 'core', 'all', 'v11-lut')][string]$Build = "",
+    [ValidateSet('', 'lut', 'all', 'v11-lut')][string]$Build = "",
     [string]$Kmod = "",
     [string]$Gates = "",
     [switch]$Status,
@@ -98,12 +96,10 @@ function Resolve-ModulePath([string]$explicitSo, [string]$buildName, [switch]$De
         return (Join-Path $root $explicitSo)
     }
     $name = $buildName
-    if (-not $name) { if ($DefaultLut) { $name = 'lut' } else { $name = 'core' } }
+    if (-not $name) { $name = 'lut' }
     $cands = switch ($name) {
         'lut'     { @('build\addon_lut.so', 'dist\addon_lut.so') }
-        'all'     { @('build\addon_all.so', 'dist\addon_lut.so') }
-        'release' { @('build\addon_release.so', 'dist\addon_release.so') }
-        'core'    { @('build\addon_core.so') }
+        'all'     { @('build\addon_lut.so', 'dist\addon_lut.so') }
         'v11-lut' { @('prebuilt\addon_lut_v1.1.so', 'build\addon_lut.so.bak-v11') }
         default   { @('build\addon_lut.so') }
     }
@@ -262,7 +258,6 @@ if ($OneClick) {
     # 这样“换一份 .so 再注入”不需要去覆盖 build\ 里的文件。
     $So = Resolve-ModulePath $So $Build -DefaultLut
     if (-not $Kmod) { $Kmod = Join-Path $root "prebuilt\a7r3_fl4_r3a.ko" }
-    if (-not $Gates) { $Gates = "lut" }
 }
 
 # $py 已在文件开头解析（找不到时会提示自动下载嵌入式版）
@@ -530,8 +525,6 @@ if ($OneClick) {
     try { Stop-Transcript | Out-Null } catch { }
     exit 0
 }
-
-
 
 
 

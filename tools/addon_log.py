@@ -16,10 +16,13 @@ MUST_ZERO = ("SDK_PF_BAD",)
 # any one of these proves the module's worker actually started
 ALIVE_MARKERS = ("SDK_A7R3A_PORT_ALIVE", "SDK_R3A_ALL_ALIVE", "SDK_MIN_CTOR",
                  "SDK_MIN_ALIVE", "SDK_STEP1_CTOR", "SDK_STEP_DONE")
-FATAL_KEYS = ("SDK_TAB7_INSTALL_ERR", "SDK_MASK_MISMATCH", "SDK_FB_FAIL", "SDK_MASK_NO_MOD")
+FATAL_KEYS = ("SDK_TAB7_INSTALL_ERR", "SDK_TAB7_NO_MOD", "SDK_TAB7_BAD_ROOT",
+              "SDK_TAB7_BAD_TEXT_GOT", "SDK_MASK_MISMATCH", "SDK_MASK_NO_MOD",
+              "SDK_MASK_BAD_SLOT", "SDK_FB_FAIL", "SDK_FAULT")
 TP_FAIL = ("SDK_TP_PTR_NULL", "SDK_TP_PTR_UNREADABLE", "SDK_TP_NO_LIBOBJ")
 HIT_KEYS = ("SDK_TAB7_MLT_HITS", "SDK_MTOUCH_TAPS", "SDK_MTOUCH_ACTS",
-            "SDK_VSM_EV_HIT", "SDK_SFX_PLAY", "SDK_PB_BOX_XY")
+            "SDK_VSM_EV_HIT", "SDK_SFX_PLAY", "SDK_PB_BOX_XY",
+            "SDK_MASK_INSTALLED", "SDK_TAB7_INSTALLED")
 
 
 def parse(lines):
@@ -67,15 +70,34 @@ def main() -> int:
 
     if v.get("SDK_NEW_FEATURES", 0) not in (0, 1):
         warns.append("SDK_NEW_FEATURES has an unexpected value")
+    rt_misses = [ln.strip() for ln in lines if "SDK_RT_MISS=" in ln]
+    if rt_misses:
+        warns.append(f"{len(rt_misses)} runtime address lookup(s) failed; "
+                     "the affected new feature(s) stay disabled")
+        infos.extend(rt_misses[:5])
+    if v.get("SDK_ALREADY_LOADED", 0) is True or "SDK_ALREADY_LOADED" in v:
+        warns.append("module already loaded in this boot (SDK_ALREADY_LOADED)")
+    dry = "SDK_DRY_ONLY_OK" in v or any("SDK_DRY_ONLY_OK" in ln for ln in lines)
+    already = "SDK_ALREADY_LOADED" in v
+    if alive and not dry and not already:
+        if "SDK_TAB7_INSTALLED" not in v:
+            warns.append("alive marker present but SDK_TAB7_INSTALLED is missing "
+                         "(worker stopped before the Tab7 install finished)")
+        elif "SDK_LUT_READY" not in v:
+            warns.append("SDK_TAB7_INSTALLED present but SDK_LUT_READY is missing "
+                         "(check the LUT install path)")
     if not any(k in v for k in HIT_KEYS):
         infos.append("no hook-hit counters yet (normal if you have not touched the UI)")
 
     print("=== addon.log summary ===")
     for k in sorted(v):
-        if isinstance(v[k], bool):
+        val = v[k]
+        if isinstance(val, bool):
             print(f"  {k}")
+        elif isinstance(val, int):
+            print(f"  {k} = {val} (0x{val:X})" if val > 9 else f"  {k} = {val}")
         else:
-            print(f"  {k} = {v[k]} (0x{v[k]:X})" if v[k] > 9 else f"  {k} = {v[k]}")
+            print(f"  {k} = {val}")
 
     print()
     if problems:
@@ -98,4 +120,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

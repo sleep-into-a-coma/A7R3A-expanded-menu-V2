@@ -1,5 +1,9 @@
 # R3A 画幅 4:3 / B门 14-bit 站点定位报告（C0 静态阶段）
 
+> **V2.00 最终状态**：4:3 已由内核 SA aspect/BaseCrop/BackupRead 虚拟化 +
+> 用户态实现并完成实机确认。本文保留站点定位报告，最终状态见
+> [README.md](../README.md)、[PORT-V200.md](PORT-V200.md)。
+
 - 输入镜像：`C:\dsh workspace\a7r3-fw\extract\n3\av-cam.bin`（18381424 字节）
 - 假设基址：`0x635C6000`（与 FL4 站点一致，见下）
 - 方法：用上游 A7R3 v3.10 的原始字节序列做精确 + 容错搜索，**不执行、不写任何东西**

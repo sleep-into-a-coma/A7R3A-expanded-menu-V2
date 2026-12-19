@@ -11,6 +11,8 @@
 
 #define A7R3_LUT_MAX_DYN_LOOKS  64
 #define A7R3_LUT_VISIBLE_LOOKS  64u
+/* Upstream v3.2 name for the same look-catalog limit. */
+#define A7R3_LUT_MAX_LOOKS_V2   A7R3_LUT_MAX_DYN_LOOKS
 
 /* ABI version reported by the kernel module (query with A7R3_LUT_FD_ABI).
  *   1 = legacy: strength 10 steps (10%..100%), ZVLOOK01 only
@@ -27,12 +29,28 @@
 #define A7R3_LUT_FD_APPLY       0x7E5Du
 #define A7R3_LUT_FD_CATALOG     0x7E5Eu
 #define A7R3_LUT_FD_ABI         0x7E5Fu /* returns A7R3_FL4_ABI_VERSION */
+/* v3.2 LUT bank transport.  The R3A ABI keeps the legacy BULB14/STAPLE
+ * numbering, so use the next free command number instead of upstream's
+ * 0x7E61 (which is the R3A aspect-43 command). */
+#define A7R3_LUT_FD_BANK        0x7E65u
+#define A7R3_LUT_BANK_CMD_PROBE  0u
+#define A7R3_LUT_BANK_CMD_OFF    1u
+#define A7R3_LUT_BANK_CMD_CAPS   2u
+#define A7R3_LUT_BANK_CMD_STATUS 3u
 /* 14-bit BULB RAW enable/disable (writes a 96-byte av-cam block).
  *   count/mode: 0 = query (returns 0/1), 1 = enable, 2 = disable */
 #define A7R3_LUT_FD_BULB14      0x7E60u
 #define A7R3_BULB14_CMD_QUERY   0u
 #define A7R3_BULB14_CMD_ON      1u
 #define A7R3_BULB14_CMD_OFF     2u
+
+/* Native 4:3 aspect/JPEG-size unlock (ditto the upstream 4:3 feature).
+ * Upstream uses 0x7E60, but the R3A module keeps the proven legacy BULB14
+ * number there; 0x7E61 is unused and falls inside the accepted fd range. */
+#define A7R3_LUT_FD_ASPECT43    0x7E61u
+#define A7R3_ASPECT43_CMD_OFF   0u
+#define A7R3_ASPECT43_CMD_ON    1u
+#define A7R3_ASPECT43_CMD_QUERY 2u
 
 /* BT -> STAPLE 追踪 AF（纯 RAM）。count 传命令：
  *   0 = 关闭   1 = 开启   2 = 查询(返回 0/1)   3 = 读取累计命中数 */
@@ -41,6 +59,50 @@
 #define A7R3_STAPLE_CMD_ON      1u
 #define A7R3_STAPLE_CMD_QUERY   2u
 #define A7R3_STAPLE_CMD_HITS    3u
+
+/* Extended long exposure (S2_OFF/S2_ON RTOS instruction patches).
+ * In the A7R3 v3.2 ABI this command is 0x7E64.  The R3A kernel keeps the
+ * proven legacy BULB14 number (0x7E60) and simply adds this non-conflicting
+ * command.  count/mode: 0 = off, 1 = block S2_OFF, 2 = block S2_ON,
+ * 3 = query (returns current mode, negative on site mismatch). */
+#define A7R3_LUT_FD_LONGEXP      0x7E64u
+#define A7R3_LEXP_KCMD_OFF       0u
+#define A7R3_LEXP_KCMD_BLOCK_OFF 1u
+#define A7R3_LEXP_KCMD_BLOCK_ON  2u
+#define A7R3_LEXP_KCMD_QUERY     3u
+
+/* Video enhancement command (A7R3 v3.2 number).  The R3A kernel keeps the
+ * proven legacy BULB14/STAPLE ABI and adds this non-conflicting command. */
+#define A7R3_LUT_FD_VIDEO        0x7E62u
+#define A7R3_VID_CMD_QUERY       0u
+#define A7R3_VID_CMD_SET         1u
+#define A7R3_VID_CMD_UNHOOK      2u
+#define A7R3_VID_CMD_HEVC_STATE  3u
+#define A7R3_VID_CMD_NR_QUERY    4u
+#define A7R3_VID_MAGIC           0x56494431u /* 'VID1' */
+#define A7R3_VID_FLAG_ENABLED    (1u << 0)
+#define A7R3_VID_FLAG_HEVC       (1u << 1)
+#define A7R3_VID_FLAG_NR_MOV     (1u << 2)
+#define A7R3_VID_FLAG_NR_STL     (1u << 3)
+#define A7R3_VID_FLAG_NR_MASK    (A7R3_VID_FLAG_NR_MOV | A7R3_VID_FLAG_NR_STL)
+#define A7R3_VID_FLAG_CHROMA422  (1u << 4)
+#define A7R3_VID_FLAG_BIT10      (1u << 5)
+#define A7R3_VID_OS_OFF          0u
+#define A7R3_VID_OS_AUTO         1u
+#define A7R3_VID_OS_FF4K         2u
+#define A7R3_VID_OS_S35_5K       3u
+#define A7R3_VID_GOP_STOCK       0u
+#define A7R3_VID_GOP_SHORT       1u
+#define A7R3_VID_GOP_ULTRA       2u
+
+typedef struct {
+    uint32_t magic;
+    uint32_t flags;
+    uint16_t bitrate_mbps;
+    uint8_t  oversample;
+    uint8_t  gop_mode;
+    uint32_t reserved;
+} A7r3VideoConfig;
 
 #define A7R3_LUT_CATALOG_COMMIT    0x100u
 #define A7R3_LUT_CATALOG_ABORT     0x101u
@@ -59,7 +121,10 @@ typedef struct {
     uint32_t grid_enabled;  /* 0 = identity zero grid, 1 = use grid1620 */
     int16_t  matrix[9];
     int16_t  coef[8];
-    uint16_t flags;         /* A7R3_LUT_SLOT_FLAG_MATRIX_MUL: matrix is relative */
+    union {
+        uint16_t flags;     /* A7R3_LUT_SLOT_FLAG_MATRIX_MUL: matrix is relative */
+        uint16_t pad0;      /* upstream v3.2 spelling at the same offset */
+    };
     uint32_t gamma96[96];
     uint32_t grid1620[405];
 } A7r3LookSlotPacket;
@@ -67,6 +132,45 @@ typedef struct {
 /* The packet's `flags` word used to be padding (pad0); it carries the per-look
  * matrix semantics since ABI v2 and must stay 0 for absolute (ZVLOOK01) looks. */
 #define A7R3_LUT_SLOT_FLAG_MATRIX_MUL  (1u << 1)
+#define A7R3_LUT_FLAG_MATRIX_MUL       A7R3_LUT_SLOT_FLAG_MATRIX_MUL
+#define A7R3_LUT_FLAG_GAMMA_REL        (1u << 2)
+#define A7R3_LUT_FLAG_PP_ALLOW         (1u << 3)
+#define A7R3_LUT_FLAG_LOG_MATCH        (1u << 4)
+#define A7R3_LUT_FLAG_GAMMA_REL177     (1u << 5)
+#define A7R3_LUT_TARGET_SHIFT          8u
+#define A7R3_LUT_TARGET_MASK           (7u << A7R3_LUT_TARGET_SHIFT)
+#define A7R3_LUT_TARGET_STD            0u
+#define A7R3_LUT_TARGET_SLOG2          1u
+#define A7R3_LUT_TARGET_SLOG3          2u
+#define A7R3_LUT_TARGET_HLG            3u
+
+/* Camera gamma profiles inferred from the 9-segment gamma axis. */
+#define A7R3_GAMMA_PROF_CS_STD         0u
+#define A7R3_GAMMA_PROF_REC709         1u
+#define A7R3_GAMMA_PROF_CINE           2u
+#define A7R3_GAMMA_PROF_SLOG2          3u
+#define A7R3_GAMMA_PROF_SLOG3          4u
+#define A7R3_GAMMA_PROF_HLG            5u
+#define A7R3_GAMMA_PROF_UNKNOWN        6u
+
+#define A7R3_LUT_CAP_GAMMA_REL         (1u << 0)
+#define A7R3_LUT_CAP_PP_ALLOW          (1u << 1)
+#define A7R3_LUT_CAP_PROF_MATCH        (1u << 2)
+#define A7R3_LUT_CAP_GAMMA_REL177      (1u << 3)
+
+typedef struct {
+    uint32_t sel;           /* 0 = OFF, 1..64 = active look */
+    uint32_t mask;          /* bit0=mat, bit1=coef, bit2=gamma, bit3=grid */
+    uint32_t flags;         /* A7R3_LUT_FLAG_* */
+    uint32_t grid_enabled;  /* 0 = zero identity grid, 1 = use grid1620 */
+    int16_t  matrix[9];
+    int16_t  coef[8];
+    uint16_t pad0;
+    uint32_t gamma96[96];
+    uint32_t grid1620[405];
+} A7r3BankPacket;
+
+_Static_assert(sizeof(A7r3BankPacket) == 2056, "bank packet size");
 
 typedef struct {
     int8_t  contrast;
@@ -92,6 +196,7 @@ typedef struct {
     uint16_t pad;
     uint32_t gamma[96];
     const uint32_t *grid;
+    uint32_t flags;         /* A7r3BankPacket.flags carried into the hooks */
 } A7r3LiveSnapshot;
 
 enum A7r3Fl4Hook {
@@ -156,5 +261,6 @@ _Static_assert(offsetof(A7r3LookSlotPacket, coef) == 26, "slot coef offset");
 _Static_assert(offsetof(A7r3LookSlotPacket, gamma96) == 44, "slot gamma offset");
 _Static_assert(offsetof(A7r3LookSlotPacket, grid1620) == 428, "slot grid offset");
 _Static_assert(sizeof(A7r3LookAdjust) == 6, "adjust layout");
+_Static_assert(sizeof(A7r3VideoConfig) == 16, "video config size");
 
 #endif /* FL4_ABI_H */

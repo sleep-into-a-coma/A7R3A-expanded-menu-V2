@@ -9,8 +9,49 @@
 #define A7R3_KEY_ENTER 0x1acu
 #define A7R3_KEY_MENU  0x1abu
 #define A7R3_KEY_FN    0x7095u
+#define A7R3_KEY_C1    0x0066u /* KEY_TACT_CUSTOM */
+#define A7R3_KEY_C2    0x70e7u /* KEY_TACT_CUSTOM2 */
+#define A7R3_KEY_C3    0x70ecu /* KEY_TACT_CUSTOM3 */
+#define A7R3_KEY_C4    0x01f8u /* KEY_TACT_DELETE (C4 / trash button) */
+#define A7R3_KEY_AEL   0x7090u /* KEY_TACT_AEL */
+#define A7R3_KEY_REC   0x01f0u /* KEY_TACT_STARTSTOP (Movie REC) */
+#define A7R3_KEY_VG_C1 0x70ddu /* KEY_OTHER_VER_GRIP_CUSTOM1 */
+#define A7R3_KEY_VG_C2 0x70edu /* KEY_OTHER_VER_GRIP_CUSTOM2 */
+#define A7R3_KEY_VG_C3 0x70eeu /* KEY_OTHER_VER_GRIP_CUSTOM3 */
+#define A7R3_KEY_VG_AEL 0x709bu /* KEY_OTHER_VER_GRIP_AEL */
+
+/* Physical dial & control wheel OSAL codes */
+#define A7R3_KEY_KURU_LEFT       0x10000000u
+#define A7R3_KEY_KURU_RIGHT      0x10000001u
+#define A7R3_KEY_WHEEL_LEFT      0x10000003u
+#define A7R3_KEY_WHEEL_RIGHT     0x10000004u
+#define A7R3_KEY_KURU2_LEFT      0x10000005u
+#define A7R3_KEY_KURU2_RIGHT     0x10000006u
+#define A7R3_KEY_RING_LEFT       0x10000007u
+#define A7R3_KEY_RING_RIGHT      0x10000008u
+#define A7R3_KEY_WHEEL2_LEFT     0x10000009u
+#define A7R3_KEY_WHEEL2_RIGHT    0x1000000au
+#define A7R3_KEY_VG_WHEEL_LEFT   0x1000000bu
+#define A7R3_KEY_VG_WHEEL_RIGHT  0x1000000cu
+#define A7R3_KEY_VG_WHEEL2_LEFT  0x1000000du
+#define A7R3_KEY_VG_WHEEL2_RIGHT 0x1000000eu
+#define A7R3_KEY_WHEEL3_LEFT     0x1000000fu
+#define A7R3_KEY_WHEEL3_RIGHT    0x10000010u
+#define A7R3_KEY_KURU            0x10000011u
+#define A7R3_KEY_KURU2           0x10000012u
+#define A7R3_KEY_RING            0x10000013u
+#define A7R3_KEY_VG_WHEEL        0x10000014u
+#define A7R3_KEY_VG_WHEEL2       0x10000015u
+#define A7R3_KEY_WHEEL           0x10000016u
+#define A7R3_KEY_WHEEL2          0x10000017u
+#define A7R3_KEY_WHEEL3          0x10000018u
+#define A7R3_KEY_RING2           0x1000001bu
 #define A7R3_KEY_TELE  0x01f5u /* KEY_TACT_TELE -> 0x15010222 -> 0x150a0532 (enter enlarge / zoom in) */
 #define A7R3_KEY_WIDE  0x01f3u /* KEY_TACT_WIDE -> 0x15010232 -> 0x150a0542 (zoom out / exit at min) */
+#define A7R3_KEY_S1        0x01f1u     /* KEY_TACT_LOCK (half-press shutter) */
+#define A7R3_KEY_S2        0x00a7u     /* KEY_TACT_CAP (full-press shutter) */
+#define A7R3_KEY_REMOTE_S1 0x1a00000du /* KEY_REMOTE_S1 (InfraRemoteControlNet S1) */
+#define A7R3_KEY_REMOTE_S2 0x1a00000eu /* KEY_REMOTE_S2 (InfraRemoteControlNet S2) */
 
 /* Non-dismissing display / EVF / LCD-tilt events on QID_INPUT_MAIN */
 #define A7R3_KEY_EYE_CONTACT  0x708bu /* KEY_OTHER_EYE_CONTACT (EVF eye sensor) */
@@ -62,6 +103,53 @@ int  a7r3_input_take_disp_switch(unsigned *out_code, unsigned *out_status);
 typedef void (*a7r3_nonnative_cb)(unsigned code);
 void a7r3_input_set_nonnative_cb(a7r3_nonnative_cb cb);
 
+/* Optional synchronous physical-key interceptor (return 1 to consume/drop event). */
+typedef int (*a7r3_key_intercept_cb)(unsigned code, unsigned status);
+void a7r3_input_set_key_intercept_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_long_exp_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_shortcut_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_panel_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_pbwave_key_cb(a7r3_key_intercept_cb cb);
+
+/* Optional synchronous 3-word OSAL key/dial interceptor for EV hold-key control. */
+typedef int (*a7r3_key_raw_cb)(unsigned code, unsigned w1, unsigned w2);
+void a7r3_input_set_ev_hold_cb(a7r3_key_raw_cb cb);
+
+/* Optional synchronous touch interceptor on QID_TOUCH.
+ * phase: 1=down, 2=move, 0=up/cancel. Return 1 to consume/drop the event. */
+typedef int (*a7r3_touch_intercept_cb)(int x, int y, int phase, unsigned ms);
+void a7r3_input_set_touch_intercept_cb(a7r3_touch_intercept_cb cb);
+
+/* Match physical key code against shared shortcut modes:
+ * 0=Off, 1=Fn, 2=MENU, 3=C1, 4=C2, 5=C3, 6=C4. */
+static inline int a7r3_input_match_shortcut(int mode, unsigned code)
+{
+    switch (mode) {
+    case 1: return code == A7R3_KEY_FN;
+    case 2: return code == A7R3_KEY_MENU;
+    case 3: return code == A7R3_KEY_C1 || code == A7R3_KEY_VG_C1;
+    case 4: return code == A7R3_KEY_C2 || code == A7R3_KEY_VG_C2;
+    case 5: return code == A7R3_KEY_C3 || code == A7R3_KEY_VG_C3;
+    case 6: return code == A7R3_KEY_C4;
+    default: return 0;
+    }
+}
+
+static inline int a7r3_input_is_passive_sensor(unsigned code)
+{
+    return code == 0x18000001u || /* KEY_DIGITALLEVEL_ANGLE */
+           code == 0x17000001u || code == 0x17000002u || code == 0x17000003u || /* KEY_ILLUMI_LEVEL_* */
+           code == 0x06000001u || code == 0x06000002u || code == 0x06000081u;   /* KEY_TP_* */
+}
+
+static inline int a7r3_input_is_display_switch(unsigned code)
+{
+    return code == A7R3_KEY_EYE_CONTACT || code == A7R3_KEY_FINDER_LCD ||
+           code == A7R3_KEY_EVF_OPEN    || code == A7R3_KEY_EVF_CLOSE ||
+           code == A7R3_KEY_PANEL_TILT  ||
+           code == 0x70a6u || code == 0x70a7u || code == 0x70a8u || code == 0x70d1u;
+}
+
 /* Shield physical EV compensation dial (0x70d2/0x70d3) so firmware always sees 0. */
 void a7r3_input_set_ev_dial_shield(int enable);
 int  a7r3_input_get_ev_dial_shield(void);
@@ -73,12 +161,11 @@ unsigned a7r3_input_native_activity_seq(void);
 
 /* Inject native key press/release via OSAL input queue and snoop touch taps. */
 int  a7r3_input_send_key_click(unsigned key_code, unsigned hold_ms);
+int  a7r3_input_send_key_click_passthrough(unsigned key_code, unsigned hold_ms);
+int  a7r3_input_send_key_state(unsigned key_code, unsigned status);
+int  a7r3_input_send_osal_raw(unsigned qid, const void *data, unsigned size);
 void a7r3_input_set_touch_tap_watch(int enable);
 int  a7r3_input_poll_touch_tap(int *out_x, int *out_y);
-
-/* Same tap stream plus the first press point, so a caller can tell a tap from
- * a one-finger swipe (menu popup paging).  out_x0/out_y0 may be NULL. */
-int  a7r3_input_poll_touch_tap_ex(int *out_x, int *out_y, int *out_x0, int *out_y0);
 
 /* Full touch stream (down/move/up) with timestamps for gesture recognition. */
 struct a7r3_gesture_raw {

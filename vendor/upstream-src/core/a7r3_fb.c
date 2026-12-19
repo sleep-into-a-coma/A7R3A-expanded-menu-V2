@@ -462,6 +462,8 @@ static void pb_build_reticle(int cx, int cy, int hw, int hh, int style)
     pb_fill_rect_list(cx - 1, cy - 1, 2, 2, col_fg);
 }
 
+static int ov_covers_px(unsigned x, unsigned y);
+
 static void pb_stamp_pixels(int refresh_orig)
 {
     unsigned i, n = g_pb_px_cnt;
@@ -474,6 +476,8 @@ static void pb_stamp_pixels(int refresh_orig)
         }
         unsigned x = g_pb_px[i].x;
         unsigned y = g_pb_px[i].y;
+        if (ov_covers_px(x, y))
+            continue;
         unsigned off = y * A7R3_FB_W + x;
         uint16_t cur = g_flip_va[off];
         uint16_t curb = g_flip_vb[off];
@@ -520,6 +524,7 @@ static int pb_px_nibble_close(uint16_t a, uint16_t b, int tol)
 static int pb_box_sample_state(void)
 {
     unsigned n = g_pb_px_cnt;
+    unsigned i0 = 0u, i1;
     unsigned off0, off1, mz0, mz1;
     uint16_t d0, d1, o0, o1;
     int intact = 1, overlay = 0, restored = 0;
@@ -527,14 +532,21 @@ static int pb_box_sample_state(void)
 
     if (!g_fb_ok || !g_pb_box_active || n == 0u)
         return 0;
-    off0 = (unsigned)g_pb_px[0].y * A7R3_FB_W + (unsigned)g_pb_px[0].x;
-    off1 = (unsigned)g_pb_px[n - 1u].y * A7R3_FB_W + (unsigned)g_pb_px[n - 1u].x;
-    mz0 = a7r3_morton_index(g_pb_px[0].x, g_pb_px[0].y);
-    mz1 = a7r3_morton_index(g_pb_px[n - 1u].x, g_pb_px[n - 1u].y);
-    d0 = g_pb_px[0].drawn;
-    d1 = g_pb_px[n - 1u].drawn;
-    o0 = g_pb_px[0].orig;
-    o1 = g_pb_px[n - 1u].orig;
+    while (i0 < n && ov_covers_px(g_pb_px[i0].x, g_pb_px[i0].y))
+        i0++;
+    if (i0 >= n)
+        return 1;
+    i1 = n - 1u;
+    while (i1 > i0 && ov_covers_px(g_pb_px[i1].x, g_pb_px[i1].y))
+        i1--;
+    off0 = (unsigned)g_pb_px[i0].y * A7R3_FB_W + (unsigned)g_pb_px[i0].x;
+    off1 = (unsigned)g_pb_px[i1].y * A7R3_FB_W + (unsigned)g_pb_px[i1].x;
+    mz0 = a7r3_morton_index(g_pb_px[i0].x, g_pb_px[i0].y);
+    mz1 = a7r3_morton_index(g_pb_px[i1].x, g_pb_px[i1].y);
+    d0 = g_pb_px[i0].drawn;
+    d1 = g_pb_px[i1].drawn;
+    o0 = g_pb_px[i0].orig;
+    o1 = g_pb_px[i1].orig;
 
     for (buf = 0; buf < 3; buf++) {
         uint16_t c0, c1;
@@ -762,20 +774,1074 @@ void a7r3_fb_pb_box_show(int cx, int cy, int half_w, int half_h, int style)
     a7r3_dsb();
 }
 
+static int ioctl_hook_fn(int fd, unsigned long req, unsigned long arg);
+
+/* ---- transient status box (plugin feedback) ----
+ * Solid box painted on flipA, flipB and render after each GPU present while active. The native
+ * pixels under it are saved on the first paint and written back on expiry. The paint runs only in
+ * the present ioctl hook (UI thread); a7r3_fb_toast_show() may come from any thread. */
+#define TOAST_W          360u
+#define TOAST_H          68u
+#define TOAST_X          ((A7R3_FB_W - TOAST_W) / 2u)
+#define TOAST_Y          ((A7R3_FB_H - TOAST_H) / 2u)
+#define TOAST_TXT_MAX    64u
+#define TOAST_DEFAULT_MS 2000u
+
+static volatile int g_toast_req;                /* set by show(), cleared by the UI thread */
+static volatile int g_toast_hide_req;           /* set by hide(), cleared by the UI thread */
+static volatile unsigned g_toast_req_ms;
+static char g_toast_req_txt[TOAST_TXT_MAX];
+static int g_toast_on;                          /* UI thread only from here on */
+static int g_toast_painted;
+static unsigned g_toast_until;
+static char g_toast_txt[TOAST_TXT_MAX];
+static uint16_t g_toast_under[TOAST_W * TOAST_H];        /* native pixels, TOAST_W stride */
+static uint16_t g_toast_under_b[TOAST_W * TOAST_H];
+static uint16_t g_toast_under_m[TOAST_W * TOAST_H];
+static uint16_t g_toast_stage[A7R3_FB_W * TOAST_H];      /* a7r3_draw_* layout: 640 stride, absolute x, local y */
+
+void a7r3_fb_toast_show(const char *text, unsigned ms)
+{
+    unsigned i = 0u;
+
+    if (!text)
+        return;
+    while (text[i] && i + 1u < TOAST_TXT_MAX) {
+        g_toast_req_txt[i] = text[i];
+        i++;
+    }
+    g_toast_req_txt[i] = '\0';
+    g_toast_req_ms = ms ? ms : TOAST_DEFAULT_MS;
+    g_toast_hide_req = 0;
+    a7r3_dsb();
+    g_toast_req = 1;
+    a7r3_dsb();
+}
+
+void a7r3_fb_toast_hide(void)
+{
+    g_toast_req = 0;
+    g_toast_hide_req = 1;
+    a7r3_dsb();
+}
+
+static int toast_pending(void)
+{
+    return g_toast_req || g_toast_hide_req || g_toast_on;
+}
+
+/* Write a rw x rh box (src points at top-left pixel, row stride in uint16) to the three display surfaces. */
+static void fb_write_rect(unsigned rx, unsigned ry, unsigned rw, unsigned rh,
+                          const uint16_t *src, unsigned stride)
+{
+    unsigned x, y;
+
+    for (y = 0u; y < rh; y++) {
+        const uint16_t *srow = src + y * stride;
+        unsigned sy = ry + y;
+        for (x = 0u; x < rw; x++) {
+            uint16_t px = srow[x];
+            unsigned sx = rx + x;
+            g_flip_va[sy * A7R3_FB_W + sx] = px;
+            g_flip_vb[sy * A7R3_FB_W + sx] = px;
+            g_ren_va[a7r3_morton_index(sx, sy)] = px;
+        }
+    }
+    a7r3_dsb();
+}
+
+/* Write a TOAST_W x TOAST_H box to the fixed screen position. */
+static void toast_write_box(const uint16_t *src, unsigned stride)
+{
+    fb_write_rect(TOAST_X, TOAST_Y, TOAST_W, TOAST_H, src, stride);
+}
+
+static void toast_restore(void)
+{
+    if (g_toast_painted) {
+        unsigned y, x;
+        for (y = 0u; y < TOAST_H; y++) {
+            unsigned sy = TOAST_Y + y;
+            for (x = 0u; x < TOAST_W; x++) {
+                unsigned sx = TOAST_X + x;
+                unsigned k = y * TOAST_W + x;
+                g_flip_va[sy * A7R3_FB_W + sx] = g_toast_under[k];
+                g_flip_vb[sy * A7R3_FB_W + sx] = g_toast_under_b[k];
+                g_ren_va[a7r3_morton_index(sx, sy)] = g_toast_under_m[k];
+            }
+        }
+        a7r3_dsb();
+    }
+    g_toast_painted = 0;
+    g_toast_on = 0;
+}
+
+/* Draw the box into the staging buffer. Coordinates are absolute x with local y, as the a7r3_draw_*
+ * helpers expect (they clip to 640x480 and index rows with a 640 stride). */
+static void toast_paint_stage(void)
+{
+    static const uint16_t bg = A7R3_RGBA4444(1, 1, 2, 0xf);
+    static const uint16_t edge = A7R3_RGBA4444(0xf, 0xb, 0x2, 0xf);
+    static const uint16_t fg = A7R3_RGBA4444(0xf, 0xf, 0xf, 0xf);
+    static const uint16_t fg2 = A7R3_RGBA4444(0xf, 0xd, 0x6, 0xf);
+    int split = -1;
+    unsigned i;
+
+    a7r3_draw_fill_rect(g_toast_stage, (int)TOAST_X, 0, (int)TOAST_W, (int)TOAST_H, bg);
+    a7r3_draw_stroke_rect(g_toast_stage, (int)TOAST_X, 0, (int)TOAST_W, (int)TOAST_H, 2, edge);
+
+    for (i = 0u; g_toast_txt[i]; i++) {
+        if (g_toast_txt[i] == '\n') {
+            split = (int)i;
+            break;
+        }
+    }
+
+    if (split < 0) {
+        unsigned n = 0u;
+        int tx, ty;
+        while (g_toast_txt[n])
+            n++;
+        tx = (int)TOAST_X + ((int)TOAST_W - (int)(n * 12u)) / 2;   /* 5x7 glyphs at scale 2: 12 px per char */
+        ty = ((int)TOAST_H - 14) / 2;
+        a7r3_draw_text_ascii(g_toast_stage, tx, ty, g_toast_txt, fg, 2);
+    } else {
+        char l1[32];
+        char l2[32];
+        unsigned n1 = 0u, n2 = 0u, j;
+        int tx1, tx2;
+        for (j = 0u; j < (unsigned)split && n1 + 1u < (unsigned)sizeof(l1); j++)
+            l1[n1++] = g_toast_txt[j];
+        l1[n1] = '\0';
+        for (j = (unsigned)split + 1u; g_toast_txt[j] && n2 + 1u < (unsigned)sizeof(l2); j++)
+            l2[n2++] = g_toast_txt[j];
+        l2[n2] = '\0';
+        tx1 = (int)TOAST_X + ((int)TOAST_W - (int)(n1 * 12u)) / 2;
+        tx2 = (int)TOAST_X + ((int)TOAST_W - (int)(n2 * 12u)) / 2;
+        a7r3_draw_text_ascii(g_toast_stage, tx1, 14, l1, fg, 2);
+        a7r3_draw_text_ascii(g_toast_stage, tx2, 40, l2, fg2, 2);
+    }
+}
+
+/* Called from the present ioctl hook only. */
+static void toast_tick(void)
+{
+    unsigned now, y, x;
+
+    if (g_toast_hide_req) {
+        g_toast_hide_req = 0;
+        if (g_toast_on)
+            toast_restore();
+    }
+    if (g_toast_req) {
+        unsigned i;
+
+        if (g_toast_on)
+            toast_restore();
+        for (i = 0u; i < TOAST_TXT_MAX; i++) {
+            g_toast_txt[i] = g_toast_req_txt[i];
+            if (!g_toast_txt[i])
+                break;
+        }
+        g_toast_on = 1;
+        g_toast_painted = 0;
+        g_toast_until = a7r3_now_ms() + g_toast_req_ms;
+        g_toast_req = 0;
+        a7r3_dsb();
+    }
+    if (!g_toast_on)
+        return;
+
+    now = a7r3_now_ms();
+    if ((int)(now - g_toast_until) >= 0) {
+        toast_restore();
+        return;
+    }
+    if (!g_toast_painted) {
+        for (y = 0u; y < TOAST_H; y++)
+            for (x = 0u; x < TOAST_W; x++) {
+                unsigned sx = TOAST_X + x;
+                unsigned sy = TOAST_Y + y;
+                unsigned k = y * TOAST_W + x;
+                g_toast_under[k] = g_flip_va[sy * A7R3_FB_W + sx];
+                g_toast_under_b[k] = g_flip_vb[sy * A7R3_FB_W + sx];
+                g_toast_under_m[k] = g_ren_va[a7r3_morton_index(sx, sy)];
+            }
+        toast_paint_stage();
+        g_toast_painted = 1;
+    }
+    toast_write_box(g_toast_stage + TOAST_X, A7R3_FB_W);
+}
+
+/* ---- persistent opaque panel overlay (1/4-screen sidebar) ---- */
+#define PANEL_MAX_W 176u
+#define PANEL_MAX_H 424u
+
+static volatile int g_panel_req_on;
+static volatile int g_panel_drop_req;
+static volatile unsigned g_panel_req_seq;
+static unsigned g_panel_req_x;
+static unsigned g_panel_req_y;
+static unsigned g_panel_req_w;
+static unsigned g_panel_req_h;
+static uint16_t g_panel_req_src[PANEL_MAX_W * PANEL_MAX_H];
+static volatile int g_panel_lock;
+
+static int g_panel_on;
+static int g_panel_painted;
+static unsigned g_panel_applied_seq;
+static unsigned g_panel_x;
+static unsigned g_panel_y;
+static unsigned g_panel_w;
+static unsigned g_panel_h;
+static uint16_t g_panel_under[PANEL_MAX_W * PANEL_MAX_H];
+static uint16_t g_panel_under_b[PANEL_MAX_W * PANEL_MAX_H];
+static uint16_t g_panel_under_m[PANEL_MAX_W * PANEL_MAX_H];
+static uint16_t g_panel_stage[PANEL_MAX_W * PANEL_MAX_H];
+
+static void panel_tick_sync(int force_repaint);
+
+void a7r3_fb_panel_set(int x0, int y0, int w, int h, const uint16_t *src_rgba4444)
+{
+    unsigned i, total;
+
+    if (!src_rgba4444 || w <= 0 || h <= 0)
+        return;
+    if ((unsigned)w > PANEL_MAX_W || (unsigned)h > PANEL_MAX_H)
+        return;
+    if (x0 < 0 || y0 < 0 ||
+        (unsigned)(x0 + w) > A7R3_FB_W || (unsigned)(y0 + h) > A7R3_FB_H)
+        return;
+
+    total = (unsigned)w * (unsigned)h;
+    g_panel_req_seq++;
+    a7r3_dsb();
+    g_panel_drop_req = 0;
+    g_panel_req_x = (unsigned)x0;
+    g_panel_req_y = (unsigned)y0;
+    g_panel_req_w = (unsigned)w;
+    g_panel_req_h = (unsigned)h;
+    for (i = 0u; i < total; i++)
+        g_panel_req_src[i] = src_rgba4444[i];
+    g_panel_req_on = 1;
+    a7r3_dsb();
+    g_panel_req_seq++;
+    a7r3_dsb();
+    a7r3_fb_panel_pump();
+}
+
+void a7r3_fb_panel_hide(void)
+{
+    g_panel_req_seq++;
+    a7r3_dsb();
+    g_panel_req_on = 0;
+    a7r3_dsb();
+    g_panel_req_seq++;
+    a7r3_dsb();
+    a7r3_fb_panel_pump();
+}
+
+void a7r3_fb_panel_drop(void)
+{
+    g_panel_drop_req = 1;
+    g_panel_req_on = 0;
+    a7r3_dsb();
+}
+
+int a7r3_fb_panel_is_active(void)
+{
+    if (g_panel_drop_req)
+        return 0;
+    return g_panel_req_on || g_panel_on;
+}
+
+static int panel_has_work(void)
+{
+    return g_panel_drop_req || g_panel_req_on || g_panel_on ||
+           g_panel_req_seq != g_panel_applied_seq;
+}
+
+static void panel_write_linear(volatile uint16_t *surf, const uint16_t *src)
+{
+    unsigned y, x;
+    int aligned2 = (((g_panel_x | g_panel_w) & 1u) == 0u);
+
+    if (!surf)
+        return;
+    for (y = 0u; y < g_panel_h; y++) {
+        const uint16_t *srow = src + y * g_panel_w;
+        unsigned base = (g_panel_y + y) * A7R3_FB_W + g_panel_x;
+        if (g_panel_drop_req)
+            return;
+        if (aligned2) {
+            volatile uint32_t *d32 = (volatile uint32_t *)(surf + base);
+            for (x = 0u; x < g_panel_w; x += 2u) {
+                uint32_t pair = (uint32_t)srow[x] | ((uint32_t)srow[x + 1u] << 16);
+                d32[x >> 1] = pair;
+            }
+        } else {
+            for (x = 0u; x < g_panel_w; x++)
+                surf[base + x] = srow[x];
+        }
+    }
+    a7r3_dsb();
+}
+
+static void panel_write_morton(const uint16_t *src)
+{
+    unsigned y, x;
+    int aligned2 = (((g_panel_x | g_panel_w) & 1u) == 0u);
+
+    if (!g_ren_va)
+        return;
+    for (y = 0u; y < g_panel_h; y++) {
+        const uint16_t *srow = src + y * g_panel_w;
+        unsigned sy = g_panel_y + y;
+        unsigned yy = (A7R3_FB_H - 1u) - sy;
+        unsigned rowbase = (yy >> 3) * (A7R3_FB_W >> 3);
+        unsigned zy = ((yy & 1u) << 1) | ((yy & 2u) << 2) | ((yy & 4u) << 3);
+        if (g_panel_drop_req)
+            return;
+        if (aligned2) {
+            for (x = 0u; x < g_panel_w; x += 2u) {
+                unsigned sx = g_panel_x + x;
+                unsigned mi = ((rowbase + (sx >> 3)) * 64u) +
+                              (zy | ((sx & 2u) << 1) | ((sx & 4u) << 2));
+                volatile uint32_t *d32 = (volatile uint32_t *)(g_ren_va + mi);
+                uint32_t pair = (uint32_t)srow[x] | ((uint32_t)srow[x + 1u] << 16);
+                *d32 = pair;
+            }
+        } else {
+            for (x = 0u; x < g_panel_w; x++)
+                g_ren_va[a7r3_morton_index(g_panel_x + x, sy)] = srow[x];
+        }
+    }
+    a7r3_dsb();
+}
+
+static void panel_restore(void)
+{
+    if (g_panel_drop_req) {
+        g_panel_painted = 0;
+        g_panel_on = 0;
+        return;
+    }
+    if (g_panel_painted && g_panel_w > 0u && g_panel_h > 0u) {
+        panel_write_linear(g_flip_va, g_panel_under);
+        panel_write_linear(g_flip_vb, g_panel_under_b);
+        panel_write_morton(g_panel_under_m);
+    }
+    g_panel_painted = 0;
+    g_panel_on = 0;
+}
+
+static void panel_tick_locked(int force_repaint)
+{
+    unsigned seq1;
+    int need_paint = force_repaint;
+
+    if (g_panel_drop_req) {
+        g_panel_drop_req = 0;
+        g_panel_painted = 0;
+        g_panel_on = 0;
+        g_panel_applied_seq = g_panel_req_seq;
+        a7r3_dsb();
+        return;
+    }
+
+    seq1 = g_panel_req_seq;
+    if ((seq1 & 1u) == 0u) {
+        int req_on = g_panel_req_on;
+        if (!req_on) {
+            if (g_panel_on)
+                panel_restore();
+            g_panel_applied_seq = seq1;
+            return;
+        }
+        if (!g_panel_on || seq1 != g_panel_applied_seq) {
+            unsigned nx = g_panel_req_x;
+            unsigned ny = g_panel_req_y;
+            unsigned nw = g_panel_req_w;
+            unsigned nh = g_panel_req_h;
+            unsigned total = nw * nh;
+            unsigned i;
+            a7r3_dsb();
+            if (g_panel_req_seq == seq1) {
+                if (g_panel_painted &&
+                    (nx != g_panel_x || ny != g_panel_y ||
+                     nw != g_panel_w || nh != g_panel_h)) {
+                    panel_restore();
+                }
+                g_panel_x = nx;
+                g_panel_y = ny;
+                g_panel_w = nw;
+                g_panel_h = nh;
+                for (i = 0u; i < total; i++)
+                    g_panel_stage[i] = g_panel_req_src[i];
+                g_panel_on = 1;
+                g_panel_applied_seq = seq1;
+                need_paint = 1;
+            }
+        }
+    }
+
+    if (!g_panel_on || g_panel_drop_req)
+        return;
+
+    if (!g_panel_painted) {
+        unsigned y, x;
+        for (y = 0u; y < g_panel_h; y++) {
+            unsigned sy = g_panel_y + y;
+            for (x = 0u; x < g_panel_w; x++) {
+                unsigned sx = g_panel_x + x;
+                unsigned k = y * g_panel_w + x;
+                g_panel_under[k] = g_flip_va[sy * A7R3_FB_W + sx];
+                g_panel_under_b[k] = g_flip_vb[sy * A7R3_FB_W + sx];
+                g_panel_under_m[k] = g_ren_va[a7r3_morton_index(sx, sy)];
+            }
+        }
+        g_panel_painted = 1;
+        need_paint = 1;
+    }
+    if (!need_paint)
+        return;
+    if (!g_panel_drop_req)
+        panel_write_linear(g_flip_va, g_panel_stage);
+    if (!g_panel_drop_req)
+        panel_write_linear(g_flip_vb, g_panel_stage);
+    if (!g_panel_drop_req)
+        panel_write_morton(g_panel_stage);
+}
+
+static void panel_tick_sync(int force_repaint)
+{
+    if (!g_fb_ok)
+        return;
+    if (__sync_lock_test_and_set(&g_panel_lock, 1))
+        return;
+    panel_tick_locked(force_repaint);
+    __sync_lock_release(&g_panel_lock);
+}
+
+void a7r3_fb_panel_pump(void)
+{
+    if (g_fb_ok && panel_has_work())
+        panel_tick_sync(0);
+}
+
+/* ---- persistent bitmap overlays (waveform + secondary badge) ----
+ * Worker threads stage a bitmap; the present ioctl hook (UI thread) or overlay_pump applies both slots. */
+#define OV_MAX_PIXELS A7R3_FB_OVL_MAX_PIXELS
+#define BG_MAX_PIXELS A7R3_FB_BADGE_MAX_PIXELS
+
+typedef struct {
+    volatile int req;                           /* 1 = new bitmap staged, 2 = hide requested */
+    int req_x, req_y, req_w, req_h, req_scale;
+    int req_fast;
+    int req_has_zero;
+    uint16_t *req_pix;
+    int on;                                     /* UI thread only from here on */
+    int painted;
+    int x, y, w, h, scale;
+    int fast;
+    int has_zero;
+    uint16_t *pix;
+    uint16_t *old;                              /* previous bitmap (valid when old_valid) */
+    int old_valid;
+    uint16_t *under_a;                          /* per-surface underlay for clean hide */
+    uint16_t *under_b;
+    uint16_t *under_m;
+    int under_valid;
+    unsigned under_max_pixels;
+    unsigned max_pixels;
+    int max_scale;
+} ov_slot_t;
+
+static uint16_t g_ov_req_pix[OV_MAX_PIXELS];
+static uint16_t g_ov_pix[OV_MAX_PIXELS];
+static uint16_t g_ov_old[OV_MAX_PIXELS];
+static uint16_t g_bg_req_pix[BG_MAX_PIXELS];
+static uint16_t g_bg_pix[BG_MAX_PIXELS];
+static uint16_t g_bg_old[BG_MAX_PIXELS];
+static uint16_t g_ov_under_a[A7R3_FB_PIXELS];
+static uint16_t g_ov_under_b[A7R3_FB_PIXELS];
+static uint16_t g_ov_under_m[A7R3_FB_PIXELS];
+static uint16_t g_bg_under_a[BG_MAX_PIXELS];
+static uint16_t g_bg_under_b[BG_MAX_PIXELS];
+static uint16_t g_bg_under_m[BG_MAX_PIXELS];
+
+static ov_slot_t g_ov_slot = {
+    .req_scale = 1, .scale = 1,
+    .req_pix = g_ov_req_pix, .pix = g_ov_pix, .old = g_ov_old,
+    .under_a = g_ov_under_a, .under_b = g_ov_under_b, .under_m = g_ov_under_m,
+    .under_max_pixels = A7R3_FB_PIXELS,
+    .max_pixels = OV_MAX_PIXELS, .max_scale = 2,
+};
+
+static ov_slot_t g_bg_slot = {
+    .req_scale = 1, .scale = 1,
+    .req_pix = g_bg_req_pix, .pix = g_bg_pix, .old = g_bg_old,
+    .under_a = g_bg_under_a, .under_b = g_bg_under_b, .under_m = g_bg_under_m,
+    .under_max_pixels = BG_MAX_PIXELS,
+    .max_pixels = BG_MAX_PIXELS, .max_scale = 1,
+};
+
+static int ov_slot_covers(const ov_slot_t *s, unsigned x, unsigned y)
+{
+    int dw, dh;
+    if (!s->on)
+        return 0;
+    dw = s->w * s->scale;
+    dh = s->h * s->scale;
+    return (int)x >= s->x && (int)x < s->x + dw &&
+           (int)y >= s->y && (int)y < s->y + dh;
+}
+
+static int ov_covers_px(unsigned x, unsigned y)
+{
+    return ov_slot_covers(&g_ov_slot, x, y) || ov_slot_covers(&g_bg_slot, x, y);
+}
+
+static int ov_slot_set(ov_slot_t *s, int x, int y, int w, int h, int scale, int fast, const uint16_t *pix)
+{
+    unsigned i, n;
+    int dw, dh;
+    int hz = 0;
+
+    if (!pix || w <= 0 || h <= 0 ||
+        (unsigned)w > A7R3_FB_W || (unsigned)h > A7R3_FB_H ||
+        scale < 1 || scale > s->max_scale)
+        return -1;
+    n = (unsigned)w * (unsigned)h;
+    if (n > s->max_pixels)
+        return -1;
+    dw = w * scale;
+    dh = h * scale;
+    if (x < 0 || y < 0 || x + dw > (int)A7R3_FB_W || y + dh > (int)A7R3_FB_H)
+        return -1;
+    if ((unsigned)dw * (unsigned)dh > s->under_max_pixels)
+        return -1;
+    if (s->req == 1)
+        return -1;                              /* previous bitmap not consumed yet */
+    for (i = 0u; i < n; i++) {
+        s->req_pix[i] = pix[i];
+        if (pix[i] == 0u)
+            hz = 1;
+    }
+    s->req_x = x; s->req_y = y; s->req_w = w; s->req_h = h;
+    s->req_scale = scale;
+    s->req_fast = fast;
+    s->req_has_zero = hz;
+    a7r3_dsb();
+    s->req = 1;
+    a7r3_dsb();
+    return 0;
+}
+
+static void ov_slot_hide(ov_slot_t *s)
+{
+    a7r3_dsb();
+    s->req = 2;
+    a7r3_dsb();
+}
+
+int a7r3_fb_overlay_set_scaled(int x, int y, int w, int h, int scale, const uint16_t *pix)
+{
+    return ov_slot_set(&g_ov_slot, x, y, w, h, scale, 0, pix);
+}
+
+int a7r3_fb_overlay_set_fast(int x, int y, int w, int h, int scale, const uint16_t *pix)
+{
+    return ov_slot_set(&g_ov_slot, x, y, w, h, scale, 1, pix);
+}
+
+int a7r3_fb_overlay_set(int x, int y, int w, int h, const uint16_t *pix)
+{
+    return ov_slot_set(&g_ov_slot, x, y, w, h, 1, 0, pix);
+}
+
+void a7r3_fb_overlay_hide(void)
+{
+    ov_slot_hide(&g_ov_slot);
+}
+
+int a7r3_fb_badge_set(int x, int y, int w, int h, const uint16_t *pix)
+{
+    return ov_slot_set(&g_bg_slot, x, y, w, h, 1, 0, pix);
+}
+
+void a7r3_fb_badge_hide(void)
+{
+    ov_slot_hide(&g_bg_slot);
+}
+
+static int ov_pending(void)
+{
+    return g_ov_slot.req || g_ov_slot.on || g_bg_slot.req || g_bg_slot.on;
+}
+
+static void ov_slot_write_fast_linear(volatile uint16_t *surf, const ov_slot_t *s);
+static void ov_slot_write_fast_morton(const ov_slot_t *s);
+
+/* Snapshot the native pixels under the current overlay rectangle on all three surfaces.  The
+ * surfaces can diverge (flipA, flipB and the Morton render target), so restoring all of them from
+ * one surface snapshot leaves foreign/black pixels.  Called only when the overlay first appears or
+ * changes rectangle, never while its own pixels are already on screen. */
+static void ov_slot_under_capture(ov_slot_t *s)
+{
+    int dx, dy;
+    int sc = s->scale;
+    int dw = s->w * sc;
+    int dh = s->h * sc;
+    unsigned di = 0u;
+
+    s->under_valid = 0;
+    if (!g_flip_va || !g_flip_vb || !g_ren_va ||
+        !s->under_a || !s->under_b || !s->under_m)
+        return;
+    if ((unsigned)dw * (unsigned)dh > s->under_max_pixels)
+        return;
+    for (dy = 0; dy < dh; dy++) {
+        unsigned sy = (unsigned)(s->y + dy);
+        for (dx = 0; dx < dw; dx++, di++) {
+            unsigned sx = (unsigned)(s->x + dx);
+            s->under_a[di] = g_flip_va[sy * A7R3_FB_W + sx];
+            s->under_b[di] = g_flip_vb[sy * A7R3_FB_W + sx];
+            s->under_m[di] = g_ren_va[a7r3_morton_index(sx, sy)];
+        }
+    }
+    s->under_valid = 1;
+}
+
+/* A floating scope owns its whole rectangle: replace every pixel on every surface rather than
+ * compositing over transparent pixels only.  The old conditional paint left pixels from earlier
+ * bitmaps on screen when the scope content or size changed, which is the black residue users see. */
+static void ov_slot_write(const ov_slot_t *s)
+{
+    ov_slot_write_fast_linear(g_flip_va, s);
+    ov_slot_write_fast_linear(g_flip_vb, s);
+    ov_slot_write_fast_morton(s);
+}
+
+/* Hide: for each surface, restore its own underlay only where the pixel still holds our current bitmap.
+ * Native UI pixels painted over us in the meantime are left intact.  If the underlay was unavailable,
+ * fall back to the old transparent-0 clear. */
+static void ov_slot_restore(ov_slot_t *s)
+{
+    int dx, dy;
+    int sc = s->scale;
+    int dw = s->w * sc;
+    int dh = s->h * sc;
+    unsigned di = 0u;
+
+    if (s->painted) {
+        for (dy = 0; dy < dh; dy++) {
+            int y = (sc == 2) ? (dy >> 1) : dy;
+            unsigned sy = (unsigned)(s->y + dy);
+            for (dx = 0; dx < dw; dx++) {
+                int x = (sc == 2) ? (dx >> 1) : dx;
+                uint16_t px = s->pix[y * s->w + x];
+                unsigned sx = (unsigned)(s->x + dx);
+                unsigned io = sy * A7R3_FB_W + sx;
+                unsigned mi = a7r3_morton_index(sx, sy);
+                if (px == 0u) {
+                    di++;
+                    continue;
+                }
+                if (s->under_valid) {
+                    if (g_flip_va[io] == px) g_flip_va[io] = s->under_a[di];
+                    if (g_flip_vb[io] == px) g_flip_vb[io] = s->under_b[di];
+                    if (g_ren_va[mi] == px)  g_ren_va[mi] = s->under_m[di];
+                } else {
+                    if (g_flip_va[io] == px) g_flip_va[io] = 0;
+                    if (g_flip_vb[io] == px) g_flip_vb[io] = 0;
+                    if (g_ren_va[mi] == px)  g_ren_va[mi] = 0;
+                }
+                di++;
+            }
+        }
+        a7r3_dsb();
+    }
+    s->painted = 0;
+    s->on = 0;
+    s->old_valid = 0;
+    s->under_valid = 0;
+}
+
+/* True unless a sampled non-transparent overlay pixel was cleared to 0 on a flip surface (native full clear). */
+static int ov_slot_intact(const ov_slot_t *s)
+{
+    unsigned k;
+    unsigned dw = (unsigned)(s->w * s->scale);
+    unsigned dh = (unsigned)(s->h * s->scale);
+    int sc = s->scale;
+
+    for (k = 0u; k < 64u; k++) {            /* 64 个散点；除数均为常数，避免 __aeabi_uidiv */
+        unsigned dx = (((2u * k + 1u) * dw) / 128u);
+        unsigned dy = ((((k * 7u + 3u) % 64u) * dh) / 64u);
+        unsigned x = (sc == 2) ? (dx >> 1) : dx;
+        unsigned y = (sc == 2) ? (dy >> 1) : dy;
+        unsigned sx, sy;
+        uint16_t px = s->pix[y * (unsigned)s->w + x];
+        if (px == 0u)
+            continue;
+        sx = (unsigned)s->x + dx;
+        sy = (unsigned)s->y + dy;
+        if (g_flip_va[sy * A7R3_FB_W + sx] != px ||
+            g_flip_vb[sy * A7R3_FB_W + sx] != px ||
+            g_ren_va[a7r3_morton_index(sx, sy)] != px)
+            return 0;                   /* native composite overwrote us: repaint on top */
+    }
+    return 1;
+}
+
+static volatile int g_ov_lock;
+static volatile unsigned g_ov_last_ioctl_ms;
+
+unsigned a7r3_fb_last_ioctl_ms(void)
+{
+    return g_ov_last_ioctl_ms;
+}
+
+static void ov_slot_write_fast_linear(volatile uint16_t *surf, const ov_slot_t *s)
+{
+    unsigned y, x;
+    unsigned sw = (unsigned)s->w, sh = (unsigned)s->h;
+    unsigned sx0 = (unsigned)s->x, sy0 = (unsigned)s->y;
+    int sc = s->scale;
+
+    if (!surf)
+        return;
+    if (sc == 2) {
+        int even_x = ((sx0 & 1u) == 0u);
+        for (y = 0u; y < sh; y++) {
+            const uint16_t *srow = s->pix + y * sw;
+            unsigned base0 = (sy0 + (y << 1)) * A7R3_FB_W + sx0;
+            unsigned base1 = base0 + A7R3_FB_W;
+            if (even_x) {
+                volatile uint32_t *d0 = (volatile uint32_t *)(surf + base0);
+                volatile uint32_t *d1 = (volatile uint32_t *)(surf + base1);
+                for (x = 0u; x < sw; x++) {
+                    uint32_t pair = (uint32_t)srow[x] | ((uint32_t)srow[x] << 16);
+                    d0[x] = pair;
+                    d1[x] = pair;
+                }
+            } else {
+                for (x = 0u; x < sw; x++) {
+                    uint16_t px = srow[x];
+                    unsigned dx = x << 1;
+                    surf[base0 + dx] = px; surf[base0 + dx + 1u] = px;
+                    surf[base1 + dx] = px; surf[base1 + dx + 1u] = px;
+                }
+            }
+        }
+    } else {
+        int aligned2 = (((sx0 | sw) & 1u) == 0u);
+        for (y = 0u; y < sh; y++) {
+            const uint16_t *srow = s->pix + y * sw;
+            unsigned base = (sy0 + y) * A7R3_FB_W + sx0;
+            if (aligned2) {
+                volatile uint32_t *d32 = (volatile uint32_t *)(surf + base);
+                for (x = 0u; x < sw; x += 2u)
+                    d32[x >> 1] = (uint32_t)srow[x] | ((uint32_t)srow[x + 1u] << 16);
+            } else {
+                for (x = 0u; x < sw; x++)
+                    surf[base + x] = srow[x];
+            }
+        }
+    }
+    a7r3_dsb();
+}
+
+static void ov_slot_write_fast_morton(const ov_slot_t *s)
+{
+    unsigned sw = (unsigned)s->w, sh = (unsigned)s->h;
+    unsigned sx0 = (unsigned)s->x, sy0 = (unsigned)s->y;
+    int sc = s->scale;
+    unsigned dw = sw * (unsigned)sc;
+    unsigned dh = sh * (unsigned)sc;
+
+    if (!g_ren_va)
+        return;
+    if (((sx0 | sy0 | dw | dh) & 7u) == 0u) {
+        unsigned tiles_x = dw >> 3, tiles_y = dh >> 3;
+        unsigned base_tx = sx0 >> 3;
+        unsigned ty, tx;
+        for (ty = 0u; ty < tiles_y; ty++) {
+            unsigned yy_tile = ((A7R3_FB_H - 1u) - (sy0 + (ty << 3))) >> 3;
+            unsigned row_tile_base = yy_tile * (A7R3_FB_W >> 3);
+            for (tx = 0u; tx < tiles_x; tx++) {
+                uint32_t tile32[32];
+                unsigned ly, lx2;
+                unsigned tile_off = (row_tile_base + base_tx + tx) * 64u;
+                volatile uint32_t *dst = (volatile uint32_t *)(g_ren_va + tile_off);
+                for (ly = 0u; ly < 8u; ly++) {
+                    unsigned yy_in = 7u - ly;
+                    unsigned zy_half = (yy_in & 1u) | ((yy_in & 2u) << 1) | ((yy_in & 4u) << 2);
+                    const uint16_t *srow = (sc == 2)
+                        ? (s->pix + ((ty << 2) + (ly >> 1)) * sw + (tx << 2))
+                        : (s->pix + ((ty << 3) + ly) * sw + (tx << 3));
+                    for (lx2 = 0u; lx2 < 8u; lx2 += 2u) {
+                        unsigned z_half = zy_half | (lx2 & 2u) | ((lx2 & 4u) << 1);
+                        if (sc == 2) {
+                            uint16_t px = srow[lx2 >> 1];
+                            tile32[z_half] = (uint32_t)px | ((uint32_t)px << 16);
+                        } else {
+                            tile32[z_half] = (uint32_t)srow[lx2] | ((uint32_t)srow[lx2 + 1u] << 16);
+                        }
+                    }
+                }
+                {
+                    unsigned k;
+                    for (k = 0u; k < 32u; k += 4u) {
+                        uint32_t w0 = tile32[k], w1 = tile32[k + 1u],
+                                 w2 = tile32[k + 2u], w3 = tile32[k + 3u];
+                        dst[k] = w0;
+                        dst[k + 1u] = w1;
+                        dst[k + 2u] = w2;
+                        dst[k + 3u] = w3;
+                    }
+                }
+            }
+        }
+    } else {
+        unsigned dy, dx;
+        for (dy = 0u; dy < dh; dy++) {
+            unsigned y = (sc == 2) ? (dy >> 1) : dy;
+            unsigned sy = sy0 + dy;
+            const uint16_t *srow = s->pix + y * sw;
+            for (dx = 0u; dx < dw; dx++) {
+                unsigned x = (sc == 2) ? (dx >> 1) : dx;
+                g_ren_va[a7r3_morton_index(sx0 + dx, sy)] = srow[x];
+            }
+        }
+    }
+    a7r3_dsb();
+}
+
+/* A scope bitmap may use 0 as a transparent hole (false colour only covers the photo/live image,
+ * playback false colour leaves the surrounding UI alone).  Rewrite every non-zero pixel so no old
+ * scope content survives, but never paint a transparent 0 over native UI.  If a zero pixel was
+ * non-zero in the previous frame, restore the per-surface underlay there instead. */
+static void ov_slot_write_transparent(ov_slot_t *s)
+{
+    int dx, dy;
+    int sc = s->scale;
+    int dw = s->w * sc;
+    int dh = s->h * sc;
+    unsigned di = 0u;
+
+    if (!g_flip_va || !g_flip_vb || !g_ren_va)
+        return;
+    for (dy = 0; dy < dh; dy++) {
+        int y = (sc == 2) ? (dy >> 1) : dy;
+        unsigned sy = (unsigned)(s->y + dy);
+        for (dx = 0; dx < dw; dx++, di++) {
+            int x = (sc == 2) ? (dx >> 1) : dx;
+            unsigned k = (unsigned)(y * s->w + x);
+            unsigned sx = (unsigned)(s->x + dx);
+            unsigned io = sy * A7R3_FB_W + sx;
+            unsigned mi = a7r3_morton_index(sx, sy);
+            uint16_t px = s->pix[k];
+
+            if (px != 0u) {
+                g_flip_va[io] = px;
+                g_flip_vb[io] = px;
+                g_ren_va[mi] = px;
+            } else if (s->old_valid) {
+                uint16_t ob = s->old[k];
+                if (ob != 0u) {
+                    if (s->under_valid) {
+                        if (g_flip_va[io] == ob) g_flip_va[io] = s->under_a[di];
+                        if (g_flip_vb[io] == ob) g_flip_vb[io] = s->under_b[di];
+                        if (g_ren_va[mi] == ob)  g_ren_va[mi] = s->under_m[di];
+                    } else {
+                        if (g_flip_va[io] == ob) g_flip_va[io] = 0;
+                        if (g_flip_vb[io] == ob) g_flip_vb[io] = 0;
+                        if (g_ren_va[mi] == ob)  g_ren_va[mi] = 0;
+                    }
+                }
+            }
+        }
+    }
+    a7r3_dsb();
+}
+
+static int ov_fast_morton_intact(const ov_slot_t *s)
+{
+    unsigned sw = (unsigned)s->w, sh = (unsigned)s->h;
+    unsigned sx0 = (unsigned)s->x, sy0 = (unsigned)s->y;
+    unsigned sc = (unsigned)s->scale;
+    unsigned cx = sw >> 1, cy = sh >> 1;
+
+    if (!g_ren_va || sw == 0u || sh == 0u)
+        return 1;
+    if (g_ren_va[a7r3_morton_index(sx0, sy0)] != s->pix[0])
+        return 0;
+    if (g_ren_va[a7r3_morton_index(sx0 + (sw - 1u) * sc, sy0)] != s->pix[sw - 1u])
+        return 0;
+    if (g_ren_va[a7r3_morton_index(sx0, sy0 + (sh - 1u) * sc)] != s->pix[(sh - 1u) * sw])
+        return 0;
+    if (g_ren_va[a7r3_morton_index(sx0 + cx * sc, sy0 + cy * sc)] != s->pix[cy * sw + cx])
+        return 0;
+    return 1;
+}
+
+static void ov_slot_apply_req(ov_slot_t *s)
+{
+    int req = s->req;
+
+    if (req == 2) {
+        ov_slot_restore(s);
+        s->req = 0;
+        return;
+    }
+    if (req == 1) {
+        unsigned i, n = (unsigned)(s->req_w * s->req_h);
+        int same = s->on && s->painted && s->x == s->req_x && s->y == s->req_y &&
+                   s->w == s->req_w && s->h == s->req_h && s->scale == s->req_scale;
+
+        if (s->on && !same)
+            ov_slot_restore(s);         /* clears with the OLD pix/rect, so do it before replacing them */
+        s->x = s->req_x; s->y = s->req_y; s->w = s->req_w; s->h = s->req_h;
+        s->scale = s->req_scale;
+        s->fast = s->req_fast;
+        s->has_zero = s->req_has_zero;
+        s->old_valid = 0;
+        if (s->painted && same) {
+            for (i = 0u; i < n; i++)
+                s->old[i] = s->pix[i];
+            s->old_valid = 1;
+        }
+        if (!same)
+            ov_slot_under_capture(s);
+        for (i = 0u; i < n; i++)
+            s->pix[i] = s->req_pix[i];
+        s->on = 1;
+        s->painted = 0;                         /* (re)paint with the new pixels below */
+        s->req = 0;
+        a7r3_dsb();
+    }
+}
+
+static void ov_slot_tick_locked(ov_slot_t *s, int from_ioctl)
+{
+    if (s->fast && from_ioctl) {
+        if (s->req == 2)
+            ov_slot_apply_req(s);
+        return;
+    }
+    ov_slot_apply_req(s);
+    if (!s->on)
+        return;
+    if (s->fast) {
+        if (!s->painted) {
+            if (s->has_zero) {
+                ov_slot_write_transparent(s);
+            } else {
+                ov_slot_write_fast_linear(g_flip_va, s);
+                ov_slot_write_fast_linear(g_flip_vb, s);
+                ov_slot_write_fast_morton(s);
+            }
+            s->painted = 1;
+        }
+        return;
+    }
+    if (s->painted == 1 && ov_slot_intact(s))
+        return;
+    if (s->has_zero)
+        ov_slot_write_transparent(s);
+    else
+        ov_slot_write(s);
+    s->painted = 1;
+}
+
+static void ov_pre_ioctl(unsigned long req)
+{
+    int new_fast;
+
+    if (req != 0xc0048211UL)
+        return;
+    if (!((g_ov_slot.on && g_ov_slot.fast) ||
+          (g_ov_slot.req == 1 && g_ov_slot.req_fast) ||
+          (g_ov_slot.req == 2 && g_ov_slot.fast)))
+        return;
+    if (__sync_lock_test_and_set(&g_ov_lock, 1))
+        return;
+    if (g_ov_slot.req == 2) {
+        ov_slot_apply_req(&g_ov_slot);
+        __sync_lock_release(&g_ov_lock);
+        return;
+    }
+    new_fast = (g_ov_slot.req == 1 && g_ov_slot.req_fast);
+    if (new_fast)
+        ov_slot_apply_req(&g_ov_slot);
+    if (g_ov_slot.on && g_ov_slot.fast) {
+    if (new_fast) {
+        /* A new live-view frame must reach all three surfaces, not only Morton: when the UI
+             * later presents flipA/flipB they would otherwise keep an older scope bitmap (or a
+             * cleared hole) until the next pump.  New frames are staged at the scope refresh rate,
+             * not at 60 Hz, so this remains much cheaper than repainting on every present. */
+            if (g_ov_slot.has_zero) {
+                ov_slot_write_transparent(&g_ov_slot);
+            } else {
+                ov_slot_write_fast_linear(g_flip_va, &g_ov_slot);
+                ov_slot_write_fast_linear(g_flip_vb, &g_ov_slot);
+                ov_slot_write_fast_morton(&g_ov_slot);
+            }
+            g_ov_slot.painted = 1;
+        } else if (!g_ov_slot.painted || !ov_fast_morton_intact(&g_ov_slot)) {
+            if (g_ov_slot.has_zero)
+                ov_slot_write_transparent(&g_ov_slot);
+            else
+                ov_slot_write_fast_morton(&g_ov_slot);
+            g_ov_slot.painted = 1;
+        }
+    }
+    __sync_lock_release(&g_ov_lock);
+}
+
+/* Present ioctl hook and the worker (a7r3_fb_overlay_pump) both apply the overlays; whoever gets the lock
+ * does it, the other skips (the next present / pump retries). */
+static void ov_tick(int from_ioctl)
+{
+    if (__sync_lock_test_and_set(&g_ov_lock, 1))
+        return;
+    ov_slot_tick_locked(&g_ov_slot, from_ioctl);
+    ov_slot_tick_locked(&g_bg_slot, from_ioctl);
+    __sync_lock_release(&g_ov_lock);
+}
+
+/* Worker thread: apply staged changes even when the UI is static and no present ioctl comes. */
+void a7r3_fb_overlay_pump(void)
+{
+    if (g_fb_ok && ov_pending())
+        ov_tick(0);
+}
+
 static int ioctl_hook_fn(int fd, unsigned long req, unsigned long arg)
 {
     int rc;
     int guard = (g_guard_active && g_pack_ready);
     int pb_box = (!g_guard_active && g_pb_box_active);
 
-    if (!g_fb_ok || (req & 0xff00u) != 0x8200u || (!guard && !pb_box))
+    if (!g_fb_ok || (req & 0xff00u) != 0x8200u ||
+        (!guard && !pb_box && !toast_pending() && !panel_has_work() && !ov_pending()))
         return g_orig_ioctl(fd, req, arg);
 
     g_ioh_calls++;
     sniff_gpu_ioctl(req, arg);
+    if (req == 0xc0048211UL && ov_pending())
+        ov_pre_ioctl(req);
     if (guard && req == 0xc0048211UL)
         g_ioh_repairs += repair_surface_bands(g_ren_va, g_pack_morton);
     rc = g_orig_ioctl(fd, req, arg);
+    if (req == 0xc0048211UL || req == 0xc0048212UL) {
+        if (panel_has_work())
+            panel_tick_sync(1);
+        if (toast_pending())
+            toast_tick();
+    }
     if (req == 0xc0048211UL || req == 0xc0048212UL) {
         if (guard && g_guard_active) {
             g_ioh_repairs += repair_surface_bands(g_flip_va, g_pack_linear);
@@ -791,6 +1857,10 @@ static int ioctl_hook_fn(int fd, unsigned long req, unsigned long arg)
                 g_pb_in_ioctl = 0;
                 a7r3_dsb();
             }
+        }
+        if (ov_pending()) {
+            g_ov_last_ioctl_ms = a7r3_now_ms();
+            ov_tick(1);
         }
     }
     return rc;

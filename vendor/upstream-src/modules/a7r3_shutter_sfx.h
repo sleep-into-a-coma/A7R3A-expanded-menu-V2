@@ -1,6 +1,8 @@
 #ifndef A7R3_SHUTTER_SFX_H
 #define A7R3_SHUTTER_SFX_H
 
+#include <stdint.h>
+
 #define A7R3_SFX_BUILTIN_CNT  1
 #define A7R3_SFX_MAX_SD_FILES 16
 #define A7R3_SFX_MAX_TOTAL    (A7R3_SFX_BUILTIN_CNT + A7R3_SFX_MAX_SD_FILES)
@@ -11,6 +13,12 @@
 #define A7R3_SFX_MODE_BOTH    3
 
 int  a7r3_shutter_sfx_install(void);
+/* Whole-file read from the first mounted SD card (mmc only) that holds rel_path, e.g. "A7R3EXT\\DUALHUD.BIN". */
+int  a7r3_shutter_sfx_read_sd_file(const char *rel_path, uint8_t *buf, unsigned cap);
+/* Whole-file write to a mounted SD card (mmc only; never nflash). Creates dir_name if non-NULL.
+ * Returns bytes written (>= 0) on success, or -1 on error. */
+int  a7r3_shutter_sfx_write_sd_file(const char *dir_name, const char *rel_path,
+                                    const uint8_t *buf, unsigned len);
 void a7r3_shutter_sfx_uninstall(void);
 
 void a7r3_shutter_sfx_set_mode(int mode);
@@ -20,6 +28,7 @@ int  a7r3_shutter_sfx_get_enabled(void);
 
 int  a7r3_shutter_sfx_is_eshutter(void);
 void a7r3_shutter_sfx_refresh_state(void);
+unsigned a7r3_shutter_sfx_get_shot_seq(void);
 
 int  a7r3_shutter_sfx_rescan_sd(void);
 int  a7r3_shutter_sfx_rescan_sd_sync(void);

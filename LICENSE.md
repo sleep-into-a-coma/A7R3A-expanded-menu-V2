@@ -1,83 +1,72 @@
-MIT License
+# Licenses, upstream projects, and component inventory
 
-Copyright (c) 2026 A7R3A port contributors
+A7R3A 拓展菜单 V2.00 is an independent, unofficial open-source project for
+ILCE-7RM3A (fw 1.00 / build `37161_01.2021032401`). It is not affiliated with or
+endorsed by Sony, Kevin2651486613, or 1219864497a-tech.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Current source repository:
+<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## Two upstream code projects
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+| Role | Project | Ref | License |
+|---|---|---|---|
+| Core menu / feature upstream | [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) | `v3.2-5-g1e1b18d`, commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d` (2026-12-15) | GPL-3.0 |
+| A7R3A port upstream | [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu) | tag `V1.80`, commit `f026721553eaf3b7159a0389c43afd885fa220d2` (2026-12-12) | GPL-3.0 |
 
----
+- The core upstream v3.2 tree is the basis of `vendor/upstream-src/` (with A7R3A
+  fixes) and of the menu, touch, playback/live-view scope, focus, display
+  calibration, video and configuration modules.
+- The A7R3A V1.80 project supplied the ILCE-7RM3A offset tables, RAM-injection
+  chain, driver automation, and the original R3A LUT/WiFi/BULB14/STAPLE/LUT-view
+  work extended by V2.00.
+- See [NOTICE.md](NOTICE.md) for the full upstream attribution and third-party
+  notices.
 
-Component inventory
--------------------
+## Overall license of this distribution
+
+**GNU General Public License v3.0** (`GPL-3.0-only`). The complete license text
+is the root [LICENSE](LICENSE) file. The combined work includes code derived from
+the GPL-3.0 upstream projects above, so the distributed binaries and the combined
+source tree are released under GPL-3.0. The corresponding source is included in
+this repository and in the source release.
+
+The original A7R3A V1.80 port files and injection tooling were historically
+offered under the MIT License; those original permissions remain available under
+[licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt). This does not remove or replace
+the GPL-3.0 obligations on the combined V2.00 work. Third-party components remain
+under their own licenses listed below.
+
+## Component inventory
 
 | Component | License / origin |
 |---|---|
-| Menu modules `build/addon_*.so`, `prebuilt/*.so` | This project is MIT. It is a port of a7r3-ram-extension-menu (https://github.com/Kevin2651486613/a7r3-ram-extension-menu): `vendor/upstream-src/` holds the (MIT-era) snapshot the port was built from. **V1.50 additionally ports code from upstream v3.1, which is GPL-3.0** (upstream relicensed on 2026-11-30): `local/core/a7r3_fb.c`, `local/core/a7r3_draw.*`, `local/core/a7r3_input.*`, `local/modules/a7r3_lut_view.*`, `local/modules/a7r3_menu_touch.*` (menu-exit state machine), `tools/gen_lut_view_font.py`. Those files, and therefore the binary that contains them (`build/addon_lut.so`, `dist/addon_lut.so`), are distributed under **GPL-3.0**; the full text is the `LICENSE` file next to this one. If you need an MIT-only build, build with `-P5` plus a `local/core` and `local/modules` tree that omits the V1.50 files. |
-| `local/modules/a7r3_lut_view_font.h` | Glyph bitmaps rendered from **Source Han Sans SC** (SIL OFL-1.1) by `tools/gen_lut_view_font.py`; redistributable under OFL-1.1 with attribution. |
-| FL4 kernel module `prebuilt/a7r3_fl4_r3a.ko` and its source | MIT. Ported from the upstream `src/kmod/a7r3_fl4.*` (same MIT project) to ILCE-7RM3A; the patch sites were re-derived from the A7R3A `av-cam.bin`. See `docs/FL4-R3A.md`. |
-| `prebuilt/a7r3_fl4_r3a_probe.ko` | MIT. Read-only site probe built from the same source tree. |
-| `lut/*.bin` (6 packs, 60 looks) | **GPL-3.0**. Taken unmodified from [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit) `prebuilt/lut/`, which ported and re-mapped them for the A7R3 from [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT). Full GPL-3.0 text: `LICENSE`. Provenance and correctness status: `docs/LUT-PACKS.md`. |
-| Injection tooling under `host/`, `tools/` | MIT, this project. |
-| `.toolchain/` bundled Python dependencies | Their own licenses, kept in each `*.dist-info/licenses/` directory: pyusb (BSD), pycryptodome (BSD-2-Clause AND Unlicense AND MIT), cffi (MIT-0), cryptography (Apache-2.0 OR BSD-3-Clause), keystone-engine, libusb-package (Apache-2.0, bundling LGPL-2.1 libusb binaries). |
-| Firmware images / dumps used for offset research | Not distributed with this project. |
-| `sysroot/*.so` (camera-firmware glibc copies) | **Not distributed.** They were removed from the tree and the git history; `sysroot/README.md` explains how to extract them from your own dump for rebuilding. |
-| `docs/MOBILE-INJECT.md` + phone fork of YN-error/a7r3-toolkit | **GPL-3.0** (upstream license). Only the doc lives here; the fork and its binaries come from that repository's GPL-3.0 tree. |
+| `dist/addon_lut.so`, `build.ps1` output, `local/`, `tools/*latest*.py`, and `vendor/upstream-src/` | GPL-3.0 as a combined work. `vendor/upstream-src/` is a modified copy of the Kevin2651486613 v3.2 tree; upstream copyrights remain with their authors. |
+| `dist/a7r3_fl4_r3a.ko`, `prebuilt/a7r3_fl4_r3a.ko`, `kmod/fl4/` | GPL-3.0 in this distribution; the module metadata declares `license=GPL`. Portions originating from the A7R3A FL4 port carry MIT notices and remain available under MIT. |
+| `host/` injection tools, Windows driver helpers, `tools/` helper scripts | Original A7R3A tooling is MIT unless a file says otherwise. `host/gen_dual_hud_payload.py` is a GPL-3.0 clean-room generator for a runtime payload generated from the user's camera. |
+| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.00 artifacts are the two files in `dist/`. |
+| `lut/*.bin` (6 packs, 60 looks) | GPL-3.0, byte-identical copies from [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit) `prebuilt/lut/`, which took them from [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT). See `lut/NOTICE.md`, `docs/LUT-PACKS.md`. |
+| `vendor/upstream-src/modules/a7r3_lut_view_font.h`, `vendor/upstream-src/modules/a7r3_display_cal_font.h` | Glyph bitmaps generated from Source Han Sans SC under SIL OFL-1.1 by the scripts in `tools/`; copyright 2014-2025 Adobe and Source Han Sans contributors. Full license: [licenses/SourceHanSans-OFL.txt](licenses/SourceHanSans-OFL.txt). |
+| `.toolchain/` | Bundled third-party Python dependencies; each retains its own license in the corresponding `*.dist-info/licenses/` directory (pyusb, pycryptodome, cffi, cryptography, keystone-engine, libusb-package, Pillow, etc.). |
+| `host/vendor/pmca/`, `host/win_driver/` | Third-party components under their own licenses, included in those directories (including MIT and LGPL-3.0 texts). |
 
-Suggested reading (no code or assets from these projects are included)
-----------------------------------------------------------------------
+## Firmware, camera data, and runtime payloads
 
-LUT authoring on the Sony ASTRA platform is documented by the community, e.g.
+No Sony firmware image, `av-cam.bin`, `libmpr.so`, camera-firmware glibc library,
+or firmware extraction is distributed in this repository or its release packages.
+`sysroot/README.md` explains how to create an optional local link environment from
+the user's own camera dump.
 
-- https://github.com/nolan2628/ZVE10-Plugin  (GPL-3.0: look training/packing tools)
-- https://github.com/nolan2628/ZVE10-Astra-Public
+The dual-level/histogram runtime payload is **not distributed**. The injector's
+GPL-3.0 clean-room generator reads the user's `viewStlrec.uxc` read-only on the
+user's own camera (or from a user-supplied local copy) and writes a temporary
+`/tmp_bt/dual_hud_payload.bin`. If no valid payload can be produced, that menu item
+stays greyed out.
 
-The six packs under `lut/` are **not** from those projects: they come from
-YN-error/a7r3-toolkit and dino2048/ZV-E10-Custom-LUT (both GPL-3.0) and are
-redistributed unmodified, so they stay GPL-3.0.
+All patches are RAM-only; nothing is written to flash. Removing power restores the
+camera.
 
-This project ships only the LUT loader/consumer side (`docs/LUT-GUIDE.md`
-describes the on-card `ZVLOOK01` bundle format). Note that nolan's `.zplook`
-container (`ZPLOOK01`, 2604-byte entries) is a different format from this
-project's `ZVLOOK01` (2156-byte entries); conversion is required.
+## Trademarks
 
-If you copy code from those GPL-3.0 projects into this repository, that code
-becomes GPL-3.0. If you build your own LUT pack with a third-party tool, that
-pack and that tool are covered by their own licenses.
-
-License inheritance and scope
-------------------------------
-
-- **Code** (menu `.so`, FL4 kernel module, injection tooling): MIT, as above.
-- **LUT packs `lut/*.bin`**: **GPL-3.0**, inherited from YN-error/a7r3-toolkit, which took them
-  from dino2048/ZV-E10-Custom-LUT. They are redistributed byte-identical, with the full GPL-3.0
-  text in `LICENSE` and the provenance in `docs/LUT-PACKS.md` and `lut/NOTICE.md`.
-  No further restrictions are added: GPL-3.0 section 7 forbids extra terms, so a
-  "personal use only" restriction cannot be attached to those files. If you need that effect,
-  do not redistribute them - let users fetch them from upstream.
-- **Project intent**: released for personal, non-commercial, at-your-own-risk use. That is a
-  statement of intent and a disclaimer, not a license condition; the actual grants remain
-  MIT (code) and GPL-3.0 (LUT data).
-- **Camera firmware**: no firmware is distributed; everything is patched in RAM only.
-
-Trademarks and scope
---------------------
-
-Sony, ILCE, BIONZ are trademarks of Sony Group Corporation. This project is an
-independent, unofficial work and is not affiliated with or endorsed by Sony.
-It performs no persistent modification of the camera: everything is loaded into
-RAM (/tmp_bt) and disappears on power loss.
+Sony, ILCE, and BIONZ are trademarks of Sony Group Corporation. This independent
+project is not affiliated with or endorsed by Sony.

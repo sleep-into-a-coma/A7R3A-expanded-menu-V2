@@ -4,6 +4,11 @@
 > 性质：**纯 RAM**。模块从 `/tmp_bt`（tmpfs）加载，只改内存里已载入的 av-cam 代码；
 > 不写 Flash，拔电池即完全恢复。
 
+> **V2.00 正式版更新**：最终 `kmod/fl4` 已在本文 5 个原始 hook 基础上加入原生 4:3
+> （SA aspect/BaseCrop/BackupRead 虚拟化）、视频增强/H.265、扩展长曝和 LUT
+> FD_BANK (0x7E65)/新影调标志；本文保留 V1.1 的站点与验证记录，最终功能/构建见
+> [README.md](../README.md)、[PORT-V200.md](PORT-V200.md)。
+
 ---
 
 ## 1. 它做什么
@@ -251,4 +256,3 @@ coord 钩子做 `rel × stock`；绝对矩阵（`flags=0`）走的还是原来�
 
 `kmod/fl4/build.cmd` 会同时产出正式与只读探针两个 `.ko`；本轮两个都通过
 `e_flags 05000000 -> 05000200` 修复，装载前请先用探针确认 5 个站点 MATCH。
-

@@ -1,163 +1,108 @@
-﻿# build.ps1 - A7R3A port of a7r3-ram-extension-menu (from scratch)
+# build.ps1 - A7R3A port of the latest upstream a7r3-ram-extension-menu
 #
-# Pipeline:  vendor (pristine HEAD)  ->  build/src (rebase)  ->  .so  ->  doctor checks
+# Pipeline:  vendor (pristine latest) -> build/src (rebase + A7R3A patches
+#            + local overrides) -> addon_lut.so -> doctor/undef checks.
 #
 #   .\build.ps1                 full build
 #   .\build.ps1 -RebaseOnly     only regenerate build/src
-#   .\build.ps1 -Core           original 6 modules only (no gesture/frame_mask/lut)
+#   .\build.ps1 -Out <path>     alternate output .so
+#
+# The final menu module is build\addon_lut.so (the name test.ps1 expects).
+# Toolchain: clang/lld via Zig cc, >= 0.11 (tested with 0.17.1).
+#   set ZIG_EXE, or put zig.exe in .toolchain\, or pip install ziglang and put
+#   the package on PYTHONPATH.
+# Link inputs: sysroot\libc-2.11.2.so / libdl / libpthread from your own camera
+# dump (not distributed).  The addon's own code is freestanding and should end
+# up with zero strong undefined symbols.
 
 param(
     [switch]$RebaseOnly,
-    [switch]$Core,
-    [switch]$Minimal,
-    [switch]$Release,
-    [string]$Out = "",
-    [string]$P5 = ""
+    [string]$Out = ""
 )
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 Set-Location $root
 
-$py   = "C:\Espressif\tools\python\python.exe"
+$py = "C:\Espressif\tools\python\python.exe"
 if (-not (Test-Path -LiteralPath $py -ErrorAction SilentlyContinue)) { $py = "python" }
-# zig lookup: honour ZIG_EXE first, then the shared toolchain, then the bundled copy.
-# Every probe uses -ErrorAction SilentlyContinue so an unreadable candidate path
-# (ACL / sandbox) falls through instead of aborting the build.
+
 $zig = ""
-$zigCandidates = @()
-if ($env:ZIG_EXE) { $zigCandidates += $env:ZIG_EXE }
-$zigCandidates += @(
-    (Join-Path $root ".toolchain\ziglang\zig.exe"),
-    (Join-Path $root ".toolchain\zig.exe"),
-    "C:\Users\12198\Documents\deepseek-harness\default-workspace\.toolchain\ziglang\zig.exe"
-)
-foreach ($c in $zigCandidates) {
-    if ($c -and (Test-Path -LiteralPath $c -ErrorAction SilentlyContinue)) { $zig = $c; break }
+if ($env:ZIG_EXE) { $zig = $env:ZIG_EXE }
+elseif (Test-Path (Join-Path $root ".toolchain\ziglang\zig.exe")) { $zig = Join-Path $root ".toolchain\ziglang\zig.exe" }
+elseif (Test-Path (Join-Path $root ".toolchain\zig.exe")) { $zig = Join-Path $root ".toolchain\zig.exe" }
+$useZigModule = $false
+if (-not $zig) {
+    & $py -c "import ziglang" 2>$null
+    if ($LASTEXITCODE -eq 0) { $useZigModule = $true }
 }
-if (-not $zig) { throw "zig not found (set ZIG_EXE, or put zig.exe in .toolchain\ziglang\)" }
-
-$src  = Join-Path $root "build\src"
-$sys  = Join-Path $root "sysroot"
-
-# This repository no longer ships the firmware-derived glibc copies that the
-# link step needs.  Using the prebuilt addon_*.so is fine; rebuilding requires
-# extracting libc/libdl/libpthread from your own camera dump (sysroot\README.md).
-foreach ($n in "libc-2.11.2.so", "libdl-2.11.2.so", "libpthread-2.11.2.so") {
-    if (-not (Test-Path (Join-Path $sys $n))) {
-        throw ("sysroot\$n 缺失：本仓库不分发固件派生库。用 prebuilt/dist 里的 .so 即可；" +
-               "要重编就自行从相机 dump 提取 glibc 放到 sysroot\（见 sysroot\README.md）")
+if (-not $zig -and -not $useZigModule) {
+    throw "zig not found (set ZIG_EXE, put zig.exe in .toolchain\, or pip install ziglang)"
+}
+function Invoke-Zig([string[]]$zargs) {
+    if ($useZigModule) {
+        & $py -m ziglang cc @zargs
+    } else {
+        & $zig cc @zargs
     }
 }
-if (-not $Out) { $Out = Join-Path $root ("build\" + ($(if ($Core) { "addon_core" } else { "addon_all" }) + ".so")) }
+
+$src = Join-Path $root "build\src"
+$sys = Join-Path $root "sysroot"
+if (-not $Out) { $Out = Join-Path $root "build\addon_lut.so" }
 
 # ---------------------------------------------------------------- 1. rebase
-Write-Host "[1/4] rebase: vendor -> build/src" -ForegroundColor Cyan
-# The P5 tree only supplies CARRIED offsets; look for it in the usual places.
-if (-not $P5) {
-    foreach ($c in @(
-        $env:A7R3A_P5_SRC,
-        (Join-Path $root "..\A7R3A-Expanded-Menu-P5\src"),
-        (Join-Path $root "..\_x_p1\A7R3A-Expanded-Menu-P5-main\src"),
-        (Join-Path $root "..\port\_x_p1\A7R3A-Expanded-Menu-P5-main\src"),
-        (Join-Path $root "..\..\_x_p1\A7R3A-Expanded-Menu-P5-main\src")
-    )) {
-        if ($c -and (Test-Path -LiteralPath $c -ErrorAction SilentlyContinue)) {
-            $P5 = (Resolve-Path -LiteralPath $c).Path
-            break
+Write-Host "[1/6] rebase latest upstream -> build/src" -ForegroundColor Cyan
+& $py (Join-Path $root "tools\rebase_latest.py")
+if ($LASTEXITCODE -ne 0) { throw "rebase_latest.py failed" }
+Write-Host "[2/6] A7R3A source patches" -ForegroundColor Cyan
+& $py (Join-Path $root "tools\port_patches_latest.py")
+if ($LASTEXITCODE -ne 0) { throw "port_patches_latest.py failed" }
+
+# Local overrides (old proven A7R3A modules, stubs for unsupported v3.2
+# kernel features, and the runtime symbol resolver).
+foreach ($pair in @(@("local\core", "core"), @("local\modules", "modules"))) {
+    $from = Join-Path $root $pair[0]
+    $to = Join-Path $src $pair[1]
+    if (Test-Path $from) {
+        $n = 0
+        Get-ChildItem $from -File | ForEach-Object {
+            Copy-Item $_.FullName (Join-Path $to $_.Name) -Force
+            $n++
         }
+        Write-Host ("    overrides: {0} file(s) from {1}" -f $n, $pair[0])
     }
 }
-if (-not $P5) { throw "P5 source not found; pass -P5 <...\A7R3A-Expanded-Menu-P5-main\src> or set A7R3A_P5_SRC" }
-& $py (Join-Path $root "tools\merge_port.py") `
-    --base (Join-Path $root "vendor\upstream-src") `
-    --port $P5 `
-    --out $src | Select-Object -First 4
-& $py (Join-Path $root "tools\port_patches.py") $src
-# A ported feature whose anchor vanished must stop here: the .so would build,
-# inject, and silently behave as "the feature is off".
-if ($LASTEXITCODE -ne 0) { throw "port_patches.py failed (strict marker missing) - fix the anchor before building" }
 
-# Project overrides: local\modules\* replaces the merged copy.  The V1.31
-# multi-pack LUT loader and the SD pack selector live there.
-$ov = Join-Path $root "local\modules"
-if (Test-Path $ov) {
-    Get-ChildItem $ov -File | ForEach-Object { Copy-Item $_.FullName (Join-Path $src "modules") -Force }
-    Write-Host ("    overrides: " + (Get-ChildItem $ov -File).Count + " file(s) from local\modules")
-}
-# V1.50: whole-file core overrides (fb panel compositor, stride-aware draw,
-# key-intercept callbacks).  Same mechanism as local\modules: the merged copy
-# in build\src is replaced at build time.
-$ovc = Join-Path $root "local\core"
-if (Test-Path $ovc) {
-    Get-ChildItem $ovc -File | ForEach-Object { Copy-Item $_.FullName (Join-Path $src "core") -Force }
-    Write-Host ("    overrides: " + (Get-ChildItem $ovc -File).Count + " file(s) from local\core")
-}
+# The runtime kernel module uses the R3A FD map (legacy BULB14 at 0x7E60,
+# aspect-43 at 0x7E61, bank at 0x7E65).  The rebased upstream tree carries the
+# newer R3 FD map by default, so make every user-space module compile against
+# the same ABI as the .ko.
+Copy-Item (Join-Path $root "kmod\fl4\fl4_abi.h") (Join-Path $src "kmod\a7r3_fl4_abi.h") -Force
+Write-Host "    ABI: kmod/fl4/fl4_abi.h -> build/src/kmod/a7r3_fl4_abi.h"
 
-# LUT ABI header: kmod\fl4\fl4_abi.h is the single source of truth for both the
-# kernel module and the user-space a7r3_lut.c.  vendor\ still carries the older
-# A7R3 copy (no CATALOG_RESET, 24-look limits), so overwrite it here.
-$kabi = Join-Path $root "kmod\fl4\fl4_abi.h"
-if (Test-Path $kabi) {
-    Copy-Item $kabi (Join-Path $src "kmod\a7r3_fl4_abi.h") -Force
-    Write-Host "    abi   : kmod\fl4\fl4_abi.h"
-}
 if ($RebaseOnly) { return }
 
 # ---------------------------------------------------------------- 2. compile
-Write-Host "[2/4] compile" -ForegroundColor Cyan
-if ($Minimal) {
-    $Out = Join-Path $root "build\addon_min.so"
-    $sources = @(
-        (Join-Path $root "local\min_entry.c"),
-        (Join-Path $src "core\a7r3_sys.c")
-    )
-} else {
-$sources = @(
-    (Join-Path $root "local\a7r3a_entry.c"),
-    (Join-Path $root "local\a7r3a_stubs.c"),
-    (Join-Path $src "core\a7r3_sys.c"),
-    (Join-Path $src "core\a7r3_input.c"),
-    (Join-Path $src "core\a7r3_fb.c"),
-    (Join-Path $src "core\a7r3_draw.c"),
-    (Join-Path $src "modules\a7r3_native_tab7.c"),
-    (Join-Path $src "modules\a7r3_menu_touch.c"),
-    (Join-Path $src "modules\a7r3_dual_hud.c")
+Write-Host "[3/6] compile" -ForegroundColor Cyan
+$coreNames = @("a7r3_sys.c", "a7r3_fb.c", "a7r3_draw.c", "a7r3_input.c", "a7r3_rt.c")
+$moduleNames = @(
+    "a7r3_dual_hud.c", "a7r3_pb_focus.c", "a7r3_pb_wave.c", "a7r3_lv_wave.c",
+    "a7r3_shutter_sfx.c", "a7r3_menu_touch.c", "a7r3_gesture.c",
+    "a7r3_lut.c", "a7r3_lut_view.c",
+    "a7r3_bulb14.c", "a7r3_staple_track.c", "a7r3_wifi5g.c",
+    "a7r3_focus_bracket.c", "a7r3_display_cal.c", "a7r3_perf_fix.c",
+    "a7r3_rear_lcd60.c", "a7r3_ev_dial.c", "a7r3_config.c",
+    "a7r3_native_tab7.c",
+    "a7r3_frame_mask.c", "a7r3_aspect43.c", "a7r3_video_mod.c", "a7r3_hevc_mux.c",
+    "a7r3_long_exp.c", "a7r3_kmod.c"
 )
-if ($Release) {
-    # proven-on-device set: fb + input + dual_hud + pb_focus + touch + tab7.
-    # shutter_sfx / gesture / frame_mask / lut stay as weak stubs.
-    # Release = everything proven on the device. LUT and the frame mask stay
-    # stubbed: both need object layouts that differ from A7R3.
-    $sources += @(
-        (Join-Path $src "modules\a7r3_pb_focus.c"),
-        (Join-Path $src "modules\a7r3_shutter_sfx.c"),
-        (Join-Path $src "modules\a7r3_gesture.c")
-    )
-    $Out = Join-Path $root "build\addon_release.so"
-} else {
-    $sources += @(
-        (Join-Path $src "modules\a7r3_pb_focus.c"),
-        (Join-Path $src "modules\a7r3_shutter_sfx.c"),
-        (Join-Path $src "modules\a7r3_perf_fix.c")
-    )
-}
-if ((-not $Core) -and (-not $Release)) {
-    $sources += @(
-        (Join-Path $src "modules\a7r3_gesture.c"),
-        (Join-Path $src "modules\a7r3_frame_mask.c"),
-        (Join-Path $src "modules\a7r3_lut.c"),
-        # V1.50: live-view LUT sidebar + its display-calibration compat query
-        (Join-Path $src "modules\a7r3_lut_view.c"),
-        (Join-Path $src "modules\a7r3_bulb14.c"),
-        (Join-Path $src "modules\a7r3_staple_track.c"),
-        (Join-Path $src "modules\a7r3_display_cal_compat.c"),
-        # V1.77: 5GHz Wi-Fi channel selector (pure RAM; fails closed on its own)
-        (Join-Path $src "modules\a7r3_wifi5g.c"),
-        # V1.80: playback info-page luma waveform (needs the fb overlay API)
-        (Join-Path $src "modules\a7r3_pb_wave.c")
-    )
-}
+$sources = @((Join-Path $root "local\a7r3a_entry.c"))
+foreach ($n in $coreNames) { $sources += (Join-Path $src ("core\" + $n)) }
+foreach ($n in $moduleNames) { $sources += (Join-Path $src ("modules\" + $n)) }
+
+foreach ($f in $sources) {
+    if (-not (Test-Path -LiteralPath $f)) { throw "missing source: $f" }
 }
 
 $zargs = @(
@@ -165,43 +110,42 @@ $zargs = @(
     '-shared', '-fPIC', '-O2', '-nostdlib', '-ffreestanding', '-fno-builtin',
     '-fno-exceptions', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables',
     '-fvisibility=hidden',
-    # pb_focus's GetDispType hook has no valid R3A target: the GOT slot it uses
-    # is bound to ~WrapperSettingUtil and the "real" address is mid-function.
-    # Upstream already guards the block with this macro; P5 shipped the same way.
-    '-DA7R3A_PB_NO_DISPTYPE',
-    '-I', $src,
-    '-I', (Join-Path $src "core"),
-    '-I', (Join-Path $src "modules"),
-    '-I', (Join-Path $src "legacy"),
-    '-I', (Join-Path $src "kmod"),
+    '-Wl,-Bsymbolic',
+    '-include', (Join-Path $src "core\a7r3_rt.h"),
+    '-I', $src, '-I', (Join-Path $src "core"), '-I', (Join-Path $src "modules"),
+    '-I', (Join-Path $src "legacy"), '-I', (Join-Path $src "kmod"),
     '-I', (Join-Path $root "include"),
     '-o', $Out
-) + $sources + @(
-    (Join-Path $sys "libc-2.11.2.so"),
-    (Join-Path $sys "libdl-2.11.2.so"),
-    (Join-Path $sys "libpthread-2.11.2.so")
-)
+) + $sources
 
-& $zig cc @zargs
+# R3/A7R3A glibc are only symbol providers for the link; the freestanding
+# module does not import libc.  Keep the argument list compatible with the old
+# port so a local sysroot dump works.
+$libs = @()
+foreach ($n in "libc-2.11.2.so", "libdl-2.11.2.so", "libpthread-2.11.2.so") {
+    $p = Join-Path $sys $n
+    if (Test-Path -LiteralPath $p) { $libs += $p }
+}
+if ($libs.Count -eq 3) {
+    $zargs = $zargs + $libs
+    Write-Host "    link symbols from sysroot\ (local dump)"
+} else {
+    Write-Host "    sysroot glibc not present - freestanding link without libs"
+}
+
+Invoke-Zig $zargs
 if ($LASTEXITCODE -ne 0) { throw "compile failed" }
 
 # ------------------------------------------------------- 3. dt_relcount fix
-# lld emits DT_RELCOUNT for the relative relocations; glibc 2.11.2's dlopen
-# walks it and segfaults. Rewrite the tag to DT_DEBUG (ignored for a DSO).
-Write-Host "[3/4] DT_RELCOUNT -> DT_DEBUG" -ForegroundColor Cyan
+Write-Host "[4/6] DT_RELCOUNT -> DT_DEBUG" -ForegroundColor Cyan
 $env:PYTHONIOENCODING = 'utf-8'
 & $py (Join-Path $root "tools\so_doctor.py") fix $Out | Select-Object -Last 1
+if ($LASTEXITCODE -ne 0) { throw "so_doctor failed" }
 
 # ------------------------------------------------------- 4. symbol sanity
-# Strong undefined symbols make dlopen(RTLD_NOW) return NULL with no message.
-Write-Host "[4/4] undefined-symbol check" -ForegroundColor Cyan
+Write-Host "[5/6] undefined-symbol check" -ForegroundColor Cyan
 & $py (Join-Path $root "tools\undef_check.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "strong undefined symbols present" }
 
-Write-Host ""
-Write-Host "[OK] $Out ($((Get-Item $Out).Length) B)" -ForegroundColor Green
-
-
-
-
-
+Write-Host "[6/6] done" -ForegroundColor Cyan
+Write-Host "[OK] $Out ($((Get-Item -LiteralPath $Out).Length) B)" -ForegroundColor Green
