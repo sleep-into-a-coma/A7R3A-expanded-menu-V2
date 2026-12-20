@@ -132,6 +132,19 @@ PATCHES = [
      "/* A7R3A: PrFILE2 fsnext needs the full 2112-byte find state; 128 bytes\n"
      " * truncates directory enumeration to the first SD LUT pack (V1.80 fix). */\n"
      "static uint8_t g_find_info[2112] __attribute__((aligned(16)));"),
+
+    # V1.80 forced the FSYS PrFILE2 branch for every filesystem (fs_type=0).
+    # The user's exFAT card was proven to enumerate all six LUT packs through
+    # that path.  Upstream v3.2 instead routes fs_type==0x10 to the direct
+    # TNTFS branch, which on this camera only returns the first directory
+    # entry.  Keep the proven PrFILE2 path so exFAT exposes every pack.
+    ("modules/a7r3_lut.c",
+     "    *out_fs_type = *((const uint8_t *)drv + 0x920);\n",
+     "    /* A7R3A: V1.80 proved the PrFILE2 scanner enumerates all LUT packs\n"
+     "     * on exFAT when given the 2112-byte find state.  The direct TNTFS\n"
+     "     * branch in upstream v3.2 only returns one entry here; force the\n"
+     "     * proven FSYS PrFILE2 path for every removable card. */\n"
+     "    *out_fs_type = 0u;\n"),
 ]
 
 # Old A7R3A build never resolved the ObjSystemSound PM slots (they are local

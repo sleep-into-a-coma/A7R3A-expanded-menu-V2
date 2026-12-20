@@ -1,8 +1,8 @@
-# dist — A7R3A 拓展菜单 V2.01 修复版
+# dist — A7R3A 拓展菜单 V2.02 修复版
 
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
-| `addon_lut.so` | 菜单模块（上游 v3.2 原生 Tab7，4 主页 + 7 二级菜单） | 1,281,988 B | `81a831e8ebb99914` |
+| `addon_lut.so` | 菜单模块（上游 v3.2 原生 Tab7，4 主页 + 7 二级菜单） | 1,281,984 B | `97987c854177b009` |
 | `a7r3_fl4_r3a.ko` | FL4 内核模块（4:3 / 视频 H.265 / 扩展长曝 / LUT FD_BANK / BULB14 / STAPLE） | 45,128 B | `7ead79680e5427f6` |
 
 完整校验见 `SHA256SUMS.txt`。`dist\addon_lut.so` 与构建输出 `build\addon_lut.so`
@@ -11,7 +11,7 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 
 ## 版本与来源
 
-- 版本：**V2.01 修复版**（2026-12-20），ILCE-7RM3A fw 1.00。
+- 版本：**V2.02 修复版**（2026-12-20），ILCE-7RM3A fw 1.00。
 - 两个上游项目必须保留署名：
   - [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
     `v3.2-5-g1e1b18d`（commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d`），GPL-3.0。
@@ -23,9 +23,10 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 ## 验证状态
 
 - `addon_lut.so` 强未定义符号 0（弱引用 3 个可空）；内核模块与 V2.00 相同。
-- V2.00 的功能已在 ILCE-7RM3A fw 1.00 上实机验收；V2.01 仅修复 FAT 下 LUT 包
-  枚举的扫描缓冲区并重新构建 addon，V2.01 的多包枚举修复待新一轮整机复测。
-- 注意：上游 v3.2 的 LUT 菜单为逐包切换；V2.01 只修复扫描枚举，不包含 V1.80 的
-  “全部”合并视图。
+- V2.00 的功能已在 ILCE-7RM3A fw 1.00 上实机验收；V2.01 修复 FAT 分支的
+  find-info 缓冲区，V2.02 恢复 exFAT 卡的 FSYS PrFILE2 扫描路径。
+- V2.02 的 exFAT 多包枚举修复待新一轮整机复测。
+- 注意：上游 v3.2 的 LUT 菜单为逐包切换；V2.01/V2.02 只修复扫描枚举，不包含
+  V1.80 的“全部”合并视图。
 - 特性状态见根目录 `README.md`、`docs\PORT-V200.md`、`docs\FEATURE-MATRIX.md`。
 - 配置加载/保存、LUT 手动扫卡、双显运行时载荷要求等注意事项见根目录 README。

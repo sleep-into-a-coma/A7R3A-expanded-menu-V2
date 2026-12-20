@@ -1,4 +1,4 @@
-# A7R3A 拓展菜单 V2.01 修复版
+# A7R3A 拓展菜单 V2.02 修复版
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
 > 其它机型偏移不同，注入器会拒绝注入。  
@@ -7,10 +7,12 @@
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
 
-> **V2.01（2026-12-20，修复版）**：修复 FAT 格式 SD 卡只能枚举第一个 LUT 包的问题
-> （`g_find_info` 在 V2.00 上游 v3.2 移植时从 2112 字节退回 128 字节）。
-> 刷新 SD 卡 LUT 包后，“切换 LUT 包”会列出全部扫描到的包。内核模块未变。
-> 上游 v3.2 的 LUT 菜单为逐包切换，V1.80 的“全部”合并目录未在本版恢复。
+> **V2.02（2026-12-20，修复版）**：继续修复 exFAT 卡只列出一个 LUT 包的问题。
+> V2.01 的 2112 字节 find-info 修复只作用于 FSYS PrFILE2 分支；V2.00 上游 v3.2
+> 对 exFAT（`fs_type=0x10`）改走 TNTFS 直读分支，在这台相机上仍只枚举到第一个包。
+> V2.02 将 LUT 扫卡的 `fs_type` 固定为 V1.80 已验证的 FSYS PrFILE2 分支（0），
+> 并保留 V2.01 的缓冲区修复；刷新后可在“切换 LUT 包”中列出全部包。内核模块未变。
+> 上游 v3.2 的 LUT 菜单仍是逐包切换，V1.80 的“全部”合并目录未在本版恢复。
 
 ## 两个上游项目
 
@@ -21,7 +23,7 @@
    `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频和配置等模块。
 2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
-   V2.00/V2.01 沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
+   本版沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
 
 旧版 V1.80 文件中的 MIT 声明保存在 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt)；完整来源与第三方素材说明见 [NOTICE.md](NOTICE.md)。本项目为独立第三方修改，与 Sony 及上述两个上游项目均无从属或背书关系。
 
@@ -132,11 +134,11 @@ python tools\gen_lut_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-
 python tools\gen_dcal_font.py   --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.01 产物
+### V2.02 产物
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` | 1,281,988 B | `81a831e8ebb99914524302cd609af1eb98aa2d4403ae40c75d630350b79705be` |
+| `dist/addon_lut.so` | 1,281,984 B | `97987c854177b0095bb886b5614b4ad7609f59f5b8f66b416d12e20db307da74` |
 | `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 45,128 B | `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888` |
 
 `dist/SHA256SUMS.txt` 记录了 `dist/` 中正式文件的完整校验值。构建要求：
