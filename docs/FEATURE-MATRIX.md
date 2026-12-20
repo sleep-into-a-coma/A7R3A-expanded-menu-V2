@@ -38,7 +38,7 @@
 - 双显运行时载荷不能分发；无载荷时该行置灰。
 - 快门音效不挂起原厂快门音。
 - 5GHz 仅六档信道切换。
-- LUT 启动不自动扫 SD，需要菜单手动刷新；SD 扫描修了单卡死锁。
+- LUT 在插件初始化时自动扫 SD 卡（V2.03 起），也可在菜单手动刷新；SD 扫描修了单卡死锁。
 - 扩展长曝需关闭静音拍摄、使用单张驱动。
 - 仅 ILCE-7RM3A fw 1.00；手机注入器仍为旧版路线，正式包以 Windows 一键注入为准。
 - 相机 dmesg 的 `Unhandled prefetch abort: breakpoint debug exception` 为原厂

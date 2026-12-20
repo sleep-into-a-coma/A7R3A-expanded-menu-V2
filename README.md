@@ -1,4 +1,4 @@
-# A7R3A 拓展菜单 V2.02 修复版
+# A7R3A 拓展菜单 V2.03 修复版
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
 > 其它机型偏移不同，注入器会拒绝注入。  
@@ -7,12 +7,12 @@
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
 
-> **V2.02（2026-12-20，修复版）**：继续修复 exFAT 卡只列出一个 LUT 包的问题。
-> V2.01 的 2112 字节 find-info 修复只作用于 FSYS PrFILE2 分支；V2.00 上游 v3.2
-> 对 exFAT（`fs_type=0x10`）改走 TNTFS 直读分支，在这台相机上仍只枚举到第一个包。
-> V2.02 将 LUT 扫卡的 `fs_type` 固定为 V1.80 已验证的 FSYS PrFILE2 分支（0），
-> 并保留 V2.01 的缓冲区修复；刷新后可在“切换 LUT 包”中列出全部包。内核模块未变。
-> 上游 v3.2 的 LUT 菜单仍是逐包切换，V1.80 的“全部”合并目录未在本版恢复。
+> **V2.03（2026-12-20，修复版）**：LUT 插件初始化时先执行一次 SD 卡扫描，
+> 使原生“切换 LUT 包”列表在首次打开时就列出所有卡上的包（PC 实测两张卡各 6 个、共 12 个）。
+> 手动“刷新 SD 卡 LUT 包”仍保留。V2.01/V2.02 的 2112 字节 find-info 和 FSYS PrFILE2
+> 扫描修复已验证并保留；内核模块未变。上游 v3.2 的 LUT 菜单仍是逐包切换，
+> V1.80 的“全部”合并目录未在本版恢复。PC 端 `test.ps1` 恢复 UTF-8 BOM，
+> Windows PowerShell 5.1 可直接解析中文。
 
 ## 两个上游项目
 
@@ -67,7 +67,7 @@ LUT 影调、相册/实时取景示波器及浮窗性能/残留/伪色、长按�
 - **双显**：运行时载荷由注入器在本机从相机的 `viewStlrec.uxc`（或用户自备副本）只读生成，**不入库、不随发布包分发**；生成失败时“水平仪 + 直方图同显”保持置灰。
 - **快门音效**：R3A 上 6 个 `ObjSystemSound` 挂起/恢复槽位未解析并已强制置 0，因此不会挂起原厂快门音；自定义 ADF 音效仍可用。
 - **5GHz WiFi**：仅旧版六档信道切换；上游 v3.2 的 SDIO 聚合/高清图传增强未移植。
-- **LUT**：启动时不自动扫描 SD 卡；在 LUT 设置页点一次 **“刷新 SD 卡 LUT 包”** 会扫描所有已挂载卡，并把发现的全部包列进 **“切换 LUT 包”**。菜单按所选单包生效（上游 v3.2 的逐包切换，不是 V1.80 的“全部”合并目录）。启动时只额外读取 `/tmp_bt` 下的 RAM 包。
+- **LUT**：菜单插件初始化时会自动扫描所有已挂载 SD 卡，并把发现的全部包列进 **“切换 LUT 包”**。在 LUT 设置页点 **“刷新 SD 卡 LUT 包”** 仍可重新扫描。菜单按所选单包生效（上游 v3.2 的逐包切换，不是 V1.80 的“全部”合并目录）；扫描时还会额外读取 `/tmp_bt` 下的 RAM 包。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
 - **手机注入器**：本版仍以 Windows 一键注入为正式支持路线；新的手机 OTG 注入器正在测试，尚未随本菜单仓库发布。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
@@ -101,7 +101,7 @@ LUT 影调、相册/实时取景示波器及浮窗性能/残留/伪色、长按�
 
 ### 常用操作
 
-- **LUT**：把 `.bin` / `.zplook` / `.zpl` 包放到 SD 卡根目录 `LUT\`（兼容旧名 `ZVC\`）；随仓库的 `lut\` 含 6 个 ZVLOOK01 包（GPL-3.0），可拷入 SD 卡。进入 LUT 设置后点“刷新 SD 卡 LUT 包”，再选包和 look。`.zplook` 的相对矩阵会由内核乘上当前原厂矩阵；示例 .zplook 可参考 [docs/ZPLOOK.md](docs/ZPLOOK.md)。
+- **LUT**：把 `.bin` / `.zplook` / `.zpl` 包放到 SD 卡根目录 `LUT\`（兼容旧名 `ZVC\`）；随仓库的 `lut\` 含 6 个 ZVLOOK01 包（GPL-3.0），可拷入 SD 卡。V2.03 起插件初始化时会自动扫描这些包；换卡或补包后可在 LUT 设置页点“刷新 SD 卡 LUT 包”，再选包和 look。`.zplook` 的相对矩阵会由内核乘上当前原厂矩阵；示例 .zplook 可参考 [docs/ZPLOOK.md](docs/ZPLOOK.md)。
 - **保存设置**：第 4 页“立即保存全部设置”或自动保存，写入 `A7R3EXT\CONFIG.CFG`。
 - **EV**：进入“曝光补偿波轮”子菜单，直接选择“长按按键调曝光补偿”指定按键即可；物理拨盘屏蔽是另一个独立开关。
 - **示波器**：第 4 页选择模式；相册/实时取景浮窗支持小窗/双击放大、点击切换模式。
@@ -134,11 +134,11 @@ python tools\gen_lut_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-
 python tools\gen_dcal_font.py   --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.02 产物
+### V2.03 产物
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` | 1,281,984 B | `97987c854177b0095bb886b5614b4ad7609f59f5b8f66b416d12e20db307da74` |
+| `dist/addon_lut.so` | 1,282,000 B | `60f8d55671974da9d90ba2776b3530a464162b6dbd3d54752e0f946c81d3268f` |
 | `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 45,128 B | `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888` |
 
 `dist/SHA256SUMS.txt` 记录了 `dist/` 中正式文件的完整校验值。构建要求：

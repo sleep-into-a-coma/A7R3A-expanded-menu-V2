@@ -145,6 +145,25 @@ PATCHES = [
      "     * branch in upstream v3.2 only returns one entry here; force the\n"
      "     * proven FSYS PrFILE2 path for every removable card. */\n"
      "    *out_fs_type = 0u;\n"),
+
+    # V2.03: the native "切换 LUT 包" selector is populated while the add-on
+    # initializes.  With the upstream startup path (RAM-only load, no SD scan)
+    # its first open can expose only the trailing refresh slot; the user had
+    # to drive a manual rescan before packages appeared.  Run the same proven
+    # SD scan once at init so every card's packs are already in g_packs before
+    # that selector is built.  The manual refresh action remains available.
+    ("modules/a7r3_lut.c",
+     "    if (g_kmod_ready) {\n"
+     "        try_load_bundle_internal(0);\n"
+     "        push_live_apply();\n"
+     "    }\n",
+     "    if (g_kmod_ready) {\n"
+     "        try_load_bundle_internal(0);\n"
+     "        push_live_apply();\n"
+     "        /* V2.03: scan SD at add-on init so the native LUT pack selector\n"
+     "         * contains every pack on first open; manual rescan still works. */\n"
+     "        (void)try_load_bundle_internal(1);\n"
+     "    }\n"),
 ]
 
 # Old A7R3A build never resolved the ObjSystemSound PM slots (they are local

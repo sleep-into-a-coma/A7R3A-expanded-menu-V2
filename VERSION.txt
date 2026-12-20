@@ -1,12 +1,29 @@
 A7R3A 拓展菜单
-版本：V2.02 修复版（2026-12-20）
+版本：V2.03 修复版（2026-12-20）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：纯 RAM 注入 · 低风险 · 未固化（不写 Flash，拔电池即完全恢复）
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-20（V2.02 修复版）
+日期：2026-12-20（V2.03 修复版）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+
+V2.03（2026-12-20，修复版）—— SD LUT 包列表启动时完整填充
+  一、修复
+  - V2.02 的扫描路径已在 PC 上实测确认：两张卡各 6 个包（共 12 个）均可枚举。
+  - 手机端在 V2.02 上仍只显示一个 LUT 包；V2.03 在 a7r3_lut_install 完成初始
+    RAM 包加载后，立即执行一次 SD 扫描（try_load_bundle_internal(1)），让原生
+    “切换 LUT 包”列表在插件初始化时就填入全部包。手动“刷新 SD 卡 LUT 包”仍可用。
+  - 保留 V2.01 的 g_find_info[2112] 与 V2.02 的 FSYS PrFILE2 扫描分支修复；
+    内核模块未变。
+  - PC 工具：test.ps1 恢复 UTF-8 BOM，Windows PowerShell 5.1 下中文解析正常；
+    一键注入流程未变。
+  二、产物
+  - addon_lut.so 1,282,000 B，SHA-256
+    60f8d55671974da9d90ba2776b3530a464162b6dbd3d54752e0f946c81d3268f
+  - a7r3_fl4_r3a.ko 未变：45,128 B，SHA-256
+    7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888
+  - 两个上游项目的署名、版本与 GPL-3.0 声明不变。
 
 V2.02（2026-12-20，修复版）—— exFAT SD 卡 LUT 包枚举修复
   一、修复

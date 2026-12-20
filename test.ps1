@@ -1,4 +1,4 @@
-# test.ps1 - one command per device-test session.
+﻿# test.ps1 - one command per device-test session.
 #
 #   .\test.ps1 -Status     driver state only (no camera needed)
 #   .\test.ps1 -Log        read /tmp_bt/addon.log from the camera + verdict
@@ -10,7 +10,7 @@
 #   .\test.ps1 -Restore    hand the driver back to Windows
 #
 #   -Build picks the module by name instead of hunting for a file:
-#     lut      build\addon_lut.so      current V2.02 build (default)
+#     lut      build\addon_lut.so      current V2.03 build (default)
 #     v11-lut  prebuilt\addon_lut_v1.1.so  historical V1.1 LUT build
 #   Both -OneClick and the plain path honour it; an explicit -So always wins.
 
@@ -525,4 +525,3 @@ if ($OneClick) {
     try { Stop-Transcript | Out-Null } catch { }
     exit 0
 }
-
