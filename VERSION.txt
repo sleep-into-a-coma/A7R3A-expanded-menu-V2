@@ -1,12 +1,61 @@
 A7R3A 拓展菜单
-版本：V2.03 修复版（2026-12-20）
+版本：V2.10（2026-12-24，上游 v3.3 移植版）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
-性质：纯 RAM 注入 · 低风险 · 未固化（不写 Flash，拔电池即完全恢复）
+性质：纯 RAM 注入 · 未固化（不写 Flash，拔电池即完全恢复；不提供固化/常驻入口）
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-20（V2.03 修复版）
+日期：2026-12-24（V2.10）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+
+V2.10（2026-12-24，上游 v3.3 移植版）—— 双重曝光 / 圆盘快捷菜单 / 示波器 V2 / 摇杆中央快捷键
+  一、上游与移植
+  - 核心菜单与功能上游从 v3.2-5-g1e1b18d 升级到 v3.3（tag v3.3，commit
+    8edba593eebd1e2dd37880c0605f53574af8b410，2026-12-23），GPL-3.0。
+  - 合并上游相机端 v3.3 模块与功能；保留 A7R3A 偏移、界面、触摸、帧缓冲
+    overlay 和内核 ABI 的既有修改。A7R3A 第二个上游仍为 V1.80 移植基础。
+  - 上游 desktop 与 persistent-entry/Flash 安装器未导入、未编译、未随包提供；
+    实验性 probe、a7r3_ttrack 内核模块和 touch-track 源码保留在 vendor 供参考，
+    但不参与构建、不加载、不进入 addon/APK。FL4 内核模块与 V2.00–V2.03 相同。
+  二、新增与行为变化
+  - 上游 v3.3 相机端新功能：机内 JPEG 双重曝光、圆盘快捷菜单、包围对焦侧栏、
+    音频电平条避让、实时取景示波器 V2 等；其中实际 UI 验证范围见下文。
+  - 圆盘菜单快捷键新增“长按多选择器中央”（摇杆中央键码 0x70F8）。5 向摇杆在
+    按住中央时不能同时输出方向，因此该模式必须长按呼出后松开中央，再推摇杆
+    选择，松开摇杆执行；未推方向时短按中央关闭。Fn/MENU/C1~C4 原逻辑不变，
+    控制轮选择保留。
+  - v3.3 新增的圆盘菜单、包围对焦字模改用 OFL 思源黑体重生成，不再使用微软雅黑。
+  - 新增 tools/gen_radial_menu_font.py 与 tools/gen_fb_view_font.py。
+  三、A7R3A 兼容与修复
+  - v3.3 的 VDF pre-flip 通用浮窗在 A7R3A 上造成进出菜单整机卡顿；通用浮窗回退
+    到 V2.03 的 present-hook 三面绘制路径，VDF pre-flip 只保留给 ghost/panel/toast。
+    因此 v3.3 的 VDF 1:1 浮窗同步在此分支被有意旁路。
+  - 原生菜单/侧栏关闭后波形浮窗延迟 400ms 重建底图，修复呼出轮盘时波形窗出现
+    旧菜单画面残留。
+  - a7r3_disp_state 的直方图位置重试限制为 4 次；失败后记录 SDK_HIST_NO_MATCH，
+    不再每 500ms 重读 /proc/self/maps。A7R3A 上该移位增强未启用。
+  四、验证范围
+  - ILCE-7RM3A fw 1.00 上实测：扩展菜单进入/切换与选项设置；长按多选择器中央
+    呼出轮盘、松开中央保持、推摇杆选择/松开执行；Fn 模式选择/执行正常
+    （MENU/C1~C4 走同一未改动路径，本轮未逐项复测）；
+    实时取景波形浮窗菜单进出无卡顿、无旧菜单残留。
+  - 启动日志确认 v3.3 各模块初始化、LUT 包扫描、双显 V1 载荷与 VDF 钩子挂载。
+  - 未逐项实机验证：双重曝光拍摄流程、包围对焦侧栏、音频条避让、AI bridge、
+    DISP/双显 V2 及其它 v3.3 新增 UI。详见 docs/PORT-V33.md。
+  五、产物
+  - addon_lut.so 1,864,996 B，SHA-256
+    fa48f32c95f0c178217257794f0f19d61a2d321f28389e32b20babc9c43e2364
+  - a7r3_fl4_r3a.ko 45,128 B，SHA-256
+    7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888
+  - 配套手机端 A7R3A Injector Mobile v1.2.0（包名 com.a7r3a.otg，versionCode 8）；
+    APK：A7R3A-Injector-Mobile-1.2.0.apk，1,009,187 B，SHA-256
+    ac21153c527240912fbffbed9d2d32ea5c14d33a8354ae0860b904da7efffc37；
+    内置相同的 V2.10 addon、FL4 内核模块与 loader。
+  六、固化与 Flash 风险
+  - 本版不提供固化/常驻入口。上游 v3.3 的 persistent-entry/Flash 安装器会写
+    /etc/A7R3PRE.SO、/etc/ld.so.preload，并清零 /dev/nflasha5 前 64 字节以关闭
+    WBI 休眠快照。该路线面向 A7R3 v3.10，A7R3A 未经验证，破坏启动链可能导致
+    相机无法开机/变砖。本仓库不导入、不编译、不打包该路线；请只使用纯 RAM 注入。
 
 V2.03（2026-12-20，修复版）—— SD LUT 包列表启动时完整填充
   一、修复

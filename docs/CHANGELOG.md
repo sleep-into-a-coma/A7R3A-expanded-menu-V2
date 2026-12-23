@@ -5,6 +5,43 @@
 
 ---
 
+## V2.10（2026-12-24，上游 v3.3 移植版）
+
+**移植上游 v3.3 相机端功能，并修复 A7R3A 上的浮窗/菜单兼容问题**
+
+- 核心菜单与功能上游由 `v3.2-5-g1e1b18d` 升级到 `v3.3`（tag `v3.3`，commit
+  `8edba593eebd1e2dd37880c0605f53574af8b410`，2026-12-23，GPL-3.0）。完整移植
+  与验证记录见 [PORT-V33.md](PORT-V33.md)。
+- 新增/合入的相机端能力：机内 JPEG 双重曝光、圆盘快捷菜单、包围对焦侧栏、
+  音频电平条避让、实时取景示波器 V2 等。本轮实机确认了菜单设置、圆盘菜单与
+  波形浮窗的主要路径；双重曝光实际拍摄、包围对焦侧栏、音频条避让、AI bridge、
+  DISP/双显 V2 等未逐项复核。
+- 圆盘菜单快捷键新增“长按多选择器中央”（按键码 `0x70F8`）。因 5 向摇杆按住
+  中央时不能同时输出方向，该模式改为：长按呼出 → 松开中央保持轮盘 → 推摇杆
+  选择 → 松开摇杆执行；未推方向时短按中央关闭。Fn/MENU/C1~C4 原逻辑不变，
+  控制轮选择保留。
+- A7R3A 兼容修复：
+  - v3.3 的 VDF pre-flip 通用浮窗路径造成进出菜单整机卡顿；通用浮窗回退到
+    V2.03 的 present-hook 三面绘制路径，VDF pre-flip 仅保留给 ghost/panel/toast。
+  - 菜单/侧栏关闭后波形浮窗延迟 400ms 重建底图，修复呼出轮盘时波形窗出现
+    旧菜单残留。
+  - `a7r3_disp_state` 的直方图位置重试限制为 4 次，失败后记录
+    `SDK_HIST_NO_MATCH` 并停止；A7R3A 上该移位增强未启用。
+- 上游 v3.3 新增的圆盘快捷菜单与包围对焦字模改用 OFL 思源黑体重新生成，
+  不再使用微软雅黑；新增 `tools/gen_radial_menu_font.py` 与
+  `tools/gen_fb_view_font.py`。
+- 手机端：更名为 **A7R3A Injector Mobile**，版本 1.2.0（versionCode 8，包名
+  `com.a7r3a.otg`），APK `A7R3A-Injector-Mobile-1.2.0.apk`；内置本版
+  `addon_lut.so`、FL4 内核模块与 loader。
+- 产物：`addon_lut.so` 1,864,996 B，SHA-256
+  `fa48f32c95f0c178217257794f0f19d61a2d321f28389e32b20babc9c43e2364`；
+  `a7r3_fl4_r3a.ko` 未变（45,128 B，
+  `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888`）。
+- 固化/Flash 风险：本版不导入、不编译、不打包上游 v3.3 的 persistent-entry /
+  Flash 安装器。该上游路线会写 `/etc/A7R3PRE.SO`、`/etc/ld.so.preload` 并清零
+  `/dev/nflasha5` 前 64 字节；它面向 A7R3 v3.10，A7R3A 未经验证，写坏启动链
+  可能导致相机无法开机/变砖。请只使用纯 RAM 注入。
+
 ## V2.03（2026-12-20，修复版）
 
 **SD LUT 包列表在插件初始化时完成扫描**

@@ -1,4 +1,4 @@
-# A7R3A 拓展菜单 V2.03 修复版
+# A7R3A 拓展菜单 V2.10（上游 v3.3 移植版）
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
 > 其它机型偏移不同，注入器会拒绝注入。  
@@ -7,20 +7,26 @@
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
 
-> **V2.03（2026-12-20，修复版）**：LUT 插件初始化时先执行一次 SD 卡扫描，
-> 使原生“切换 LUT 包”列表在首次打开时就列出所有卡上的包（PC 实测两张卡各 6 个、共 12 个）。
-> 手动“刷新 SD 卡 LUT 包”仍保留。V2.01/V2.02 的 2112 字节 find-info 和 FSYS PrFILE2
-> 扫描修复已验证并保留；内核模块未变。上游 v3.2 的 LUT 菜单仍是逐包切换，
-> V1.80 的“全部”合并目录未在本版恢复。PC 端 `test.ps1` 恢复 UTF-8 BOM，
-> Windows PowerShell 5.1 可直接解析中文。
+> **V2.10（2026-12-24，上游 v3.3 移植版）**：核心菜单与功能上游升级到 v3.3
+> （commit `8edba593eebd1e2dd37880c0605f53574af8b410`）。合入机内 JPEG 双重曝光、
+> 圆盘快捷菜单、包围对焦侧栏等相机端功能；A7R3A 上禁用通用浮窗的 VDF pre-flip
+> 路径以修复进出菜单整机卡顿，并让波形浮窗在菜单关闭后延迟 400ms 重建底图，
+> 修复呼出轮盘时的旧菜单残留。圆盘菜单快捷键新增“长按多选择器中央”。
+> 详细移植、验证范围与已知限制见 [docs/PORT-V33.md](docs/PORT-V33.md)。
+
+> **固化 / Flash 风险声明**：本版**不导入、不编译、不打包、不运行**上游 v3.3 的
+> persistent-entry / Flash 安装路线。该上游路线会写 `/etc/A7R3PRE.SO` 与
+> `/etc/ld.so.preload`，并清零 `/dev/nflasha5` 前 64 字节以关闭 WBI 休眠快照；它面向
+> A7R3 v3.10，**A7R3A 未经验证，写坏启动链可能导致相机无法开机或变砖**。请只使用
+> 纯 RAM 注入，不要自行执行上游固化/写 Flash 流程。
 
 ## 两个上游项目
 
 本独立版建立在以下两个上游项目之上，特此明确署名：
 
 1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
-   `v3.2-5-g1e1b18d`，commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d`（2026-12-15），GPL-3.0。  
-   `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频和配置等模块。
+   `v3.3`，commit `8edba593eebd1e2dd37880c0605f53574af8b410`（2026-12-23），GPL-3.0。\
+   `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单等模块；本版只移植相机端功能，未导入上游桌面端和固化/Flash 安装器。
 2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
    本版沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
@@ -31,11 +37,11 @@
 
 ## 一、这版包含什么
 
-菜单为 **MENU → 第 7 个大类**，按上游 v3.2 提供 **4 个主页 + 7 个原生二级菜单**，并配套新的 R3A FL4 内核模块。
+菜单为 **MENU → 第 7 个大类**，按上游 v3.3 提供 4 个主页与原生二级菜单，并配套 R3A FL4 内核模块。下表保留 V2.00 已验证功能并补充 V2.10 项；V2.10 本轮实机范围见下文。
 
 | 页 | 项目 | 状态/说明 |
 |---|---|---|
-| **第 1 页** | 水平仪 + 直方图同显 | 双显载荷不随包分发；注入器从本机只读获取并在本地生成，无法生成时该行置灰 |
+| **第 1 页** | 水平仪 + 直方图同显 | V1 双显载荷不随包分发；注入器从本机只读获取并在本地生成，无法生成时该行置灰；v3.3 的 V2 载荷未移植 |
 | | 实时取景画幅遮罩（4:3 / 1:1 / 2.35:1）及显示样式 | 真实模块，R3A 网格偏移已逐槽校验 |
 | | 相册显示增强（对焦位置 + 回放示波器 5 档） | 对焦框 + 新示波器 |
 | | 菜单触摸控制 / 手势 | 触摸、Fn 2×6 点选、滑动翻页、右下角返回、A5 上半屏滑动后拨轮 |
@@ -45,31 +51,41 @@
 | | 5GHz WiFi（关闭/自动/36/44/149/161） | 旧版六档信道切换；上游新 SDIO 聚合/高清图传未移植 |
 | | 扩展长曝档位 | 新 FL4 LEXP 命令；使用注意见下 |
 | | UI 60fps 加速 / 机背屏 60fps 取景 | 含旧版 UI 60fps 与上游机背屏 60fps |
-| **第 3 页** | 自定义 LUT 设置 | 上游 v3.2 新用户态：新影调模式、PP 叠加、实时 LUT 浮窗；支持 ZVLOOK01（`.bin`）与 ZPLOOK01（`.zplook/.zpl`） |
+| **第 3 页** | 自定义 LUT 设置 | 上游 v3.3 用户态：新影调模式、PP 叠加、实时 LUT 浮窗；支持 ZVLOOK01（`.bin`）与 ZPLOOK01（`.zplook/.zpl`） |
 | | 快门音效设置 | ADF 自定义音效路径；R3A 原厂音挂起/恢复槽位未解析，已禁用原厂音挂起 |
-| | 包围对焦设置 | 上游 v3.2 模块 + R3A 运行时解析 |
+| | 包围对焦设置 | 上游 v3.3 模块 + 包围对焦侧栏视图 + R3A 运行时解析 |
 | | 视频增强设置 | 内核视频钩子分组；H.265/HEVC、GOP、NR、DCV 等；实测支持 4K30/25p、1080p60/50p |
 | | 机背屏幕校色 | VPH 3×3 CCM，仅机背 LCD |
 | | STAPLE 追踪增强 | 新版内核模块与用户态 |
-| **第 4 页** | 实时取景示波器（5 档） | RGB/亮度/矢量/波形/伪色；含浮窗重绘、黑像素/残留与性能修复 |
+| **第 4 页** | 实时取景示波器（5 档） | v3.3 V2 全分辨率输入；A7R3A 上通用浮窗改用 present-hook 兼容路径（见限制） |
+| | 圆盘快捷菜单（快捷键含“长按多选择器中央”） | 176×176 快捷轮盘；长按呼出，松开中央后推摇杆选择，松开摇杆执行；Fn/MENU/C1~C4 原逻辑未改 |
+| | 机内 JPEG 双重曝光（子菜单） | 上游 v3.3 新功能：开关/混合/叠影/画质/隐藏键/浏览器；已编入，本轮未逐项实测 |
 | | 自动保存设置到卡 / 立即保存全部设置 | `A7R3EXT\CONFIG.CFG`；正式版恢复配置加载与保存 |
 | | 恢复全部默认设置 | 上游行为；会关闭多数增强项，需按需重新开启 |
 
-**最终构建实机验证**（ILCE-7RM3A fw 1.00）确认了：触摸、H.265 视频组
-（4K30/25p、1080p60/50p）、原生 4:3、实时取景遮罩、扩展长曝、LUT 设置与新
-LUT 影调、相册/实时取景示波器及浮窗性能/残留/伪色、长按按键调 EV，以及正式版
-启动时加载既有 `CONFIG.CFG`。详细移植记录与偏移依据见 [docs/PORT-V200.md](docs/PORT-V200.md)。
+**V2.10 本轮实机验证**（ILCE-7RM3A fw 1.00）确认了：扩展菜单进入/切换与触摸选项；
+圆盘快捷菜单“长按多选择器中央”呼出、松开中央后推摇杆选择并松开执行；Fn 模式原有
+快捷键逻辑实测正常（MENU/C1~C4 走同一未改动路径，本轮未逐项复测）；实时取景示波器/
+波形浮窗在菜单进出时不再卡顿，退出设置菜单后立刻呼出轮盘不再出现旧菜单残留。
+启动日志确认 v3.3 各模块初始化、LUT 包扫描、双显 V1 载荷与 VDF 钩子挂载。其余 v3.3
+新增功能（双重曝光拍摄流程、包围对焦侧栏、音频电平条避让、AI bridge、DISP/双显 V2
+等）已编入并启动初始化，但本轮未逐项实机验证，详见 [docs/PORT-V33.md](docs/PORT-V33.md)。
+V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 
 ### 已知限制与使用注意
 
 - **曝光补偿长按**：选择“长按按键调曝光补偿”后，长按所选按键并转动前后波轮或正面转盘即可调 EV，**无需先打开“屏蔽物理曝光波轮”**；“屏蔽物理曝光波轮”仍可独立开启。
 - **扩展长曝**：相机需关闭静音拍摄/电子前帘静音拍摄，并设为单张驱动模式；否则可能表现为原生 BULB 行为。
-- **双显**：运行时载荷由注入器在本机从相机的 `viewStlrec.uxc`（或用户自备副本）只读生成，**不入库、不随发布包分发**；生成失败时“水平仪 + 直方图同显”保持置灰。
+- **双显 / DISP**：注入器仍只生成并注入 V1 双显载荷（从相机的 `viewStlrec.uxc` 或用户自备副本只读生成，**不入库、不随发布包分发**，生成失败时该行置灰）；上游 v3.3 的 V2 双显载荷与 DISP 直方图移位未适配 A7R3A。`disp_state` 的直方图位置重试在 4 次匹配失败后停止并记录 `SDK_HIST_NO_MATCH`，该移位增强不可用。
 - **快门音效**：R3A 上 6 个 `ObjSystemSound` 挂起/恢复槽位未解析并已强制置 0，因此不会挂起原厂快门音；自定义 ADF 音效仍可用。
-- **5GHz WiFi**：仅旧版六档信道切换；上游 v3.2 的 SDIO 聚合/高清图传增强未移植。
-- **LUT**：菜单插件初始化时会自动扫描所有已挂载 SD 卡，并把发现的全部包列进 **“切换 LUT 包”**。在 LUT 设置页点 **“刷新 SD 卡 LUT 包”** 仍可重新扫描。菜单按所选单包生效（上游 v3.2 的逐包切换，不是 V1.80 的“全部”合并目录）；扫描时还会额外读取 `/tmp_bt` 下的 RAM 包。
+- **5GHz WiFi**：仅旧版六档信道切换；上游 v3.3 的 SDIO 聚合/高清图传增强未移植。
+- **LUT**：菜单插件初始化时会自动扫描所有已挂载 SD 卡，并把发现的全部包列进 **“切换 LUT 包”**。在 LUT 设置页点 **“刷新 SD 卡 LUT 包”** 仍可重新扫描。菜单按所选单包生效（上游 v3.3 的逐包切换，不是 V1.80 的“全部”合并目录）；扫描时还会额外读取 `/tmp_bt` 下的 RAM 包。
+- **v3.3 通用浮窗兼容**：A7R3A 上通用浮窗（实时波形/示波器）使用 V2.03 的 present-hook 三面绘制路径；VDF pre-flip 只保留给 ghost/panel/toast。因此 v3.3 的 VDF 1:1 浮窗同步在此分支被有意旁路。原生菜单/侧栏退出后波形浮窗延迟 400ms 重建底图，以避免旧菜单画面残留在浮窗底图中。
+- **圆盘菜单“长按多选择器中央”**：5 向摇杆按住中央时不能同时上报方向。该模式下长按呼出后须松开中央，再推摇杆选择；松开摇杆执行（未选方向时短按中央关闭）。Fn/MENU/C1~C4 仍是按住、选择、松开执行；按住中央时用控制轮选择并松开中央，仍按原逻辑执行。
+- **触摸追踪 / ttrack**：上游 v3.3 的 `a7r3_ttrack` 内核模块、touch-track 用户态与实验性 probe 不参与本版构建，本版不提供触摸追踪增强。
+- **固化 / Flash**：本版不包含上游 persistent-entry/Flash 安装器，不支持固化；详见本页顶部风险声明。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
-- **手机注入器**：本版仍以 Windows 一键注入为正式支持路线；新的手机 OTG 注入器正在测试，尚未随本菜单仓库发布。
+- **手机注入器**：配套 Android 端已更新为 **A7R3A Injector Mobile** v1.2.0（包名 `com.a7r3a.otg`，APK `A7R3A-Injector-Mobile-1.2.0.apk`），内置本版 V2.10 `addon_lut.so`、FL4 内核模块与 loader；Windows 一键注入仍是本仓库的桌面路线。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
 > 相机 dmesg 中偶见的 `Unhandled prefetch abort: breakpoint debug exception ...` 是原厂启动过程本身就存在的日志；历史各版本日志中都能看到，与本项目注入无关。
@@ -132,28 +148,35 @@ freestanding 方式链接，要求强未定义符号为 0；`sysroot/README.md` 
 ```powershell
 python tools\gen_lut_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 python tools\gen_dcal_font.py   --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
+python tools\gen_radial_menu_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
+python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.03 产物
+### V2.10 产物
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` | 1,282,000 B | `60f8d55671974da9d90ba2776b3530a464162b6dbd3d54752e0f946c81d3268f` |
+| `dist/addon_lut.so` | 1,864,996 B | `fa48f32c95f0c178217257794f0f19d61a2d321f28389e32b20babc9c43e2364` |
 | `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 45,128 B | `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888` |
 
 `dist/SHA256SUMS.txt` 记录了 `dist/` 中正式文件的完整校验值。构建要求：
 `addon_lut.so` 强未定义符号 0（弱引用 3 个允许可空）；内核模块为 ARM ET_REL，
 `e_flags=0x05000200`。
 
+配套手机端 **A7R3A Injector Mobile v1.2.0** APK（`A7R3A-Injector-Mobile-1.2.0.apk`，
+1,009,187 B，SHA-256 `ac21153c527240912fbffbed9d2d32ea5c14d33a8354ae0860b904da7efffc37`）
+内置相同的 V2.10 `addon_lut.so`、FL4 内核模块与 loader。
+
 ---
 
 ## 四、历史、许可与来源
 
 - V1.80 及更早的更新记录：[VERSION.txt](VERSION.txt)、[docs/CHANGELOG.md](docs/CHANGELOG.md)；
+  V2.10（上游 v3.3 移植）的移植与验证记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
   V2.00 的移植过程与设计记录：[docs/PORT-V200.md](docs/PORT-V200.md)。
 - **两个上游项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
 - 整体许可 **GPL-3.0-only**；组件清单、旧 MIT 声明、字体 OFL 与第三方 LUT 说明：
   [LICENSE.md](LICENSE.md)、[licenses/](licenses/)。
 - 随包 `lut/*.bin` 来自 YN-error/a7r3-toolkit ← dino2048/ZV-E10-Custom-LUT，GPL-3.0；
   来源与正确性说明见 [lut/NOTICE.md](lut/NOTICE.md)、[docs/LUT-PACKS.md](docs/LUT-PACKS.md)。
-- 没有分发 Sony 固件、固件库或双显运行时载荷；一切补丁只写入 RAM，不写 Flash。
+- 没有分发 Sony 固件、固件库或双显运行时载荷；没有导入上游固化/Flash 安装器。所有补丁只写入 RAM，不写 Flash。

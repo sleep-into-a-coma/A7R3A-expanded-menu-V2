@@ -378,5 +378,49 @@
   "VU2_GET_EXP_MODE_VAL": {
     "source": "r3a-libs 2026-12-19: dynsym CmnViewModelWrpCameraExposureMode::getExposureModeActVal",
     "value": 3804177
+  },
+  "VU2_GATE2_CALL_RET": {
+    "source": "r3a-libs 2026-12-23: UserGetLayoutMode call site GATE2 (A7R3+0x70)",
+    "value": 1763400
+  },
+  "VU2_SWITCH_RAW_RET": {
+    "source": "r3a-libs 2026-12-23: switchLcdDisp raw-mode call site (A7R3+0x70)",
+    "value": 1777526
+  },
+  "VU2_SWITCH_PICK_RET": {
+    "source": "r3a-libs 2026-12-23: switchLcdDisp layout-picker call site (A7R3+0x70)",
+    "value": 1777556
+  },
+  "VU2_BATT_HIDE_RET1": {
+    "source": "r3a-libs 2026-12-23: setDispState hide site 1 (A7R3+0x130)",
+    "value": 4978918
+  },
+  "VU2_BATT_HIDE_RET2": {
+    "source": "r3a-libs 2026-12-23: setDispState hide site 2 (A7R3+0x130)",
+    "value": 4978952
+  },
+  "VU2_BATT_HIDE_RET3": {
+    "source": "r3a-libs 2026-12-23: setDispState hide site 3 (A7R3+0x130)",
+    "value": 4979540
+  },
+  "VU2_WI_ROUTE_SLOT": {
+    "source": "r3a-libs 2026-12-23: DISP route table slot 0x86057C -> 0x17A651",
+    "value": 8783228
+  },
+  "VU2_WI_ROUTE_REAL": {
+    "source": "r3a-libs 2026-12-23: DISP route target (A7R3+0x70)",
+    "value": 1549905
+  },
+  "VU2_HIST_ROUTE_SLOT": {
+    "source": "r3a-libs 2026-12-23: DISP route table slot 0x8602BC -> 0x179759",
+    "value": 8782524
+  },
+  "VU2_HIST_ROUTE_REAL": {
+    "source": "r3a-libs 2026-12-23: DISP route target (A7R3+0x70)",
+    "value": 1546073
+  },
+  "VU2_ACT_AUDIO_SLOT80": {
+    "source": "r3a-libs 2026-12-23: ACT_AudioLevelMeter vtable slot 80 (RTTI 0x8B2A80)",
+    "value": 9120728
   }
 }

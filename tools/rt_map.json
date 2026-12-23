@@ -217,5 +217,83 @@
     "kind": "sym",
     "lib": "vu2",
     "sym": "_ZN28CmnViewModelWrpStlRecCapture12sircsCaptureEv"
+  },
+  "A7R3_LIBOBJ_SET_ENTRY_GOT": {
+    "kind": "got",
+    "lib": "libObj.so",
+    "sym": "_ZN27C_DataflowInfra_StdData_OSD25SetEntry_OsdImageSizeInfoEP34C_DataflowInfra_Entry_OsdImageSize"
+  },
+  "LIBMPR_ENC_STILL_REAL": {
+    "kind": "sym",
+    "lib": "libmpr.so",
+    "sym": "_ZN5MprIf11EncodeStillEPNS_16EncodeStillParamE"
+  },
+  "LIBMPR_MAKE_WSI_REAL": {
+    "kind": "sym",
+    "lib": "libmpr.so",
+    "sym": "_ZN5MprIf19MakeWriteStillImageEPNS_20WriteStillImageParamEPN3MPR9StillInfoE"
+  },
+  "LIBOBJ_MPR_ENC_STILL_GOT": {
+    "kind": "got",
+    "lib": "libObj.so",
+    "sym": "_ZN5MprIf11EncodeStillEPNS_16EncodeStillParamE"
+  },
+  "LIBOBJ_MPR_MAKE_WSI_GOT": {
+    "kind": "got",
+    "lib": "libObj.so",
+    "sym": "_ZN5MprIf19MakeWriteStillImageEPNS_20WriteStillImageParamEPN3MPR9StillInfoE"
+  },
+  "LIBOBJ_GET_POS_OFF": {
+    "kind": "sym",
+    "lib": "libObj.so",
+    "sym": "_ZNK2ux6wgtsys6Widget11getLocalPosEv"
+  },
+  "LIBOBJ_SET_POS_OFF": {
+    "kind": "sym",
+    "lib": "libObj.so",
+    "sym": "_ZN2ux6wgtsys6Widget11setLocalPosERKNS_4core7Vector2E"
+  },
+  "MPR_LOAD": {
+    "kind": "sym",
+    "lib": "libmpr.so",
+    "sym": "_ZN5MprIf4LoadEmN3MPR11ContentTypeE"
+  },
+  "MPR_UNLOAD": {
+    "kind": "sym",
+    "lib": "libmpr.so",
+    "sym": "_ZN5MprIf6UnloadEmN3MPR11ContentTypeE"
+  },
+  "VU2_PARAMLIST_CTOR_PLT": {
+    "from_plt": "vu2",
+    "kind": "sym",
+    "lib": "libObj.so",
+    "sym": "_ZN9ParamListC1Ej"
+  },
+  "VU2_PARAMLIST_DTOR_PLT": {
+    "from_plt": "vu2",
+    "kind": "sym",
+    "lib": "libObj.so",
+    "sym": "_ZN9ParamListD1Ev"
+  },
+  "VU2_QUERY_MODEL_PLT": {
+    "from_plt": "vu2",
+    "kind": "sym",
+    "lib": "vu2",
+    "sym": "_ZN21CmnViewModelIfWrapper12getModelInfoEPKciP9ParamListPKS2_"
+  },
+  "VU2_LKM_GET_LAYOUT_GOT": {
+    "kind": "got",
+    "lib": "vu2",
+    "sym": "_ZN19LkmLayoutModeMngrIF13GetLayoutModeEi"
+  },
+  "VU2_LKM_GET_LAYOUT_REAL": {
+    "kind": "sym",
+    "lib": "vu2",
+    "sym": "_ZN19LkmLayoutModeMngrIF13GetLayoutModeEi"
+  },
+  "VU2_SET_DISP_STATE_GOT": {
+    "kind": "got",
+    "lib": "vu2",
+    "sym": "_ZN20LayoutableWidgetBase12setDispStateEb"
   }
 }

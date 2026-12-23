@@ -1,6 +1,6 @@
 # Licenses, upstream projects, and component inventory
 
-A7R3A 拓展菜单 V2.03 is an independent, unofficial open-source project for
+A7R3A 拓展菜单 V2.10 is an independent, unofficial open-source project for
 ILCE-7RM3A (fw 1.00 / build `37161_01.2021032401`). It is not affiliated with or
 endorsed by Sony, Kevin2651486613, or 1219864497a-tech.
 
@@ -11,15 +11,15 @@ Current source repository:
 
 | Role | Project | Ref | License |
 |---|---|---|---|
-| Core menu / feature upstream | [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) | `v3.2-5-g1e1b18d`, commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d` (2026-12-15) | GPL-3.0 |
+| Core menu / feature upstream | [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) | `v3.3`, commit `8edba593eebd1e2dd37880c0605f53574af8b410` (2026-12-23) | GPL-3.0 |
 | A7R3A port upstream | [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu) | tag `V1.80`, commit `f026721553eaf3b7159a0389c43afd885fa220d2` (2026-12-12) | GPL-3.0 |
 
-- The core upstream v3.2 tree is the basis of `vendor/upstream-src/` (with A7R3A
+- The core upstream v3.3 tree is the basis of `vendor/upstream-src/` (with A7R3A
   fixes) and of the menu, touch, playback/live-view scope, focus, display
   calibration, video and configuration modules.
 - The A7R3A V1.80 project supplied the ILCE-7RM3A offset tables, RAM-injection
   chain, driver automation, and the original R3A LUT/WiFi/BULB14/STAPLE/LUT-view
-  work extended by V2.00 and its V2.01/V2.02/V2.03 fix releases.
+  work extended by V2.00 through V2.10.
 - See [NOTICE.md](NOTICE.md) for the full upstream attribution and third-party
   notices.
 
@@ -34,19 +34,20 @@ this repository and in the source release.
 The original A7R3A V1.80 port files and injection tooling were historically
 offered under the MIT License; those original permissions remain available under
 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt). This does not remove or replace
-  the GPL-3.0 obligations on the combined V2.00/V2.01/V2.02/V2.03 work. Third-party components remain
+  the GPL-3.0 obligations on the combined V2.00 through V2.10 work. Third-party components remain
 under their own licenses listed below.
 
 ## Component inventory
 
 | Component | License / origin |
 |---|---|
-| `dist/addon_lut.so`, `build.ps1` output, `local/`, `tools/*latest*.py`, and `vendor/upstream-src/` | GPL-3.0 as a combined work. `vendor/upstream-src/` is a modified copy of the Kevin2651486613 v3.2 tree; upstream copyrights remain with their authors. |
+| `dist/addon_lut.so`, `build.ps1` output, `local/`, `tools/*latest*.py`, and `vendor/upstream-src/` | GPL-3.0 as a combined work. `vendor/upstream-src/` is a modified copy of the Kevin2651486613 v3.3 tree; upstream copyrights remain with their authors. |
 | `dist/a7r3_fl4_r3a.ko`, `prebuilt/a7r3_fl4_r3a.ko`, `kmod/fl4/` | GPL-3.0 in this distribution; the module metadata declares `license=GPL`. Portions originating from the A7R3A FL4 port carry MIT notices and remain available under MIT. |
 | `host/` injection tools, Windows driver helpers, `tools/` helper scripts | Original A7R3A tooling is MIT unless a file says otherwise. `host/gen_dual_hud_payload.py` is a GPL-3.0 clean-room generator for a runtime payload generated from the user's camera. |
-| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.03 artifacts are the two files in `dist/`. |
+| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.10 artifacts are the two files in `dist/`. |
 | `lut/*.bin` (6 packs, 60 looks) | GPL-3.0, byte-identical copies from [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit) `prebuilt/lut/`, which took them from [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT). See `lut/NOTICE.md`, `docs/LUT-PACKS.md`. |
-| `vendor/upstream-src/modules/a7r3_lut_view_font.h`, `vendor/upstream-src/modules/a7r3_display_cal_font.h` | Glyph bitmaps generated from Source Han Sans SC under SIL OFL-1.1 by the scripts in `tools/`; copyright 2014-2025 Adobe and Source Han Sans contributors. Full license: [licenses/SourceHanSans-OFL.txt](licenses/SourceHanSans-OFL.txt). |
+| `vendor/upstream-src/modules/a7r3_lut_view_font.h`, `a7r3_display_cal_font.h`, `a7r3_radial_menu_font.h`, `a7r3_focus_bracket_font.h` | Glyph bitmaps generated from Source Han Sans SC under SIL OFL-1.1 by the scripts in `tools/`; copyright 2014-2025 Adobe and Source Han Sans contributors. Full license: [licenses/SourceHanSans-OFL.txt](licenses/SourceHanSans-OFL.txt). |
+| `tools/gen_radial_menu_font.py`, `tools/gen_fb_view_font.py` | Adapted from the GPL-3.0 upstream v3.3 generator scripts; generated glyph data is subject to the SIL OFL-1.1 terms above. |
 | `.toolchain/` | Bundled third-party Python dependencies; each retains its own license in the corresponding `*.dist-info/licenses/` directory (pyusb, pycryptodome, cffi, cryptography, keystone-engine, libusb-package, Pillow, etc.). |
 | `host/vendor/pmca/`, `host/win_driver/` | Third-party components under their own licenses, included in those directories (including MIT and LGPL-3.0 texts). |
 
@@ -65,6 +66,13 @@ stays greyed out.
 
 All patches are RAM-only; nothing is written to flash. Removing power restores the
 camera.
+
+This release does not import, compile, package, or run the upstream v3.3
+persistent-entry / Flash installer. That upstream path writes `/etc/A7R3PRE.SO`
+and `/etc/ld.so.preload` and zeroes the first 64 bytes of `/dev/nflasha5`; it is
+targeted at A7R3 v3.10 and is **unverified on A7R3A**. Modifying the camera's
+internal flash or boot chain can make the camera unbootable. Use only the
+RAM-only injection path.
 
 ## Trademarks
 

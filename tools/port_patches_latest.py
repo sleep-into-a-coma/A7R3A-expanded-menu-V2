@@ -1,7 +1,7 @@
 """A7R3A-specific source patches applied after rebase_latest.py.
 
 The old port's port_patches.py targeted the old upstream snapshot.  This file
-keeps only the small set of fixes that still apply to the v3.2 source tree.
+keeps only the small set of fixes that still apply to the v3.3 source tree.
 Every replacement is asserted exactly once so a future upstream refresh cannot
 silently produce a half-patched module.
 """
@@ -164,6 +164,123 @@ PATCHES = [
      "         * contains every pack on first open; manual rescan still works. */\n"
      "        (void)try_load_bundle_internal(1);\n"
      "    }\n"),
+
+    # v3.3 moves the live audio meter on every UI update through a viewUnified2
+    # vtable slot.  On A7R3A the ACT_AudioLevelMeter vtable is identifiable via
+    # its RTTI (0x8b2a90 header, typeinfo 0x8b2a80) and slot 80 must still hold
+    # the original thunk at 0x4a2f21 before we replace it.  Fail closed if a
+    # future library no longer matches instead of overwriting another method.
+    ("modules/a7r3_audio_pos.c",
+     "    g_slot = (volatile unsigned long *)(vu2_base + VU2_ACT_AUDIO_SLOT80);\n"
+     "    if (!a7r3_pm_writable((const void *)g_slot, 4u)) {\n"
+     "        g_slot = NULL;\n"
+     "        a7r3_log_str(\"SDK_AUDIOPOS=VT_RO\\n\");\n"
+     "        return -2;\n"
+     "    }\n",
+     "    g_slot = (volatile unsigned long *)(vu2_base + VU2_ACT_AUDIO_SLOT80);\n"
+     "    if (!a7r3_pm_writable((const void *)g_slot, 4u)) {\n"
+     "        g_slot = NULL;\n"
+     "        a7r3_log_str(\"SDK_AUDIOPOS=VT_RO\\n\");\n"
+     "        return -2;\n"
+     "    }\n"
+     "    if (*g_slot != (vu2_base + 0x004A2F21UL)) {\n"
+     "        a7r3_log_hex(\"SDK_AUDIOPOS=TARGET_MISMATCH=\", *g_slot);\n"
+     "        g_slot = NULL;\n"
+     "        return -3;\n"
+     "    }\n"),
+
+    # v3.3 retries the DISP histogram-X patch forever until
+    # master_camera.uxc matches.  On A7R3A the resource layout is different
+    # (SDK_HIST_SHIFT never appears), so the worker re-read and re-parsed
+    # /proc/self/maps every 500 ms indefinitely while the UI thread contends
+    # for the same maps lock.  Keep the initial install attempt and a short
+    # retry window for late mapping, then stop; the state tracking for the
+    # overlay bars does not depend on this patch.
+    ("modules/a7r3_disp_state.c",
+     "static unsigned long g_mc_base;\n"
+     "static int g_mc_patched;\n"
+     "static unsigned g_last_try_ms;\n",
+     "static unsigned long g_mc_base;\n"
+     "static int g_mc_patched;\n"
+     "static unsigned g_last_try_ms;\n"
+     "static unsigned g_hist_tries;\n"),
+    ("modules/a7r3_disp_state.c",
+     "    g_last_try_ms = 0u;\n"
+     "    try_patch_hist_x();\n"
+     "    a7r3_log_str(\"SDK_DISPSTATE_OK\\n\");\n",
+     "    g_last_try_ms = 0u;\n"
+     "    g_hist_tries = 0u;\n"
+     "    try_patch_hist_x();\n"
+     "    a7r3_log_str(\"SDK_DISPSTATE_OK\\n\");\n"),
+    ("modules/a7r3_disp_state.c",
+     "    if (g_mc_patched)\n"
+     "        return;\n"
+     "    now = a7r3_now_ms();\n"
+     "    if ((unsigned)(now - g_last_try_ms) < 500u)\n"
+     "        return;\n"
+     "    g_last_try_ms = now;\n"
+     "    a7r3_maps_reload();\n"
+     "    try_patch_hist_x();\n",
+     "    if (g_mc_patched || g_hist_tries >= 4u)\n"
+     "        return;\n"
+     "    now = a7r3_now_ms();\n"
+     "    if ((unsigned)(now - g_last_try_ms) < 500u)\n"
+     "        return;\n"
+     "    g_last_try_ms = now;\n"
+     "    g_hist_tries++;\n"
+     "    a7r3_maps_reload();\n"
+     "    try_patch_hist_x();\n"
+     "    if (!g_mc_patched && g_hist_tries == 4u)\n"
+     "        a7r3_log_str(\"SDK_HIST_NO_MATCH\\n\");\n"),
+
+    # v3.3 added a VDF pre-flip overlay painter.  The A7R3A port keeps the
+    # proven V2.03 generic-overlay path (ov_pre_ioctl + ov_tick(1)); that
+    # path also writes all three surfaces for the non-fast A7R3A overlays.
+    # VDF pre-flip still handles ghost/panel/toast; only the generic scope
+    # overlay is routed back to the present hook.
+    ("core/a7r3_fb.c",
+     "                if (ghost_pending())\n"
+     "                    ghost_pre_flip(surf);\n"
+     "                if (ov_pending())\n"
+     "                    ov_pre_flip(surf);\n"
+     "                if (panel_has_work())\n",
+     "                if (ghost_pending())\n"
+     "                    ghost_pre_flip(surf);\n"
+     "                if (panel_has_work())\n"),
+    ("core/a7r3_fb.c",
+     "    if (!vdf_hot && req == 0xc0048211UL && ov_pending())\n"
+     "        ov_pre_ioctl(req);\n",
+     "    if (req == 0xc0048211UL && ov_pending())\n"
+     "        ov_pre_ioctl(req);\n"),
+    ("core/a7r3_fb.c",
+     "    rc = g_orig_ioctl(fd, req, arg);\n"
+     "    if (vdf_hot)\n"
+     "        return rc;\n",
+     "    rc = g_orig_ioctl(fd, req, arg);\n"
+     "    if (vdf_hot) {\n"
+     "        if ((req == 0xc0048211UL || req == 0xc0048212UL) && ov_pending()) {\n"
+     "            g_ov_last_ioctl_ms = now;\n"
+     "            ov_tick(1);\n"
+     "        }\n"
+     "        return rc;\n"
+     "    }\n"),
+    ("core/a7r3_fb.c",
+     "        if (ov_pending()) {\n"
+     "            g_ov_last_ioctl_ms = now;\n"
+     "            ov_fallback_post_blit();\n"
+     "        }\n"
+     "    }\n"
+     "    return rc;\n",
+     "        if (ov_pending()) {\n"
+     "            g_ov_last_ioctl_ms = now;\n"
+     "            ov_tick(1);\n"
+     "        }\n"
+     "    }\n"
+     "    if (req == 0xc0048212UL && ov_pending()) {\n"
+     "        g_ov_last_ioctl_ms = now;\n"
+     "        ov_tick(1);\n"
+     "    }\n"
+     "    return rc;\n"),
 ]
 
 # Old A7R3A build never resolved the ObjSystemSound PM slots (they are local

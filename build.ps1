@@ -59,7 +59,7 @@ Write-Host "[2/6] A7R3A source patches" -ForegroundColor Cyan
 & $py (Join-Path $root "tools\port_patches_latest.py")
 if ($LASTEXITCODE -ne 0) { throw "port_patches_latest.py failed" }
 
-# Local overrides (old proven A7R3A modules, stubs for unsupported v3.2
+# Local overrides (old proven A7R3A modules, stubs for unsupported v3.3
 # kernel features, and the runtime symbol resolver).
 foreach ($pair in @(@("local\core", "core"), @("local\modules", "modules"))) {
     $from = Join-Path $root $pair[0]
@@ -88,16 +88,21 @@ Write-Host "[3/6] compile" -ForegroundColor Cyan
 $coreNames = @("a7r3_sys.c", "a7r3_fb.c", "a7r3_draw.c", "a7r3_input.c", "a7r3_rt.c")
 $moduleNames = @(
     "a7r3_dual_hud.c", "a7r3_pb_focus.c", "a7r3_pb_wave.c", "a7r3_lv_wave.c",
+    "a7r3_audio_pos.c", "a7r3_disp_state.c", "a7r3_radial_menu.c",
+    "a7r3_ai_bridge.c",
     "a7r3_shutter_sfx.c", "a7r3_menu_touch.c", "a7r3_gesture.c",
     "a7r3_lut.c", "a7r3_lut_view.c",
     "a7r3_bulb14.c", "a7r3_staple_track.c", "a7r3_wifi5g.c",
-    "a7r3_focus_bracket.c", "a7r3_display_cal.c", "a7r3_perf_fix.c",
+    "a7r3_focus_bracket.c", "a7r3_focus_bracket_view.c",
+    "a7r3_display_cal.c", "a7r3_perf_fix.c",
     "a7r3_rear_lcd60.c", "a7r3_ev_dial.c", "a7r3_config.c",
     "a7r3_native_tab7.c",
     "a7r3_frame_mask.c", "a7r3_aspect43.c", "a7r3_video_mod.c", "a7r3_hevc_mux.c",
-    "a7r3_long_exp.c", "a7r3_kmod.c"
+    "a7r3_long_exp.c", "a7r3_kmod.c",
+    "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_feature_stubs.c"
 )
-$sources = @((Join-Path $root "local\a7r3a_entry.c"))
+$sources = @((Join-Path $root "local\a7r3a_entry.c"),
+             (Join-Path $root "local\a7r3a_mem.c"))
 foreach ($n in $coreNames) { $sources += (Join-Path $src ("core\" + $n)) }
 foreach ($n in $moduleNames) { $sources += (Join-Path $src ("modules\" + $n)) }
 

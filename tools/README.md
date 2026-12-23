@@ -3,17 +3,17 @@
 给 `a7r3-ram-extension-menu`（HEAD）及其派生移植提供**可复现、可复核**的 A7R3A 偏移表。
 不写 flash，全部是内存里的 GOT 槽 / 虚表槽改写。
 
-## V2.00 的构建入口
+## V2.10 的构建入口
 
-V2.00 不再用 `merge_port.py` / `apply_rebase.py` 做日常构建，而是：
+V2.10 不再用 `merge_port.py` / `apply_rebase.py` 做日常构建，而是：
 
 | 文件 | 作用 |
 |---|---|
 | `rebase_latest.py` | 把 `vendor/upstream-src` 整体重写成 `build/src`：`offsets_r3a.json` → `carry_map.json` → `rt_map.json`，已映射的键一律改写（不再用名字猜常量）；写 `build/rebase_report.txt` |
 | `carry_map.json` | 旧版/研究已验证的后补 R3A 偏移（VSPB、pb 状态、ParamList、网格遮罩、焦点步进等） |
-| `rt_map.json` | 运行时解析映射：42 个在相机上按符号名解析的函数/GOT/PLT |
+| `rt_map.json` | 运行时解析映射：在相机上按符号名解析的函数/GOT/PLT |
 | `../local/core/a7r3_rt.c` | 相机端 ELF 解析器（`.dynsym` 函数 / `.rel.plt` GOT / `.plt` 跳板），失败返回 0、fail-closed |
-| `port_patches_latest.py` | 上游 v3.2 上的 A7R3A 小补丁（maps 缓冲区、GetDispType 毒槽、聚焦包围 RT 前置检查、6 个未解析的 SYSSND 槽位置 0） |
+| `port_patches_latest.py` | 上游 v3.3 上的 A7R3A 补丁（maps 缓冲区、GetDispType 毒槽、聚焦包围 RT 前置检查、6 个未解析的 SYSSND 槽位置 0；v3.3 的通用浮窗 VDF fallback 与 DISP 直方图重试上限也在其中） |
 | `offsets_r3a.json` | V1.80 从 R3A fw1.00 库解析出的 127 条（本版允许 `BYTES_OK` 进入重写） |
 
 旧的 `merge_port.py` / `apply_rebase.py` / `resolve_table.py` / `gen_header.py` 仍保留，
@@ -77,6 +77,9 @@ python apply_rebase.py --audit --src ..\upstream_r3a\src
 | `REJECT` | 该槽绑定的是**别的符号**，钩上去就是 ABI 错配 | 置 0 禁用 |
 
 ## 当前结论（ILCE-7RM3A fw1.00 / build 37161_01.2021032401）
+
+> 下面两条计数为早期重定基阶段的记录；V2.10 的当前映射与构建结果以
+> `tools/*.json`、`build/rebase_report.txt` 和 `verify_matrix.md` 为准。
 
 46 PASS · 23 STRUCT_OK · 8 FIX · 1 REJECT（详见 `verify_matrix.md`）。
 HEAD 底座合并结果：84 VERIFIED · 94 CARRIED · 15 TODO（带 `TODO(rebase)` 注释）。

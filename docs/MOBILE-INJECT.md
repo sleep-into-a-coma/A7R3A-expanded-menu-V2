@@ -1,8 +1,9 @@
 # 手机注入（A7R3A，外出便携方案）
 
-> **V2.00 提示**：本文和随包提到的手机 APK/Termux 包仍是 **V1.80** 内核（V2.00 桌面
-> `.so` 还没有打进手机安装包）。桌面 V2.00 的 `addon_lut.so` 与 V1.80 内核模块配对，
-> 手机端要升级需另外替换 APK 内置 SO；详见根目录 [PORT-V200.md](PORT-V200.md)。
+> **V2.10 提示**：本文主体记录早期的 A7R3Probe / A7R3A INJECTOR（Python/Termux
+> 与旧单 APK）路线，保留作历史说明。当前独立 Android 注入器为
+> **A7R3A Injector Mobile v1.2.0**（包名 `com.a7r3a.otg`），内置与本菜单 V2.10
+> 一致的 `addon_lut.so`、FL4 内核模块与 loader；具体构建和使用以该 APK 工程为准。
 
 相机在外、手边只有手机时最方便：安卓手机 + OTG 线就能完成同样的纯内存注入，现场补注入也不用回桌面上。两条路都基于
 [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit)，本项目只补 A7R3A 的

@@ -25,7 +25,8 @@ BASE = ROOT / "vendor" / "upstream-src"
 OUT = ROOT / "build" / "src"
 
 DEFINE = re.compile(r"^(\s*#define\s+)([A-Z0-9_]+)(\s+)(0x[0-9A-Fa-f]+)(UL|u|)\b(.*)$")
-NON_ADDR_HINTS = ("F32_", "MASK", "BACKUP", "BEEP", "QID_", "RES_ID", "SONY_", "KEY_",
+NON_ADDR_HINTS = ("F32_", "MASK", "BACKUP", "BEEP", "QID_", "RES_ID", "RES_ST_",
+                  "HIST_X_OFF", "AI_MSG_NOSIGNAL", "SONY_", "KEY_",
                   "FD_", "FLAG", "SIZE", "COUNT", "LEN", "MAGIC", "SANITY", "PROC_ID",
                   "STR_SYN", "STR_ID", "WID_", "PARAM_ID", "PARAMID_", "BKID_", "BK4_",
                   "BKP_ID", "ISS_", "ADF_", "APP_", "ICON_", "GLOM", "BCMDHD", "WIFI5G_",

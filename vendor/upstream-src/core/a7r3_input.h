@@ -6,7 +6,8 @@
 #define A7R3_KEY_DOWN  0x030u
 #define A7R3_KEY_LEFT  0x015u
 #define A7R3_KEY_RIGHT 0x1afu
-#define A7R3_KEY_ENTER 0x1acu
+#define A7R3_KEY_ENTER 0x1acu /* central button / OK (KEY_TACT_ENTER) */
+#define A7R3_KEY_MULTI_SELECTOR_ENTER 0x70f8u /* KEY_TACT_MULTI_SELECTOR_ENTER_WITH_5WAY_KEY */
 #define A7R3_KEY_MENU  0x1abu
 #define A7R3_KEY_FN    0x7095u
 #define A7R3_KEY_C1    0x0066u /* KEY_TACT_CUSTOM */
@@ -110,18 +111,24 @@ void a7r3_input_set_long_exp_cb(a7r3_key_intercept_cb cb);
 void a7r3_input_set_shortcut_cb(a7r3_key_intercept_cb cb);
 void a7r3_input_set_panel_cb(a7r3_key_intercept_cb cb);
 void a7r3_input_set_pbwave_key_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_fbview_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_dexp_key_cb(a7r3_key_intercept_cb cb);
 
 /* Optional synchronous 3-word OSAL key/dial interceptor for EV hold-key control. */
 typedef int (*a7r3_key_raw_cb)(unsigned code, unsigned w1, unsigned w2);
 void a7r3_input_set_ev_hold_cb(a7r3_key_raw_cb cb);
+void a7r3_input_set_radial_key_cb(a7r3_key_intercept_cb cb);
+void a7r3_input_set_radial_raw_cb(a7r3_key_raw_cb cb);
 
 /* Optional synchronous touch interceptor on QID_TOUCH.
  * phase: 1=down, 2=move, 0=up/cancel. Return 1 to consume/drop the event. */
 typedef int (*a7r3_touch_intercept_cb)(int x, int y, int phase, unsigned ms);
 void a7r3_input_set_touch_intercept_cb(a7r3_touch_intercept_cb cb);
+void a7r3_input_set_dexp_touch_cb(a7r3_touch_intercept_cb cb);
 
 /* Match physical key code against shared shortcut modes:
- * 0=Off, 1=Fn, 2=MENU, 3=C1, 4=C2, 5=C3, 6=C4. */
+ * 0=Off, 1=Fn, 2=MENU, 3=C1, 4=C2, 5=C3, 6=C4,
+ * 7=long-press multi-selector centre (radial menu only). */
 static inline int a7r3_input_match_shortcut(int mode, unsigned code)
 {
     switch (mode) {
@@ -131,6 +138,7 @@ static inline int a7r3_input_match_shortcut(int mode, unsigned code)
     case 4: return code == A7R3_KEY_C2 || code == A7R3_KEY_VG_C2;
     case 5: return code == A7R3_KEY_C3 || code == A7R3_KEY_VG_C3;
     case 6: return code == A7R3_KEY_C4;
+    case 7: return code == A7R3_KEY_MULTI_SELECTOR_ENTER;
     default: return 0;
     }
 }
@@ -164,6 +172,8 @@ int  a7r3_input_send_key_click(unsigned key_code, unsigned hold_ms);
 int  a7r3_input_send_key_click_passthrough(unsigned key_code, unsigned hold_ms);
 int  a7r3_input_send_key_state(unsigned key_code, unsigned status);
 int  a7r3_input_send_osal_raw(unsigned qid, const void *data, unsigned size);
+int  a7r3_input_send_touch_tap(int x, int y);
+unsigned a7r3_input_last_real_touch_ms(void);
 void a7r3_input_set_touch_tap_watch(int enable);
 int  a7r3_input_poll_touch_tap(int *out_x, int *out_y);
 

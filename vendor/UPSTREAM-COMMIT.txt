@@ -1,12 +1,15 @@
 Upstream: https://github.com/Kevin2651486613/a7r3-ram-extension-menu
-Commit:   1e1b18d3556dff0d730a133c505e3ec34f4ec63d
-Describe: v3.2-5-g1e1b18d
-Date:     2026-12-15 (upstream commit 2026-12-14T18:02:35Z)
+Commit:   8edba593eebd1e2dd37880c0605f53574af8b410
+Describe: v3.3
+Date:     2026-12-23 (upstream commit 2026-12-22T17:43:07Z)
 License:  GPL-3.0 (see the repository-wide LICENSE and NOTICE.md)
 
-This independent V2.00 fork carries the upstream v3.2 source under
+This independent fork carries the upstream v3.3 source under
 vendor/upstream-src with A7R3A-specific fixes (R3A offsets, UI/touch behavior,
 frame-buffer overlay lifetime, kernel ABI compatibility, OFL font generation).
+The v3.3 radial-menu and focus-bracket-view font headers are regenerated from
+Source Han Sans SC (SIL OFL-1.1) using the local tools rather than the upstream
+Windows fonts.
 Build-time address rewriting and patch sets remain in tools/rebase_latest.py,
 tools/port_patches_latest.py, and local/.
 
