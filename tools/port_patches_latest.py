@@ -165,6 +165,57 @@ PATCHES = [
      "        (void)try_load_bundle_internal(1);\n"
      "    }\n"),
 
+    # V2.10 follow-up: the native "切换 LUT 包" selector listed every real
+    # pack and then one extra, empty-value "刷新LUT包" sentinel at index
+    # pack_count. The LUT page already owns a separate "刷新SD卡LUT包" row
+    # (PROC_ID_EXT_LUT_RESCAN), so keep the pack selector to actual packs only.
+    # The low-level out-of-range fallback remains harmless, but is no longer
+    # exposed as a selectable option by the menu.
+    ("modules/a7r3_native_tab7.c",
+     "        int vis = cnt + 1; /* extra trailing slot = 刷新LUT包 */",
+     "        int vis = cnt; /* A7R3A: real packs only; refresh has its own row */"),
+
+    # V2.10 follow-up 2: when no look is loaded, a7r3_lut_count()==1 and the
+    # old (cnt < 2) ? 2 : cnt expression exposes index 1 as the synthetic
+    # "未找到LUT(点此重扫)" option. The LUT page already has a dedicated refresh
+    # row, so keep the list to real entries (index 0 = "关闭", then the looks).
+    ("modules/a7r3_native_tab7.c",
+     "    if (proc_id == PROC_ID_EXT_LUT_SELECT) {\n"
+     "        int cnt = a7r3_lut_count();\n"
+     "        int vis = (cnt < 2) ? 2 : cnt;\n"
+     "        return (val >= 0 && val < vis) ? 0 : 1;\n"
+     "    }\n",
+     "    if (proc_id == PROC_ID_EXT_LUT_SELECT) {\n"
+     "        int vis = a7r3_lut_count(); /* A7R3A: no synthetic not-found option */\n"
+     "        return (val >= 0 && val < vis) ? 0 : 1;\n"
+     "    }\n"),
+
+    # V2.10 follow-up 3: V1.80 dynamically refreshed the LUT option-list counts
+    # on popup open (NODE_LUT_PACK->count / NODE_LUT_SEL->count).  The v3.3
+    # port kept only the is_disable_val hook and left the node counts at their
+    # initial values.  After switching LUT pack, the look list therefore kept
+    # the old length (showing "未找到LUT" slots; selecting one of those old
+    # slots triggered a rescan that reset the pack).  Restore the V1.80 count
+    # sync before the native popup opens.
+    ("modules/a7r3_native_tab7.c",
+     "    if (node == NODE_LUT_SEL && a7r3_lut_count() <= 1) {\n"
+     "        int cnt = a7r3_lut_rescan_sd_sync();\n"
+     "        format_lut_scan_strings(cnt);\n"
+     "    }\n",
+     "    if (node == NODE_LUT_PACK) {\n"
+     "        int n = a7r3_lut_pack_count();\n"
+     "        if (NODE_LUT_PACK->count != n)\n"
+     "            NODE_LUT_PACK->count = n;\n"
+     "    }\n"
+     "    if (node == NODE_LUT_SEL) {\n"
+     "        if (a7r3_lut_count() <= 1) {\n"
+     "            int cnt = a7r3_lut_rescan_sd_sync();\n"
+     "            format_lut_scan_strings(cnt);\n"
+     "        }\n"
+     "        if (NODE_LUT_SEL->count != a7r3_lut_count())\n"
+     "            NODE_LUT_SEL->count = a7r3_lut_count();\n"
+     "    }\n"),
+
     # v3.3 moves the live audio meter on every UI update through a viewUnified2
     # vtable slot.  On A7R3A the ACT_AudioLevelMeter vtable is identifiable via
     # its RTTI (0x8b2a90 header, typeinfo 0x8b2a80) and slot 80 must still hold
