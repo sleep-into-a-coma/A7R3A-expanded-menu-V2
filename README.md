@@ -85,7 +85,7 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 - **触摸追踪 / ttrack**：上游 v3.3 的 `a7r3_ttrack` 内核模块、touch-track 用户态与实验性 probe 不参与本版构建，本版不提供触摸追踪增强。
 - **固化 / Flash**：本版不包含上游 persistent-entry/Flash 安装器，不支持固化；详见本页顶部风险声明。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
-- **手机注入器**：配套 Android 端已更新为 **A7R3A Injector Mobile** v1.2.0（包名 `com.a7r3a.otg`，APK `A7R3A-Injector-Mobile-1.2.0.apk`），内置本版 V2.10 `addon_lut.so`、FL4 内核模块与 loader；Windows 一键注入仍是本仓库的桌面路线。
+- **手机注入器**：配套 Android 端已更新为 **A7R3A Injector Mobile** v1.2.1（包名 `com.a7r3a.otg`，APK `A7R3A-Injector-Mobile-1.2.1.apk`），内置带 `872fa75` LUT 选择器修复的 V2.10 `addon_lut.so`（SHA-256 `bb20713737e405889226ba123e6afe384b5d3d1ba94ffc42440cd48fe950f2be`）、FL4 内核模块与 loader；Windows 一键注入仍是本仓库的桌面路线。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
 > 相机 dmesg 中偶见的 `Unhandled prefetch abort: breakpoint debug exception ...` 是原厂启动过程本身就存在的日志；历史各版本日志中都能看到，与本项目注入无关。
@@ -163,9 +163,11 @@ python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-r
 `addon_lut.so` 强未定义符号 0（弱引用 3 个允许可空）；内核模块为 ARM ET_REL，
 `e_flags=0x05000200`。
 
-配套手机端 **A7R3A Injector Mobile v1.2.0** APK（`A7R3A-Injector-Mobile-1.2.0.apk`，
-1,009,187 B，SHA-256 `ac21153c527240912fbffbed9d2d32ea5c14d33a8354ae0860b904da7efffc37`）
-内置相同的 V2.10 `addon_lut.so`、FL4 内核模块与 loader。
+配套手机端 **A7R3A Injector Mobile v1.2.1** APK（`A7R3A-Injector-Mobile-1.2.1.apk`，
+1,009,187 B，SHA-256 `085c65dda80415af0a26ae0dba8f9d4e5566c206bff29a660f60c1fb2218fbcf`）
+内置带 `872fa75` LUT 选择器修复的 V2.10 `addon_lut.so`
+（1,865,200 B，SHA-256 `bb20713737e405889226ba123e6afe384b5d3d1ba94ffc42440cd48fe950f2be`）、
+FL4 内核模块与 loader；不是 V2.10 发布时的原始 `dist/addon_lut.so`。
 
 ---
 

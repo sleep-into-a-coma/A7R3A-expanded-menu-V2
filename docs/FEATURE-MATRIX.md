@@ -78,7 +78,7 @@
 - 5GHz 仅六档信道切换。
 - LUT 在插件初始化时自动扫 SD 卡（V2.03 起），也可在菜单手动刷新；SD 扫描修了单卡死锁。
 - 扩展长曝需关闭静音拍摄、使用单张驱动。
-- 仅 ILCE-7RM3A fw 1.00；手机端为 **A7R3A Injector Mobile v1.2.0**（与 Windows
-  一键注入共用本版 addon）。
+- 仅 ILCE-7RM3A fw 1.00；手机端为 **A7R3A Injector Mobile v1.2.1**（内置带
+  `872fa75` LUT 选择器修复的 V2.10 addon，与 Windows 注入使用同一修复版）。
 - 相机 dmesg 的 `Unhandled prefetch abort: breakpoint debug exception` 为原厂
   启动原有日志，与本项目无关。

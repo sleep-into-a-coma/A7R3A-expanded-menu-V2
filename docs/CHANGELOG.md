@@ -5,6 +5,23 @@
 
 ---
 
+## LUT 选择器修复与手机端 1.2.1（2026-12-25，主分支热修复）
+
+- 源码提交 `872fa7511c09ef4bd79f9e0503fcbc5f04e91f77`：修复 V2.10 在 A7R3A 上
+  切换 LUT 包后插件 LUT 列表仍按初始长度显示的问题。恢复 V1.80 在弹窗打开前
+  同步 `NODE_LUT_PACK->count` / `NODE_LUT_SEL->count` 的实现；切换包后列表即时
+  刷新，不再出现“未找到LUT”空槽，也不会因选择失效的旧槽而触发重扫、退回默认包。
+- 从“切换 LUT 包”选项表移除末尾合成的“刷新LUT包”空值项；无 LUT 时不再额外
+  暴露“未找到LUT(点此重扫)”占位项。独立的“刷新SD卡LUT包”菜单项保留。
+- 手机端：**A7R3A Injector Mobile 1.2.1**（`com.a7r3a.otg`，versionCode 9），
+  APK `A7R3A-Injector-Mobile-1.2.1.apk`（1,009,187 B，SHA-256
+  `085c65dda80415af0a26ae0dba8f9d4e5566c206bff29a660f60c1fb2218fbcf`）内置
+  修复版 `addon_lut.so`（1,865,200 B，SHA-256
+  `bb20713737e405889226ba123e6afe384b5d3d1ba94ffc42440cd48fe950f2be`）、原 FL4
+  内核模块与 loader；使用同一 debug 签名证书，可直接覆盖安装 1.2.0。
+- 已由用户在 ILCE-7RM3A fw 1.00 上通过纯 RAM 注入实机确认：LUT 包切换、LUT 列表
+  刷新与选择 LUT 均正常。V2.10 标签及其原始产物保持不变。
+
 ## V2.10（2026-12-24，上游 v3.3 移植版）
 
 **移植上游 v3.3 相机端功能，并修复 A7R3A 上的浮窗/菜单兼容问题**
