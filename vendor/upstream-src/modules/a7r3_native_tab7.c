@@ -2390,9 +2390,13 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
             : "未找到 viewUnified2/libObj 备份读取符号，当前不可用";
     case STR_SYN_PTP_RAW_T:   return "USB RAW直出";
     case STR_SYN_PTP_RAW_G:
+#if A7R3_PTP_RAW_UI_GRAYED
+        return "实验性功能暂时停用，等待后续修复（当前不可开启）";
+#else
         return a7r3_ptp_raw_is_ready()
             ? "PC遥控USB3.0 bMaxBurst=15与DMA330连拍直出（默认关）"
             : "未找到 libInfraUsbCmn/libptp，当前不可用";
+#endif
     case STR_SYN_VID_EN_T:    return "记录设置扩展选项";
     case STR_SYN_VID_EN_G:
         return a7r3_video_mod_is_ready()
@@ -3432,7 +3436,8 @@ static int mgr_is_grayout_hook(void *mgr, int proc_id)
         return 1;
     if (proc_id == PROC_ID_EXT_REAR_LCD60 && !a7r3_rear_lcd60_is_ready())
         return 1;
-    if (proc_id == PROC_ID_EXT_PTP_RAW && !a7r3_ptp_raw_is_ready())
+    if (proc_id == PROC_ID_EXT_PTP_RAW &&
+        (A7R3_PTP_RAW_UI_GRAYED || !a7r3_ptp_raw_is_ready()))
         return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
         return 1;
@@ -3480,7 +3485,8 @@ static int mgr_is_grayout_val_hook(void *mgr, int proc_id, int val)
         return 1;
     if (proc_id == PROC_ID_EXT_REAR_LCD60 && !a7r3_rear_lcd60_is_ready())
         return 1;
-    if (proc_id == PROC_ID_EXT_PTP_RAW && !a7r3_ptp_raw_is_ready())
+    if (proc_id == PROC_ID_EXT_PTP_RAW &&
+        (A7R3_PTP_RAW_UI_GRAYED || !a7r3_ptp_raw_is_ready()))
         return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
         return 1;
