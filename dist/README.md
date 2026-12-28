@@ -28,11 +28,13 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 
 ## 配套手机端
 
-**A7R3A Injector Mobile 1.3.2**（包名 `com.a7r3a.otg`，versionCode 12）：
-`A7R3A-Injector-Mobile-1.3.2.apk`，1,185,387 B，SHA-256
-`b8e58f96b90417057b0ccf63af27fcb3878a65d66b7abd399e00771cf7a0c311`。
-APK 在 `..\A7R3A-OTG-Injector\dist\`，内置 v34-ptp2 `addon_lut.so`（WB + PTP RAW）、
-WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader，并新增「USB-C RAW 直传（实验）」页。
+**A7R3A Injector Mobile 1.3.3**（包名 `com.a7r3a.otg`，versionCode 13）：
+`A7R3A-Injector-Mobile-1.3.3.apk`，1,189,483 B，SHA-256
+`2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`。
+APK 在 `..\A7R3A-OTG-Injector\dist\`，内置当前非置灰的 d89 `addon_lut.so`（WB + PTP RAW +
+固化健康标记）、WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader；「USB-C RAW 直传 / 实时监看（实验）」
+页新增手机本地 ARW2 最新帧预览和“实时监看最新帧（不逐帧存盘）”模式。旧版 1.3.2 内置
+v34-ptp2 候选；1.3.3 已同步为当前 d89。真机拉帧/预览仍待复测。
 说明见 `..\docs\MOBILE-INJECT.md` 与 `..\docs\PTP-RAW-R3A.md`。
 
 ## 验证状态

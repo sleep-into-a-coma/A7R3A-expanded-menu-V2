@@ -16,6 +16,11 @@
 - `dist/addon_lut.so` 恢复为已实机验证的非置灰构建（2,265,592 B，SHA-256
   `d89bde138fed710248a346d5079439c8fb5d71a0bf0ed3be3971f2cc24ad99d2`，含健康标记）；
   `dist/a7r3_fl4_r3a.ko` 保持 WB WIP 候选；`dist/SHA256SUMS.txt`、`dist/README.md` 同更。
+- **手机端 1.3.3（同 debug 签名）**：内置 addon 同步为 d89；`RawActivity` 新增最新 RAW 帧的
+  手机本地 ARW2 预览（1600×1064）和“实时监看最新帧”模式（只拉最新槽、不逐帧存盘）。
+  APK `A7R3A-Injector-Mobile-1.3.3.apk` 1,189,483 B，SHA-256
+  `2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`。解码与手机预览链路
+  已离线验证（详见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.3.md`）；真机拍照→拉帧→预览仍待复测。
 - 已实机确认（外部 A7R3A 固化适配）：真冷启动后 V2 菜单出现、`ARMED_RC=0`、
   `SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`，日志
   `SDK_PTP_RAW=NOT_READY`；该项当时未启用，PTP RAW 实际拉帧仍待实测。
