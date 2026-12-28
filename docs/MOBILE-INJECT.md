@@ -1,5 +1,9 @@
 # 手机注入（A7R3A，外出便携方案）
 
+> **⚠️ 置灰同步说明（2026-12-28）**：手机 APK 1.3.2 尚未重建，其内置 addon 仍是
+> USB RAW 未置灰的旧 WIP 候选。电脑端 `dist/addon_lut.so` 已临时置灰并拒绝开启，
+> 本文的 USB RAW 实测描述只用于保留后续修复线索，不代表当前电脑端菜单可用。
+
 > **更新提示**：本文主体记录早期的 A7R3Probe / A7R3A INJECTOR（Python/Termux
 > 与旧单 APK）路线，保留作历史说明。当前独立 Android 注入器为
 > **A7R3A Injector Mobile v1.3.2**（包名 `com.a7r3a.otg`，versionCode 12），

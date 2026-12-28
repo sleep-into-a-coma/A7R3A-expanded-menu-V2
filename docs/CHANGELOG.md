@@ -5,6 +5,21 @@
 
 ---
 
+## 2026-12-28：USB RAW 临时置灰 + 固化健康标记（WIP）
+
+- **USB RAW 暂缓开放**：新增默认开启的 `A7R3_PTP_RAW_UI_GRAYED=1`。`USB RAW直出`
+  仍出现在菜单中，但主/值查询 hook 都返回置灰；`a7r3_ptp_raw_set_enabled(1)` 同步拒绝，
+  即使旧 `CONFIG.CFG` 存有 `ptp_raw=1` 也不会误开启。说明行改为“实验性功能暂时停用，
+  等待后续修复（当前不可开启）”，尝试开启时记录 `SDK_PTP_RAW=DISABLED_PENDING_FIX`。
+- **固化适配标记**：`local/a7r3a_entry.c` 在原生菜单安装成功分支追加
+  `SDK_INSTALL_COMPLETE`，供 A7R3A 持久化 loader 的健康门识别；纯 RAM 注入行为不变。
+- 重建 `dist/addon_lut.so`（2,265,976 B，SHA-256
+  `e4f4cb4e35daf483dbdf0e1e151d2825d6e83f8b2a608c250e34f6b96c1fa1f3`）并同步
+  `dist/a7r3_fl4_r3a.ko` 为 WB WIP 候选；`dist/SHA256SUMS.txt`、`dist/README.md` 同更。
+- 已实机确认（外部 A7R3A 固化适配）：真冷启动后 V2 菜单出现、`ARMED_RC=0`、
+  `SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`，日志
+  `SDK_PTP_RAW=NOT_READY`；PTP RAW 实际拉帧仍为待修复项。
+
 ## 上游 v3.4 移植开发中（WIP，2026-12-28，未发版）
 
 - `main` 正在同步上游 v3.4（WB 增强 / USB 3.0 PTP RAW 直出 /
