@@ -1,12 +1,12 @@
 # A7R3A 上游 v3.4 移植 — WIP 状态（2026-12-28）
 
-> **这是开发分支 `port-v3.4` 的未完成移植，不是正式发布版。**
+> **这是 main 上的未完成移植，不是正式发布版。**
 > 稳定发布仍以 `main` 的 V2.10 为准。本分支目前只用于继续调试；
 > 请勿把候选 addon/FL4 当作已验收成品，也不要使用固化/写 Flash 路线。
 
 ## 当前候选构建
 
-- 分支：`port-v3.4`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
+- 分支：`main`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
   `A7R3_FEAT_PTP_RAW=1`。
 - 候选 addon：`build/v34-ptp2/addon_lut.so`，2,266,664 B，SHA-256
   `2dc26eac556e7acb9644bd498a82d657af7aa1fd2c1916de11fcf9ef535598e4`。

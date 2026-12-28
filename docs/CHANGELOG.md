@@ -7,7 +7,7 @@
 
 ## 上游 v3.4 移植开发中（WIP，2026-12-28，未发版）
 
-- 分支 `port-v3.4` 正在同步上游 v3.4（WB 增强 / USB 3.0 PTP RAW 直出 /
+- `main` 正在同步上游 v3.4（WB 增强 / USB 3.0 PTP RAW 直出 /
   原生 4:3 修复等）并适配 A7R3A；**未合并 main，不是正式发布**。
 - A7R3A 已完成：WB 核心（用户实测通过，日志 `SDK_WB_READY=1`）；PTP RAW 相机端
   注入（`SDK_PTP_RAW=ON`、`BURST15_OK`、`HOOK_OK`，A7R3A CamAif 补丁 DMA

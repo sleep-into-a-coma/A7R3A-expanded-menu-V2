@@ -1,7 +1,7 @@
 # dist — A7R3A 拓展菜单 V2.10（上游 v3.3 移植版）
 
 > **⚠️ WIP：`dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 仍是 V2.10 旧产物。**
-> 当前 `port-v3.4` 分支候选在 `build/v34-ptp2/` 与 `prebuilt/`，本目录同时新增了
+> 当前 main 候选在 `build/v34-ptp2/` 与 `prebuilt/`，本目录同时新增了
 > 上游 v3.4 的 PC GUI、A7R3A DMA、PC 脚本（含 SHA256SUMS）。这不是一份完整一致的
 > v3.4 发布包；实际状态和未完善项见 `..\docs\PORT-V34-WIP.md`。
 
