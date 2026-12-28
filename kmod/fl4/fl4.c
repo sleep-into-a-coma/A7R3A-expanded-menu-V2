@@ -2161,6 +2161,193 @@ static long aspect43_control(unsigned long cmd)
     return (long)aspect43_state;
 }
 
+/* ------------------------------------------------------------------ */
+/* AWB enhancement (upstream v3.4 WB hooks, A7R3A fw1.00 sites).       */
+/* ------------------------------------------------------------------ */
+#define A7R3A_WB_AIM_VA      0x63AF9424u
+#define A7R3A_WB_STRBPRE_VA  0x63D8E9CAu
+
+extern void a7r3_wb_aim_entry(void);
+extern void a7r3_wb_strbpre_entry(void);
+extern volatile A7r3WbConfig a7r3_wb_cfg;
+extern volatile uint32_t a7r3_wb_aim_hits;
+extern volatile uint32_t a7r3_wb_strb_hits;
+extern volatile uint16_t a7r3_wb_obs_r;
+extern volatile uint16_t a7r3_wb_obs_b;
+extern volatile uint16_t a7r3_wb_lock_r;
+extern volatile uint16_t a7r3_wb_lock_b;
+extern volatile uint32_t a7r3_wb_lock_latched;
+extern volatile uint16_t a7r3_wb_obs_strb_r;
+extern volatile uint16_t a7r3_wb_obs_strb_b;
+extern volatile uint8_t  a7r3_wb_obs_strb_amb;
+
+static volatile int wb_hooks_state = -1;
+static unsigned char wb_aim_patch[14];
+static unsigned char wb_strbpre_patch[14];
+static int wb_patches_ready;
+static const unsigned char wb_aim_orig[14] = {
+    0x33, 0x46, 0x01, 0x99, 0x22, 0x46, 0xa5, 0xf8, 0x54, 0xb0, 0xa5, 0xf8, 0x56, 0x80
+};
+static const unsigned char wb_strbpre_orig[14] = {
+    0x70, 0xb5, 0x0c, 0x46, 0x01, 0xf5, 0x84, 0x71, 0x05, 0x46, 0x5b, 0xf5, 0xda, 0xfd
+};
+
+static void wb_prepare_patches(void)
+{
+    build_movwt_jump(wb_aim_patch, (uint32_t)(uintptr_t)&a7r3_wb_aim_entry, 0);
+    wb_aim_patch[12] = 0x00;
+    wb_aim_patch[13] = 0xbf;
+    build_movwt_jump(wb_strbpre_patch, (uint32_t)(uintptr_t)&a7r3_wb_strbpre_entry, 0);
+    wb_strbpre_patch[12] = 0x00;
+    wb_strbpre_patch[13] = 0xbf;
+    wb_patches_ready = 1;
+}
+
+static int wb_probe_live(void)
+{
+    const unsigned char *a = (const unsigned char *)(uintptr_t)A7R3A_WB_AIM_VA;
+    const unsigned char *s = (const unsigned char *)(uintptr_t)A7R3A_WB_STRBPRE_VA;
+    int a_orig, a_pat, s_orig, s_pat;
+
+    if (!wb_patches_ready)
+        return -1;
+    a_orig = bytes_equal(a, wb_aim_orig, 14u);
+    a_pat  = bytes_equal(a, wb_aim_patch, 14u);
+    s_orig = bytes_equal(s, wb_strbpre_orig, 14u);
+    s_pat  = bytes_equal(s, wb_strbpre_patch, 14u);
+    if (a_pat && s_pat)
+        return 1;
+    if (a_orig && s_orig)
+        return 0;
+    return -1;
+}
+
+static void flush_wb_caches(void)
+{
+    flush_line(A7R3A_WB_AIM_VA);
+    flush_line(A7R3A_WB_AIM_VA + 13u);
+    flush_line(A7R3A_WB_STRBPRE_VA);
+    flush_line(A7R3A_WB_STRBPRE_VA + 13u);
+    __asm__ volatile("dsb" ::: "memory");
+    __asm__ volatile("isb" ::: "memory");
+}
+
+static int do_wb_toggle(void *arg)
+{
+    int want = *(const int *)arg;
+    int cur = wb_probe_live();
+    unsigned char *da = (unsigned char *)(uintptr_t)A7R3A_WB_AIM_VA;
+    unsigned char *ds = (unsigned char *)(uintptr_t)A7R3A_WB_STRBPRE_VA;
+    const unsigned char *sa = want ? wb_aim_patch : wb_aim_orig;
+    const unsigned char *ss = want ? wb_strbpre_patch : wb_strbpre_orig;
+
+    if (cur < 0)
+        return -22;
+    if (cur == want)
+        return 0;
+    if (safe_write(da, sa, 14u) != 0 || !bytes_equal(da, sa, 14u)) {
+        safe_write(da, want ? wb_aim_orig : wb_aim_patch, 14u);
+        flush_wb_caches();
+        return -5;
+    }
+    if (safe_write(ds, ss, 14u) != 0 || !bytes_equal(ds, ss, 14u)) {
+        safe_write(da, want ? wb_aim_orig : wb_aim_patch, 14u);
+        safe_write(ds, want ? wb_strbpre_orig : wb_strbpre_patch, 14u);
+        flush_wb_caches();
+        return -5;
+    }
+    flush_wb_caches();
+    return 0;
+}
+
+static int wb_set_hooked(int want)
+{
+    int ret = stop_machine(do_wb_toggle, &want, 0);
+    if (ret != 0)
+        return ret;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    wb_hooks_state = want;
+    return 0;
+}
+
+static long wb_control(const void *buf, unsigned long count)
+{
+    if (count == A7R3_WB_CMD_QUERY) {
+        A7r3WbStatus st;
+
+        st.magic = A7R3_WB_MAGIC;
+        st.hooks_state = (uint32_t)wb_probe_live();
+        st.aim_hits = a7r3_wb_aim_hits;
+        st.strb_hits = a7r3_wb_strb_hits;
+        st.obs_r = a7r3_wb_obs_r;
+        st.obs_b = a7r3_wb_obs_b;
+        st.lock_r = a7r3_wb_lock_r;
+        st.lock_b = a7r3_wb_lock_b;
+        st.obs_strb_r = a7r3_wb_obs_strb_r;
+        st.obs_strb_b = a7r3_wb_obs_strb_b;
+        st.obs_strb_amb = a7r3_wb_obs_strb_amb;
+        st.lpf_applied = 0u;
+        st.reserved = 0u;
+        if (buf != 0) {
+            unsigned long (*fn_ctu)(void *, const void *, unsigned long) =
+                (void *)kallsyms_lookup_name("arm_copy_to_user");
+            if (!fn_ctu)
+                fn_ctu = (void *)kallsyms_lookup_name("__copy_to_user");
+            if (fn_ctu && fn_ctu((void *)buf, &st, sizeof(st)) != 0ul)
+                return -14L;
+        }
+        return (long)st.hooks_state;
+    }
+    if (count == A7R3_WB_CMD_UNHOOK) {
+        if (!fn_capable || !fn_capable(21))
+            return -1L;
+        a7r3_wb_cfg.flags = 0u;
+        a7r3_wb_lock_latched = 0u;
+        return (long)wb_set_hooked(0);
+    }
+    if (count == A7R3_WB_CMD_SET) {
+        A7r3WbConfig cfg;
+        int ret;
+
+        if (!fn_capable || !fn_capable(21))
+            return -1L;
+        if (!buf || !fn_copy_from_user ||
+            fn_copy_from_user(&cfg, buf, sizeof(cfg)) != 0ul)
+            return -14L;
+        if (cfg.magic != A7R3_WB_MAGIC || cfg.lpf_mode > A7R3_WB_LPF_FREEZE)
+            return -22L;
+        if (cfg.override_r &&
+            (cfg.override_r < A7R3_WB_GAIN_MIN || cfg.override_r > A7R3_WB_GAIN_MAX))
+            return -22L;
+        if (cfg.override_b &&
+            (cfg.override_b < A7R3_WB_GAIN_MIN || cfg.override_b > A7R3_WB_GAIN_MAX))
+            return -22L;
+        if ((cfg.flags & A7R3_WB_FLAG_ENABLE) && wb_probe_live() == 0) {
+            ret = wb_set_hooked(1);
+            if (ret != 0)
+                return (long)ret;
+        }
+        a7r3_wb_cfg.override_r = cfg.override_r;
+        a7r3_wb_cfg.override_b = cfg.override_b;
+        a7r3_wb_cfg.r_scale_q10 = cfg.r_scale_q10;
+        a7r3_wb_cfg.b_scale_q10 = cfg.b_scale_q10;
+        a7r3_wb_cfg.strb_r_q10 = cfg.strb_r_q10;
+        a7r3_wb_cfg.strb_b_q10 = cfg.strb_b_q10;
+        a7r3_wb_cfg.strb_amb_off = cfg.strb_amb_off;
+        a7r3_wb_cfg.lpf_mode = cfg.lpf_mode;
+        a7r3_wb_cfg.magic = cfg.magic;
+        dmb_ish();
+        a7r3_wb_cfg.flags = cfg.flags;
+        if (!(cfg.flags & A7R3_WB_FLAG_LOCK))
+            a7r3_wb_lock_latched = 0u;
+        /* LPF damping is not wired on A7R3A yet; core WB remains active. */
+        if (!(cfg.flags & A7R3_WB_FLAG_ENABLE) && wb_probe_live() == 1)
+            (void)wb_set_hooked(0);
+        return 0L;
+    }
+    return -22L;
+}
+
 static long control(unsigned int fd, const void *buf, unsigned long count)
 {
     uint32_t sel = snapshots[generation & 1u].sel;
@@ -2193,6 +2380,8 @@ static long control(unsigned int fd, const void *buf, unsigned long count)
         return staple_control(count);
     if (fd == A7R3_LUT_FD_LONGEXP)
         return longexp_control(count);
+    if (fd == A7R3_LUT_FD_WB)
+        return wb_control(buf, count);
     if (fd == A7R3_LUT_FD_VIDEO)
         return video_control(buf, count);
     if (fd == A7R3_LUT_FD_ASPECT43)
@@ -2284,7 +2473,8 @@ long fl4_write_hook(unsigned int fd, const void *buf, unsigned long count)
 
     if (fd < A7R3_LUT_FD_SEL ||
         (fd > A7R3_LUT_FD_STAPLE && fd != A7R3_LUT_FD_ABI &&
-         fd != A7R3_LUT_FD_LONGEXP && fd != A7R3_LUT_FD_BANK))
+         fd != A7R3_LUT_FD_LONGEXP && fd != A7R3_LUT_FD_BANK &&
+         fd != A7R3_LUT_FD_WB))
         return ((long (*)(unsigned int, const void *, unsigned long))(uintptr_t)orig_write)(fd, buf, count);
     if (!try_lock_writer())
         return -16;
@@ -2358,6 +2548,7 @@ int init_module(void)
 
     setup_sites();
     video_prepare_patches();
+    wb_prepare_patches();
     /* The 4:3 BackupRead trampoline is installed later, only when the user
      * enables 4:3.  Build the jump now so query/toggle use a stable image. */
     build_movwt_jump(backup_read_patch,

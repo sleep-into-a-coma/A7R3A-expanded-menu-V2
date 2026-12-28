@@ -1,9 +1,15 @@
 # 手机注入（A7R3A，外出便携方案）
 
-> **V2.10 提示**：本文主体记录早期的 A7R3Probe / A7R3A INJECTOR（Python/Termux
+> **更新提示**：本文主体记录早期的 A7R3Probe / A7R3A INJECTOR（Python/Termux
 > 与旧单 APK）路线，保留作历史说明。当前独立 Android 注入器为
-> **A7R3A Injector Mobile v1.2.1**（包名 `com.a7r3a.otg`，versionCode 9），内置带
-> `872fa75` LUT 选择器修复的 V2.10 `addon_lut.so`、FL4 内核模块与 loader；
+> **A7R3A Injector Mobile v1.3.2**（包名 `com.a7r3a.otg`，versionCode 12），
+> 内置 v34-ptp2 `addon_lut.so`（WB + PTP RAW，含 `/tmp_bt/a7r3_dma.ko` fallback）、
+> WB FL4、A7R3A 适配的 `a7r3_dma.ko` 与 loader；新增 **「USB-C RAW 直传（实验）」**，
+> 手机作为 USB Host 通过 PTP RAW 协议直收相机帧。APK 路径：
+> `..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.2.apk`
+> （1,185,387 B，SHA-256 `b8e58f96b90417057b0ccf63af27fcb3878a65d66b7abd399e00771cf7a0c311`）。
+> 关键修正：A7R3A 的 **PC Control/PC Remote PID 是 0x0D9B**（不是 R3 的 0x0C33）；
+> 1.3.1 的 RAW 页同时接受两者，不再出现「找不到相机」。
 > 具体构建和使用以该 APK 工程为准。
 
 相机在外、手边只有手机时最方便：安卓手机 + OTG 线就能完成同样的纯内存注入，现场补注入也不用回桌面上。两条路都基于

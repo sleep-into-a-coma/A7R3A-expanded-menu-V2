@@ -1,0 +1,156 @@
+# PTP RAW（USB RAW 直出）A7R3A 移植记录
+
+状态：相机端注入测试通过（`armed=1`）；PC 端/手机端实际 RAW 传输尚待验证。
+
+## 当前候选
+
+- addon（已实机注入验证）：`build\v34-ptp1\addon_lut.so`，2,265,772 B，SHA-256
+  `6e18c5e7503067b55cc49ac9bf99e5d2c2261c101f34710267f284a2eb373c0b`。
+- addon（当前，手机用；= v34-ptp1 + `/tmp_bt` DMA fallback）：
+  `build\v34-ptp2\addon_lut.so`，2,266,664 B，SHA-256
+  `2dc26eac556e7acb9644bd498a82d657af7aa1fd2c1916de11fcf9ef535598e4`。
+- WB FL4：`prebuilt\a7r3_fl4_r3a.ko`，SHA-256
+  `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e`。
+- DMA：`prebuilt\a7r3_dma.ko`（A7R3A 适配版，见下），10,512 B，SHA-256
+  `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`。
+- PC GUI：`dist\A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产）。
+- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.2.apk`，1,185,387 B，
+  SHA-256 `b8e58f96b90417057b0ccf63af27fcb3878a65d66b7abd399e00771cf7a0c311`（见下）。
+
+`build.ps1` 当前：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、`A7R3_FEAT_PTP_RAW=1`，
+模块列表含 `a7r3_ptp_raw.c`；旧的 `local/modules/a7r3_kmod.c` FL4 stub 覆盖已移除
+（历史提交里保留原文件），改用 vendor v3.4 的加载器（主机已加载 FL4 时
+`ensure_fl4` 返回 1）。
+
+## A7R3A 代码/库确认
+
+- `libInfraUsbCmn.so`：`remotepc_desc_tbl` 0x1AD38（与 R3 相同）。
+- `libptp.so` PTPT 导入槽：`get_buffer=0x27B8C`、`close=0x27ED8`、
+  `recv_data=0x27FDC`、`send_data=0x27FEC`（与 R3 相同）。
+- `libInfraPtpControl.so`：`close=0x2E21`、`get_buffer=0x2E59`、
+  `send_data=0x2ED1`、`recv_data=0x2F21`（与 R3 相同）。
+- 因此 `vendor/upstream-src/modules/a7r3_ptp_raw.c` 的库偏移原样保留。
+- 缺失的 `a7r3_dma_abi.h` 重建在 `local/modules/a7r3_dma_abi.h`（包含
+  0x814 字节 slots 结构、COPY `0xC0144101`、SLOTS `0x88144102`、
+  FRAME_BYTES 42,560,000、SLOT_STRIDE 0x02A00000）；ptp_raw 源码 include 改为
+  本地头。`struct slots_info` 从 `a7r3_dma.ko` 反汇编核对：
+  write_seq, armed, last_pa, last_bytes, count + 128×16 B ring。
+
+## A7R3A DMA ko 适配（slot tracking）
+
+上游预编译 `a7r3_dma.ko`（10,512 B）直接加载能通过 dma330 prologue 检查，但
+`do_arm_stop` 里的 CamAif vtable 地址/函数仍为 R3 的值，dmesg 报
+`burst slot tracking NOT armed (vtable mismatch)`、`armed=0`。
+
+用 A7R3A `av-cam.bin` 的 RTTI 找到 `Camera::CamCore::CamAif`：
+
+- typeinfo 名称 `0x63EF8C8E` → typeinfo `0x646DF500` → vtable `0x646AB6A8`。
+- vtable 中有一对相邻、间隔 0x2A 的 Enable/Disable：槽
+  `0x646AB6B8 → 0x63CC87BF`、`0x646AB6BC → 0x63CC87E9`。
+- R3 硬编码值（`0x64690A78 → 0x63CB693B / 0x63CB6965`，cache line
+  `0x64690A60`）正好也是 CamAif Enable/Disable 形制；`a7r3_dma.ko` 的
+  `a7r3_track_camaif_en_c` 以 r0 为对象指针并检查 `[r0+0x20]==9`，与其一致。
+
+因此对 `.text` 中 5 个常量做补丁（文件偏移 = `.text` 偏移 + 0x34）：
+
+| `.text` 偏移 | R3 值 | A7R3A 值 | 用途 |
+|---:|---:|---:|---|
+| 0x133C | 0x63CB693B | 0x63CC87BF | do_arm_stop 校验 Enable |
+| 0x1340 | 0x64690A78 | 0x646AB6B8 | 两槽地址 |
+| 0x134C | 0x64690A60 | 0x646AB6A0 | 32 B cache line MVA |
+| 0x1380 | 0x63CB693B | 0x63CC87BF | tramp_camaif_en 返回原函数 |
+| 0x1384 | 0x63CB6965 | 0x63CC87E9 | tramp_camaif_dis 返回原函数 |
+
+原始 R3 版为上游 v3.4 release 的 `a7r3_dma.ko`（SHA-256
+`509616becf13c3ae17f609e8c7899ee8a5f1294f5874c44f1288e6bce4e61840`），本地备份
+已移出仓库；A7R3A 版 `prebuilt\a7r3_dma.ko` 已写入此补丁并放到 SD
+`A7R3EXT\A7R3_DMA.KO`。
+`local/modules/a7r3_dma_abi.h` 注释中没有把 R3 的 0x63CB… 误当成 dma330 地址
+（那两组数是 CamAif，和 dma330_ioctl 只是数字上无关）。
+
+## 已实测的日志
+
+注入（v34-ptp1，WB+PTP_RAW）：
+`SDK_WB_READY=1`、`SDK_PTP_RAW=READY`、`SDK_KMOD=ALREADY`、`VERDICT: PASS`。
+相机端启用 USB RAW 后：
+`SDK_KMOD_DMA=LOADED`、`SDK_KMOD_DMA_MINOR=0x36`、`SDK_PTP_RAW=BURST15_OK`、
+`SDK_PTP_RAW=HOOK_OK`、`SDK_PTP_RAW=ON`。
+打补丁后的 dmesg：
+`a7r3_dma: ready dev=/tmp_bt/a7r3_dma (10:54) dma330_ioctl=5f4984a4 desc=ffdd0000/00610000 armed=1`
+（`dma330_ioctl=` 只是模块打印的地址，不是 CamAif 地址）。
+
+## PC 配套 GUI
+
+上游 v3.4 release：
+<https://github.com/Kevin2651486613/a7r3-ram-extension-menu/releases/download/v3.4/A7R3_PTP_Raw_GUI.exe>
+大小 32,146,513 B，SHA-256
+`d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238`（与 release
+digest 一致）。PyInstaller 内主脚本 `pc_ptp_raw_gui`，CustomTkinter 6.0.0；
+内嵌 PyUSB 后端、默认 `0x0C33`（GUI 有 USB PID 输入框，A7R3A 请填 `0x0D9B`），标题还写 ILCE-7RM3。它未入库源码；本仓库
+`dist` 保存了该官方资产。对应 CLI：`dist\pc_ptp_raw.py`、`dist\arw_dng.py`。
+
+使用：
+
+1. 注入 v34-ptp1 候选（WB FL4 + PTP RAW addon），打开「USB RAW直出」。
+2. 相机 USB 连接切 PC Remote（**A7R3A=054C:0D9B**；R3=0C33），Windows 需临时绑定
+   libusb-win32；本机 `libusb0.dll` 已在 System32。
+3. 运行 `dist\A7R3_PTP_Raw_GUI.exe`，选连接/信息，确认 `slot_track` 标志和
+   slots `armed=1`，然后开始监听连拍并导出。
+
+## Android 1.3.2：USB-C 直传 RAW
+
+`A7R3A-OTG-Injector` 1.3.2（versionCode 12）已打包：
+
+- addon = v34-ptp2 `/tmp_bt` fallback（2,266,664 B，SHA `2dc26eac…5598e4`）
+- WB FL4 = 50,192 B `1723b6bb…e02e`
+- A7R3A patched DMA ko = 10,512 B `263e6b77…96e7d`
+- loader 不变 41,064 B
+- 新增 `RawActivity` + `PtpRawSession`：USB Host PTP（0x9F01..0x9F05）读帧保存 `.bin`
+
+手机注入时 `InjectionEngine` 现在把 `a7r3_dma.ko` 上传到相机 `/tmp_bt/a7r3_dma.ko`。
+addon 的 `a7r3_kmod_ensure_dma()` 先普通文件读取 `/tmp_bt/a7r3_dma.ko`（APK 上传），
+读不到才回退 SD `A7R3EXT\A7R3_DMA.KO`；因此手机只靠注入可打开 USB RAW（无需 PC 放卡）。
+主界面新增「USB-C RAW 直传（实验）」按钮；相机端必须已注入 1.3.2 内置的 addon/FL4/DMA，
+打开「USB RAW直出」且 `armed=1`，再切 USB 连接=PC Remote（**A7R3A=054C:0D9B**）并接 OTG。
+
+### 1.3.1 的 PID 修正（实测找不到相机的根因）
+
+libgphoto2 相机表：
+
+- `Sony:Alpha-A7r III (PC Control)` = `0x054C:0x0C33`
+- `Sony:ILCE-7RM3A (PC Control)` = `0x054C:0x0D9B`
+
+1.3.0 沿用上游 PC 客户端给 R3 的 0x0C33，所以 A7R3A 即使正确切到 PC Remote 也找不到。
+1.3.1 `PtpRawSession` 同时支持 0x0D9B（优先）与 0x0C33；找不到时会逐条打印当前 Sony
+USB 设备的 VID/PID 供诊断。官方 PC GUI 的「USB PID」输入框也需改 `0x0D9B`；
+本地 `dist\pc_ptp_raw.py` 的默认 PID 已改为 0x0D9B（`--pid 0xD9B` 亦可显式指定）。
+
+### 1.3.2：连接后无帧拉取 / 命令间竞争修正
+
+1.3.1 已实测连接成功：`SDIO_Connect`、`INFO`、`SLOTS` 都正常，`armed=1 write_seq=0
+last_pa=0 last_bytes=0`。此时点「拉取最新一帧」出现
+`USB bulk IN 超时 (wanted 12, got 0, result=-1)`。
+
+- 此时尚未拍过照片，`last_pa=0`；相机端 `handle_pull_pa` 的 pa=0 分支应回 RESP 0x200F，
+  手机却没有收到；怀疑下一条命令在相机 worker `rearm_rx()` 前到达而被丢。
+- 1.3.2 「拉取最新一帧」先读 SLOTS；`last_pa==0` 时只提示先拍照，不再发 PULL_PA。
+  有帧时用显式 `last_pa`、`last_bytes`（非 0 时）拉取。
+- 每条 PTP RESP 消费完后 `PtpRawSession` 等 25 ms 再返回，给相机端 worker 时间重新
+  arm PTP 接收；watch 循环内 SLOTS→PULL 也受此保护。
+- 待实测：1.3.2 → 开始监听新 RAW 帧 → 在相机上拍照，检查新 seq、PULL_PA 数据与 .bin 保存。
+
+Android 端的限制/待验证：
+
+- 1.3.0 因 PID 错误未找到相机；1.3.1 修正 PID 后已成功连接并读到 INFO/SLOTS。
+  1.3.2 的真机拍照→拉帧→保存结果待用户复测。
+- 保存 `.bin` 是相机 cRAW payload（典型 42,560,000 B），**尚未在手机上封装 ARW/DNG**。
+- 使用 `UsbDeviceConnection.bulkTransfer` 每包 16 KiB 的分片 + 内部缓冲拼接；性能依手机 USB 栈而定。
+- 可能需要在手机上关闭「USB 调试」/系统自动绑定驱动，部分 ROM 可能拒绝 detach kernel driver。
+
+## 待办
+
+- 在 Windows 上用 GUI 或 Android 1.3.2 实测实际 RAW 传输（拍照后 watch）。
+- 手机实测通过后再更新 APK 文档/发布说明。
+- 验证后更新 `dist\addon_lut.so`、`dist\a7r3_fl4_r3a.ko`、`dist\README.md`、
+  SHA256SUMS 与文档；当前 dist 的旧 addon/FL4 是 V2.10 的。
+- WB 的 LPF 阻尼选项尚未实现；LIRO/拍摄结果预览探针仍按用户要求暂停。

@@ -59,6 +59,7 @@ $objects = @()
 foreach ($unit in @(
     @("fl4.c", "fl4.o"),
     @("fl4_video_stubs.c", "fl4_video_stubs.o"),
+    @("a7r3_wb_stub.c", "a7r3_wb_stub.o"),
     @("fl4_stubs.S", "fl4_stubs.o"),
     @("fl4_meta.S", "fl4_meta.o")
 )) {

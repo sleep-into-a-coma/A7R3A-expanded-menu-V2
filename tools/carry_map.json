@@ -422,5 +422,89 @@
   "VU2_ACT_AUDIO_SLOT80": {
     "source": "r3a-libs 2026-12-23: ACT_AudioLevelMeter vtable slot 80 (RTTI 0x8B2A80)",
     "value": 9120728
+  },
+  "LIRO_STROBE_ORIG": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 10991197
+  },
+  "LIRO_LVD_ORIG": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 10990589
+  },
+  "LIRO_OBJIF_FN": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 3463232
+  },
+  "LIRO_NOTIFY_OFF": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 10807576
+  },
+  "LIRO_SEND_OFF": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 11346660
+  },
+  "LIRO_RET_DISPATCH": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 11080649
+  },
+  "LIRO_RET_INIT": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 11444533
+  },
+  "LIRO_RET_SEQ": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 10429419
+  },
+  "LIRO_VU2_CAP_ST": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 3991553
+  },
+  "LIRO_VU2_EXTST": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 4177949
+  },
+  "LIRO_VU2_SELFT": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 2664339
+  },
+  "LIRO_VU2_PB_STAT": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 10931836
+  },
+  "LIRO_MWF_MSG_CTOR": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 132185
+  },
+  "LIRO_MWF_MSG_DTOR": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 131941
+  },
+  "LIRO_MWF_ADD_PARAM": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 132397
+  },
+  "LIRO_MWF_SET_RELAY": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 132523
+  },
+  "LIRO_MWF_PU_CTOR": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 144377
+  },
+  "LIRO_MWF_PU_DTOR": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 144353
+  },
+  "LIRO_MWF_PI_CTOR": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 144133
+  },
+  "LIRO_MWF_PI_DTOR": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 144109
+  },
+  "LIRO_MWF_ISSUE": {
+    "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
+    "value": 164877
   }
 }

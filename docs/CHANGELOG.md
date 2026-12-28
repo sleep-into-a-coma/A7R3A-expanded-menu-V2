@@ -5,6 +5,23 @@
 
 ---
 
+## 上游 v3.4 移植开发中（WIP，2026-12-28，未发版）
+
+- 分支 `port-v3.4` 正在同步上游 v3.4（WB 增强 / USB 3.0 PTP RAW 直出 /
+  原生 4:3 修复等）并适配 A7R3A；**未合并 main，不是正式发布**。
+- A7R3A 已完成：WB 核心（用户实测通过，日志 `SDK_WB_READY=1`）；PTP RAW 相机端
+  注入（`SDK_PTP_RAW=ON`、`BURST15_OK`、`HOOK_OK`，A7R3A CamAif 补丁 DMA
+  `armed=1`）；手机 APK 1.3.1 以 A7R3A PID `0x0D9B` 真机连接成功、读到
+  `INFO`/`SLOTS armed=1`。
+- 手机 APK 1.3.2（同 debug 签名、versionCode 12，`A7R3A-Injector-Mobile-1.3.2.apk`，
+  SHA-256 `b8e58f96b90417057b0ccf63af27fcb3878a65d66b7abd399e00771cf7a0c311`）
+  已加入无帧 pull 保护与 RESP 后 25ms 命令间隔，**待用户真机复测拍照→拉帧**。
+- 暂未完善：WB LPF 阻尼（选项无效果）；PTP RAW 实际拉帧/PC 客户端实测；
+  手机端仅保存 cRAW `.bin`，未封装 ARW/DNG；LIRO/拍摄结果预览暂停；
+  上游 v3.4 其它 A7R3A 变更未逐项验证；`dist` 正式 addon/FL4 仍为 V2.10 旧产物。
+- 完整状态、候选哈希与下一步：[PORT-V34-WIP.md](PORT-V34-WIP.md)、
+  [PTP-RAW-R3A.md](PTP-RAW-R3A.md)、[MOBILE-INJECT.md](MOBILE-INJECT.md)。
+
 ## LUT 选择器修复与手机端 1.2.1（2026-12-25，主分支热修复）
 
 - 源码提交 `872fa7511c09ef4bd79f9e0503fcbc5f04e91f77`：修复 V2.10 在 A7R3A 上

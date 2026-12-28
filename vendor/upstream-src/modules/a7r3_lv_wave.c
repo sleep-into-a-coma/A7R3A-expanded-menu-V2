@@ -1134,7 +1134,7 @@ void a7r3_lv_wave_tick(void)
      * UI as its underlay and later uncovers it when hidden (for example when
      * the radial menu opens).  Hide while those views are open and keep the
      * overlay hidden for a short settle period after they close. */
-    if (a7r3_radial_menu_is_open() ||
+    if (a7r3_radial_menu_is_open() || a7r3_radial_menu_is_cfg_open() ||
         a7r3_menu_touch_menu_open() || a7r3_menu_touch_fn_open() ||
         a7r3_menu_touch_wb_open() || a7r3_lut_view_is_open() ||
         a7r3_display_cal_is_view_open() || a7r3_dexp_browser_is_open()) {

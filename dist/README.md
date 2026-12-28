@@ -1,5 +1,10 @@
 # dist — A7R3A 拓展菜单 V2.10（上游 v3.3 移植版）
 
+> **⚠️ WIP：`dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 仍是 V2.10 旧产物。**
+> 当前 `port-v3.4` 分支候选在 `build/v34-ptp2/` 与 `prebuilt/`，本目录同时新增了
+> 上游 v3.4 的 PC GUI、A7R3A DMA、PC 脚本（含 SHA256SUMS）。这不是一份完整一致的
+> v3.4 发布包；实际状态和未完善项见 `..\docs\PORT-V34-WIP.md`。
+
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
 | `addon_lut.so` | 菜单模块（上游 v3.3 相机端移植；圆盘快捷菜单、双重曝光等） | 1,864,996 B | `fa48f32c95f0c178` |
@@ -23,10 +28,12 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 
 ## 配套手机端
 
-**A7R3A Injector Mobile 1.2.0**（包名 `com.a7r3a.otg`，versionCode 8）：
-`A7R3A-Injector-Mobile-1.2.0.apk`，1,009,187 B，SHA-256
-`ac21153c527240912fbffbed9d2d32ea5c14d33a8354ae0860b904da7efffc37`。
-APK 内置与本表相同的 V2.10 `addon_lut.so`、FL4 内核模块与 loader。
+**A7R3A Injector Mobile 1.3.2**（包名 `com.a7r3a.otg`，versionCode 12）：
+`A7R3A-Injector-Mobile-1.3.2.apk`，1,185,387 B，SHA-256
+`b8e58f96b90417057b0ccf63af27fcb3878a65d66b7abd399e00771cf7a0c311`。
+APK 在 `..\A7R3A-OTG-Injector\dist\`，内置 v34-ptp2 `addon_lut.so`（WB + PTP RAW）、
+WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader，并新增「USB-C RAW 直传（实验）」页。
+说明见 `..\docs\MOBILE-INJECT.md` 与 `..\docs\PTP-RAW-R3A.md`。
 
 ## 验证状态
 
@@ -49,3 +56,18 @@ APK 内置与本表相同的 V2.10 `addon_lut.so`、FL4 内核模块与 loader�
 `/dev/nflasha5` 前 64 字节（关闭 WBI 休眠快照）；它面向 A7R3 v3.10，
 **A7R3A 未验证，破坏启动链可能导致相机无法开机/变砖**。本仓库只支持纯 RAM
 注入，拔电池即恢复；请勿自行执行上游固化/写 Flash 流程。
+
+## USB RAW 直出配套 PC GUI（上游 v3.4）
+
+`A7R3_PTP_Raw_GUI.exe` 是上游 v3.4 GitHub release 中的官方配套 GUI 资产（未在仓库
+源码树中），32,146,513 B，SHA-256
+`d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238`。
+它是 `pc_ptp_raw.py` / `arw_dng.py` 的 CustomTkinter 前端（PyInstaller 打包，
+内置 PyUSB/Tk），标题仍沿用 ILCE-7RM3，但使用相同的 PC Remote PID `0x0C33`
+与 `0x9F01..0x9F05` PTP opcodes，可作为 A7R3A 的配套 PC 端工具。
+
+使用前相机端需注入包含 PTP RAW 的构建，并打开「USB RAW直出」；A7R3A 需要
+本文档同目录的 A7R3A 适配版 `a7r3_dma.ko`（槽跟踪 `armed=1`）。相机 USB 连接设为
+PC Remote（`054C:0C33`，libusb-win32 / libusb0）后运行 GUI。命令行等价工具为
+`pc_ptp_raw.py`（需 PyUSB）：`info` / `slots` / `watch --drain --watch-arw`。
+详细状态、地址与验证记录见 `..\docs\PTP-RAW-R3A.md`。

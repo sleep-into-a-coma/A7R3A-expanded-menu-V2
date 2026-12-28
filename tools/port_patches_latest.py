@@ -240,49 +240,10 @@ PATCHES = [
      "        return -3;\n"
      "    }\n"),
 
-    # v3.3 retries the DISP histogram-X patch forever until
-    # master_camera.uxc matches.  On A7R3A the resource layout is different
-    # (SDK_HIST_SHIFT never appears), so the worker re-read and re-parsed
-    # /proc/self/maps every 500 ms indefinitely while the UI thread contends
-    # for the same maps lock.  Keep the initial install attempt and a short
-    # retry window for late mapping, then stop; the state tracking for the
-    # overlay bars does not depend on this patch.
-    ("modules/a7r3_disp_state.c",
-     "static unsigned long g_mc_base;\n"
-     "static int g_mc_patched;\n"
-     "static unsigned g_last_try_ms;\n",
-     "static unsigned long g_mc_base;\n"
-     "static int g_mc_patched;\n"
-     "static unsigned g_last_try_ms;\n"
-     "static unsigned g_hist_tries;\n"),
-    ("modules/a7r3_disp_state.c",
-     "    g_last_try_ms = 0u;\n"
-     "    try_patch_hist_x();\n"
-     "    a7r3_log_str(\"SDK_DISPSTATE_OK\\n\");\n",
-     "    g_last_try_ms = 0u;\n"
-     "    g_hist_tries = 0u;\n"
-     "    try_patch_hist_x();\n"
-     "    a7r3_log_str(\"SDK_DISPSTATE_OK\\n\");\n"),
-    ("modules/a7r3_disp_state.c",
-     "    if (g_mc_patched)\n"
-     "        return;\n"
-     "    now = a7r3_now_ms();\n"
-     "    if ((unsigned)(now - g_last_try_ms) < 500u)\n"
-     "        return;\n"
-     "    g_last_try_ms = now;\n"
-     "    a7r3_maps_reload();\n"
-     "    try_patch_hist_x();\n",
-     "    if (g_mc_patched || g_hist_tries >= 4u)\n"
-     "        return;\n"
-     "    now = a7r3_now_ms();\n"
-     "    if ((unsigned)(now - g_last_try_ms) < 500u)\n"
-     "        return;\n"
-     "    g_last_try_ms = now;\n"
-     "    g_hist_tries++;\n"
-     "    a7r3_maps_reload();\n"
-     "    try_patch_hist_x();\n"
-     "    if (!g_mc_patched && g_hist_tries == 4u)\n"
-     "        a7r3_log_str(\"SDK_HIST_NO_MATCH\\n\");\n"),
+    # v3.4 rewrote a7r3_disp_state.c: try_patch_hist_x() now reloads maps only
+    # when the master_camera base changes and retries are cheap.  The old
+    # v3.3 A7R3A "stop after 4 tries" patch is therefore no longer needed and
+    # would fight v3.4's new resource-recheck/repatch logic.  Keep upstream.
 
     # v3.3 added a VDF pre-flip overlay painter.  The A7R3A port keeps the
     # proven V2.03 generic-overlay path (ov_pre_ioctl + ov_tick(1)); that

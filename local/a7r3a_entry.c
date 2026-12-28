@@ -18,6 +18,7 @@
 #include "a7r3_bulb14.h"
 #include "a7r3_aspect43.h"
 #include "a7r3_staple_track.h"
+#include "a7r3_liro.h"
 #include "a7r3_wifi5g.h"
 #include "a7r3_focus_bracket.h"
 #include "a7r3_focus_bracket_view.h"
@@ -29,6 +30,8 @@
 #include "a7r3_rear_lcd60.h"
 #include "a7r3_ev_dial.h"
 #include "a7r3_double_exp.h"
+#include "a7r3_wb_ext.h"
+#include "a7r3_ptp_raw.h"
 #include "a7r3_config.h"
 #include "a7r3_native_tab7.h"
 
@@ -173,6 +176,7 @@ static void *native_tab7_worker(void *arg)
     a7r3_bulb14_install();
     a7r3_aspect43_install();
     a7r3_staple_track_install();
+    a7r3_liro_install();
     a7r3_wifi5g_install();
     a7r3_focus_bracket_install();
     a7r3_video_mod_install();
@@ -184,6 +188,8 @@ static void *native_tab7_worker(void *arg)
     a7r3_long_exp_install();
     a7r3_ev_dial_install();
     a7r3_dexp_install();
+    a7r3_wb_ext_install();
+    a7r3_ptp_raw_install();
     a7r3_radial_menu_install();
 
     if (a7r3_native_tab7_install() != 0) {
@@ -219,6 +225,8 @@ static void *native_tab7_worker(void *arg)
 
                 a7r3_native_tab7_remove();
                 a7r3_radial_menu_remove();
+                a7r3_ptp_raw_remove();
+                a7r3_wb_ext_remove();
                 a7r3_dexp_remove();
                 a7r3_ev_dial_remove();
                 a7r3_long_exp_remove();
@@ -238,6 +246,7 @@ static void *native_tab7_worker(void *arg)
                 a7r3_aspect43_set_enabled(0);
                 a7r3_aspect43_remove();
                 a7r3_staple_track_remove();
+                a7r3_liro_remove();
                 a7r3_bulb14_remove();
                 a7r3_lut_remove();
                 a7r3_frame_mask_remove();
@@ -288,8 +297,11 @@ static void *native_tab7_worker(void *arg)
         a7r3_display_cal_view_tick();
         a7r3_focus_bracket_view_tick();
         a7r3_long_exp_tick();
+        a7r3_liro_tick();
         a7r3_ev_dial_tick();
         a7r3_dexp_tick();
+        a7r3_wb_ext_tick();
+        a7r3_ptp_raw_tick();
     }
 }
 

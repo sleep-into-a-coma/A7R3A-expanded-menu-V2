@@ -104,6 +104,61 @@ typedef struct {
     uint32_t reserved;
 } A7r3VideoConfig;
 
+/* A7R3A: upstream v3.4 WB enhancement ABI, using the next free R3A fd.
+ * 0x7E65 is already A7R3_LUT_FD_BANK on this port. */
+#define A7R3_LUT_FD_WB          0x7E66u
+
+#define A7R3_WB_MAGIC           0x57423130u /* 'WB10' */
+#define A7R3_WB_CMD_QUERY       0u
+#define A7R3_WB_CMD_SET         1u
+#define A7R3_WB_CMD_UNHOOK      2u
+
+#define A7R3_WB_FLAG_ENABLE     (1u << 0)
+#define A7R3_WB_FLAG_LOCK       (1u << 1)
+#define A7R3_WB_FLAG_OVERRIDE   (1u << 2)
+#define A7R3_WB_FLAG_BIAS       (1u << 3)
+#define A7R3_WB_FLAG_STRB_BIAS  (1u << 4)
+#define A7R3_WB_FLAG_LPF_SET    (1u << 5)
+
+#define A7R3_WB_GAIN_MIN        0x1000u
+#define A7R3_WB_GAIN_MAX        0xF800u
+
+#define A7R3_WB_LPF_STOCK       0u
+#define A7R3_WB_LPF_FAST        1u
+#define A7R3_WB_LPF_SLOW        2u
+#define A7R3_WB_LPF_VERY_SLOW   3u
+#define A7R3_WB_LPF_FREEZE      4u
+
+typedef struct {
+    uint32_t magic;
+    uint32_t flags;
+    uint16_t override_r;
+    uint16_t override_b;
+    uint16_t r_scale_q10;
+    uint16_t b_scale_q10;
+    uint16_t strb_r_q10;
+    uint16_t strb_b_q10;
+    int8_t   strb_amb_off;
+    uint8_t  lpf_mode;
+    uint16_t reserved;
+} A7r3WbConfig;
+
+typedef struct {
+    uint32_t magic;
+    uint32_t hooks_state;
+    uint32_t aim_hits;
+    uint32_t strb_hits;
+    uint16_t obs_r;
+    uint16_t obs_b;
+    uint16_t lock_r;
+    uint16_t lock_b;
+    uint16_t obs_strb_r;
+    uint16_t obs_strb_b;
+    uint8_t  obs_strb_amb;
+    uint8_t  lpf_applied;
+    uint16_t reserved;
+} A7r3WbStatus;
+
 #define A7R3_LUT_CATALOG_COMMIT    0x100u
 #define A7R3_LUT_CATALOG_ABORT     0x101u
 #define A7R3_LUT_CATALOG_MATCH     0x102u
@@ -262,5 +317,7 @@ _Static_assert(offsetof(A7r3LookSlotPacket, gamma96) == 44, "slot gamma offset")
 _Static_assert(offsetof(A7r3LookSlotPacket, grid1620) == 428, "slot grid offset");
 _Static_assert(sizeof(A7r3LookAdjust) == 6, "adjust layout");
 _Static_assert(sizeof(A7r3VideoConfig) == 16, "video config size");
+_Static_assert(sizeof(A7r3WbConfig) == 24, "wb config size");
+_Static_assert(sizeof(A7r3WbStatus) == 32, "wb status size");
 
 #endif /* FL4_ABI_H */

@@ -21,15 +21,17 @@ if not exist build mkdir build
 
 "%GCC%" %CFLAGS% -c fl4.c -o build\fl4.o || exit /b 1
 "%GCC%" %CFLAGS% -c fl4_video_stubs.c -o build\fl4_video_stubs.o || exit /b 1
+"%GCC%" %CFLAGS% -c a7r3_wb_stub.c -o build\a7r3_wb_stub.o || exit /b 1
 "%GCC%" %CFLAGS% -c fl4_stubs.S -o build\fl4_stubs.o || exit /b 1
 "%GCC%" %CFLAGS% -c fl4_meta.S -o build\fl4_meta.o || exit /b 1
-"%LD%" -r -o build\a7r3_fl4_r3a.ko build\fl4.o build\fl4_video_stubs.o build\fl4_stubs.o build\fl4_meta.o || exit /b 1
+"%LD%" -r -o build\a7r3_fl4_r3a.ko build\fl4.o build\fl4_video_stubs.o build\a7r3_wb_stub.o build\fl4_stubs.o build\fl4_meta.o || exit /b 1
 
 "%GCC%" %CFLAGS% -DFL4_DRYRUN -DFL4_PROBE -Wno-unused-function -c fl4.c -o build\fl4_probe.o || exit /b 1
 "%GCC%" %CFLAGS% -DFL4_DRYRUN -DFL4_PROBE -Wno-unused-function -c fl4_video_stubs.c -o build\fl4_video_stubs_probe.o || exit /b 1
+"%GCC%" %CFLAGS% -DFL4_DRYRUN -DFL4_PROBE -Wno-unused-function -c a7r3_wb_stub.c -o build\a7r3_wb_stub_probe.o || exit /b 1
 "%GCC%" %CFLAGS% -DFL4_DRYRUN -DFL4_PROBE -c fl4_stubs.S -o build\fl4_stubs_probe.o || exit /b 1
 "%GCC%" %CFLAGS% -DFL4_DRYRUN -DFL4_PROBE -c fl4_meta.S -o build\fl4_meta_probe.o || exit /b 1
-"%LD%" -r -o build\a7r3_fl4_r3a_probe.ko build\fl4_probe.o build\fl4_video_stubs_probe.o build\fl4_stubs_probe.o build\fl4_meta_probe.o || exit /b 1
+"%LD%" -r -o build\a7r3_fl4_r3a_probe.ko build\fl4_probe.o build\fl4_video_stubs_probe.o build\a7r3_wb_stub_probe.o build\fl4_stubs_probe.o build\fl4_meta_probe.o || exit /b 1
 
 python "%~dp0fix_flags.py" build\a7r3_fl4_r3a.ko || exit /b 1
 python "%~dp0fix_flags.py" build\a7r3_fl4_r3a_probe.ko || exit /b 1
