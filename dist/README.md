@@ -1,13 +1,13 @@
-# dist — A7R3A 拓展菜单（v3.4 WIP / USB RAW 暂缓）
+# dist — A7R3A 拓展菜单（v3.4 WIP）
 
 > **⚠️ WIP：当前 `main` 的上游 v3.4 移植仍未发正式版。**
-> `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步到最新 WIP 候选（WB 核心、PTP RAW
-> 代码在包内，但 **USB RAW 菜单项已临时置灰**，等待实际拉帧问题修复后再开放）。
+> `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步到当前 WIP 候选：WB 核心、PTP RAW
+> 代码在包内且 **USB RAW 菜单已恢复可用、不再被强制置灰**，并含固化健康标记。
 > LIRO 暂停；WB LPF 阻尼未实现。完整状态见 `..\docs\PORT-V34-WIP.md`。
 
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
-| `addon_lut.so` | 菜单模块（v3.4 WIP；WB/PTP RAW 代码已编入，USB RAW 菜单置灰，含固化健康标记） | 2,265,976 B | `e4f4cb4e35daf483` |
+| `addon_lut.so` | 菜单模块（v3.4 WIP；WB/PTP RAW 代码已编入，USB RAW 可用，含固化健康标记） | 2,265,592 B | `d89bde138fed7102` |
 | `a7r3_fl4_r3a.ko` | WB FL4 内核模块（4:3 / 视频 / 长曝 / WB_EXT 等） | 50,192 B | `1723b6bb0b4433b6` |
 
 完整校验见 `SHA256SUMS.txt`。`dist\addon_lut.so` 与构建输出 `build\addon_lut.so`
@@ -38,8 +38,9 @@ WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader，并新增「USB-C RAW 直传（
 ## 验证状态
 
 - `addon_lut.so` 强未定义符号 0（弱引用 3 个可空）；WB FL4 为 WIP `prebuilt/a7r3_fl4_r3a.ko` 的同字节副本。
-- **USB RAW 暂缓**：PTP RAW 相机端代码仍编入以保留后续修复基础，但界面强制置灰，且
-  `a7r3_ptp_raw_set_enabled(1)` 在底层拒绝（包括旧 `CONFIG.CFG` 的恢复），不会误触发实验功能。
+- **USB RAW 可用**：不再强制置灰；菜单沿用 `a7r3_ptp_raw_is_ready()` 检测
+  `libInfraUsbCmn.so`/`libptp.so`，`a7r3_ptp_raw_set_enabled()` 可正常开启/关闭并支持旧配置恢复。
+  实际 RAW 拉帧与手机端预览仍待实测。
 - V2.10 本轮在 ILCE-7RM3A fw 1.00 上实测：扩展菜单进入/切换与选项设置；
   “长按多选择器中央”呼出轮盘、松开中央保持、推摇杆选择/松开执行；Fn 模式
   原逻辑实测正常（MENU/C1~C4 未逐项复测）；实时取景波形浮窗菜单进出无卡顿、
@@ -68,10 +69,10 @@ WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader，并新增「USB-C RAW 直传（
 内置 PyUSB/Tk），标题仍沿用 ILCE-7RM3，但使用相同的 PC Remote PID `0x0C33`
 与 `0x9F01..0x9F05` PTP opcodes，可作为 A7R3A 的配套 PC 端工具。
 
-当前构建的「USB RAW直出」菜单项**故意置灰、不可开启**；下列流程仅在后续将
-`A7R3_PTP_RAW_UI_GRAYED` 改为 0 并完成拉帧验收后适用。届时 A7R3A 需要
-本文档同目录的 A7R3A 适配版 `a7r3_dma.ko`（槽跟踪 `armed=1`）。相机 USB 连接设为
-PC Remote（`054C:0C33`，libusb-win32 / libusb0）后运行 GUI。命令行等价工具为
+当前构建的「USB RAW直出」菜单已恢复可用，不再被强制置灰；在检测到 PTP 相关库后可开启。
+A7R3A 需要本文档同目录的 A7R3A 适配版 `a7r3_dma.ko`（槽跟踪 `armed=1`）。相机 USB 连接设为
+PC Remote（A7R3A = `054C:0D9B`，R3 = `0x0C33`；libusb-win32 / libusb0）后运行 GUI；
+官方 GUI 的 USB PID 输入框填 `0x0D9B`。命令行等价工具为
 `pc_ptp_raw.py`（需 PyUSB）：`info` / `slots` / `watch --drain --watch-arw`。
 详细状态、地址与验证记录见 `..\docs\PTP-RAW-R3A.md`。
 
