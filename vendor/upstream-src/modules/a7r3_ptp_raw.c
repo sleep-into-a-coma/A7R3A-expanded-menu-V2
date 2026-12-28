@@ -1196,12 +1196,6 @@ void a7r3_ptp_raw_set_enabled(int on)
     int want = on ? 1 : 0;
     if (!g_installed || want == g_enabled) return;
     if (want) {
-#if A7R3_PTP_RAW_UI_GRAYED
-        /* UI is temporarily greyed while frame transfer is being fixed.
-         * Refuse both menu writes and stale config restore attempts. */
-        a7r3_log_str("SDK_PTP_RAW=DISABLED_PENDING_FIX\n");
-        return;
-#endif
         if (!a7r3_ptp_raw_is_ready()) {
             a7r3_log_str("SDK_PTP_RAW=ENABLE_NO_LIBS\n");
             return;

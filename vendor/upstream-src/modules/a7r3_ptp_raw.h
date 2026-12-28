@@ -1,14 +1,6 @@
 #ifndef A7R3_PTP_RAW_H
 #define A7R3_PTP_RAW_H
 
-/* Temporary UI hold: the camera-side path initializes, but actual PTP RAW
- * frame transfer still needs fixing/validation. Keep the menu entry visible
- * and greyed-out, and refuse enabling it (including from saved CONFIG.CFG).
- * Set to 0 when the transfer path is ready to re-enable the UI. */
-#ifndef A7R3_PTP_RAW_UI_GRAYED
-#define A7R3_PTP_RAW_UI_GRAYED 1
-#endif
-
 /* USB 3.0 PC Remote PTP raw burst offload (Phase 1C).
  * Pure-RAM, default OFF so stock PC Remote / Imaging Edge remain untouched.
  * When enabled:
