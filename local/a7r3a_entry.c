@@ -199,6 +199,8 @@ static void *native_tab7_worker(void *arg)
         /* Success feedback for EXEC / RAM load: the add-on is installed and menu hooks are live. */
         a7r3_fb_toast_show("EXT LOADED", 2500u);
         a7r3_log_str("SDK_TOAST_SHOWN\n");
+        /* Completion evidence required by the A7R3A persistent loader's health gate. */
+        a7r3_log_str("SDK_INSTALL_COMPLETE\n");
     }
 
     for (;;) {
