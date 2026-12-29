@@ -81,6 +81,7 @@ static volatile int g_stop = 0;
 static volatile int g_worker_started = 0;
 static volatile int g_ready = 0;
 static volatile int g_dma_ready = 0;
+static volatile int g_dma_attempted = 0;
 
 static volatile int g_state_lock = 0;
 
@@ -1148,6 +1149,7 @@ int a7r3_ptp_raw_install(void)
     g_installed = 1;
     g_enabled = 0;
     g_dma_ready = 0;
+    g_dma_attempted = 0;
     g_last_tick_ms = a7r3_now_ms();
     a7r3_log_str(g_ready ? "SDK_PTP_RAW=READY\n" : "SDK_PTP_RAW=NOT_READY\n");
     return 0;
@@ -1159,6 +1161,8 @@ void a7r3_ptp_raw_remove(void)
     ptp_raw_deactivate();
     g_enabled = 0;
     g_installed = 0;
+    g_dma_ready = 0;
+    g_dma_attempted = 0;
 }
 
 void a7r3_ptp_raw_tick(void)
@@ -1168,6 +1172,20 @@ void a7r3_ptp_raw_tick(void)
     now = a7r3_now_ms();
     if ((unsigned)(now - g_last_tick_ms) < 500u) return;
     g_last_tick_ms = now;
+    /*
+     * The persistent loader starts the add-on before the USB subsystem has
+     * loaded libptp.so / libInfraUsbCmn.so.  The menu can therefore request
+     * USB RAW while the libraries are still absent.  Poll here and finish the
+     * activation once both libraries appear (for example after switching the
+     * camera to PC Remote).  A failed DMA load is retried only when the user
+     * toggles the feature again, matching the previous one-shot behavior.
+     */
+    if (!g_dma_attempted && a7r3_ptp_raw_is_ready()) {
+        g_dma_attempted = 1;
+        a7r3_log_str("SDK_PTP_RAW=LIBS_READY\n");
+        g_dma_ready = a7r3_kmod_ensure_dma();
+        a7r3_log_str("SDK_PTP_RAW=ON\n");
+    }
     ptp_raw_apply_active();
 }
 
@@ -1196,17 +1214,24 @@ void a7r3_ptp_raw_set_enabled(int on)
     int want = on ? 1 : 0;
     if (!g_installed || want == g_enabled) return;
     if (want) {
-        if (!a7r3_ptp_raw_is_ready()) {
-            a7r3_log_str("SDK_PTP_RAW=ENABLE_NO_LIBS\n");
-            return;
-        }
-        g_dma_ready = a7r3_kmod_ensure_dma();
         g_enabled = 1;
+        g_dma_ready = 0;
+        g_dma_attempted = 0;
         g_last_tick_ms = a7r3_now_ms();
-        ptp_raw_apply_active();
-        a7r3_log_str("SDK_PTP_RAW=ON\n");
+        if (a7r3_ptp_raw_is_ready()) {
+            g_dma_attempted = 1;
+            g_dma_ready = a7r3_kmod_ensure_dma();
+            ptp_raw_apply_active();
+            a7r3_log_str("SDK_PTP_RAW=ON\n");
+        } else {
+            /* Defer library patching until the USB subsystem loads the PTP
+             * libraries; ptp_raw_tick() completes activation automatically. */
+            a7r3_log_str("SDK_PTP_RAW=ON_PENDING_LIBS\n");
+        }
     } else {
         g_enabled = 0;
+        g_dma_ready = 0;
+        g_dma_attempted = 0;
         ptp_raw_deactivate();
         a7r3_log_str("SDK_PTP_RAW=OFF\n");
     }

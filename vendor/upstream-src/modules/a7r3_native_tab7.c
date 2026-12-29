@@ -2390,9 +2390,11 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
             : "未找到 viewUnified2/libObj 备份读取符号，当前不可用";
     case STR_SYN_PTP_RAW_T:   return "USB RAW直出";
     case STR_SYN_PTP_RAW_G:
-        return a7r3_ptp_raw_is_ready()
-            ? "PC遥控USB3.0 bMaxBurst=15与DMA330连拍直出（默认关）"
-            : "未找到 libInfraUsbCmn/libptp，当前不可用";
+        if (!a7r3_ptp_raw_is_ready())
+            return a7r3_ptp_raw_get_enabled()
+                ? "已开启；切换到电脑遥控(PC Remote)加载 PTP 库后自动生效"
+                : "可先开启；切换到电脑遥控(PC Remote)连接后自动加载 PTP RAW";
+        return "PC遥控USB3.0 bMaxBurst=15与DMA330连拍直出（默认关）";
     case STR_SYN_VID_EN_T:    return "记录设置扩展选项";
     case STR_SYN_VID_EN_G:
         return a7r3_video_mod_is_ready()
@@ -3432,8 +3434,6 @@ static int mgr_is_grayout_hook(void *mgr, int proc_id)
         return 1;
     if (proc_id == PROC_ID_EXT_REAR_LCD60 && !a7r3_rear_lcd60_is_ready())
         return 1;
-    if (proc_id == PROC_ID_EXT_PTP_RAW && !a7r3_ptp_raw_is_ready())
-        return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
         return 1;
     if (proc_id == PROC_ID_EXT_PERF_FIX && !a7r3_perf_fix_is_ready())
@@ -3479,8 +3479,6 @@ static int mgr_is_grayout_val_hook(void *mgr, int proc_id, int val)
     if (is_vid_proc_grayout(proc_id))
         return 1;
     if (proc_id == PROC_ID_EXT_REAR_LCD60 && !a7r3_rear_lcd60_is_ready())
-        return 1;
-    if (proc_id == PROC_ID_EXT_PTP_RAW && !a7r3_ptp_raw_is_ready())
         return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
         return 1;
