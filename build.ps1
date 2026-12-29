@@ -154,6 +154,8 @@ if ($LASTEXITCODE -ne 0) { throw "so_doctor failed" }
 Write-Host "[5/6] undefined-symbol check" -ForegroundColor Cyan
 & $py (Join-Path $root "tools\undef_check.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "strong undefined symbols present" }
+& $py (Join-Path $root "tools\check_aspect43_fix.py") $Out
+if ($LASTEXITCODE -ne 0) { throw "aspect43 fix regression check failed" }
 
 Write-Host "[6/6] done" -ForegroundColor Cyan
 Write-Host "[OK] $Out ($((Get-Item -LiteralPath $Out).Length) B)" -ForegroundColor Green

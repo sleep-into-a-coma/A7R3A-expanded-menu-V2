@@ -506,5 +506,121 @@
   "LIRO_MWF_ISSUE": {
     "source": "v3.4 A7R3A mapping: LIRO solver/table evidence (see local/modules/a7r3_liro_table.h)",
     "value": 164877
+  },
+  "LIBOBJ_BACKUP_READ_GOT": {
+    "source": "A7R3A v3.10 libobj_caution lib: issue #1/e6e04c8 rebuild (local override removed)",
+    "value": 18989528
+  },
+  "LIBOBJ_BACKUP_READ4B_GOT": {
+    "source": "A7R3A v3.10 libobj_caution lib: issue #1/e6e04c8 rebuild (local override removed)",
+    "value": 18989680
+  },
+  "LIBMPRCTRL_ZDA_PV_GOT": {
+    "source": "A7R3A v3.10 libmprctrl: _ZdaPv GOT verified by .rel.plt offset 0x4348c",
+    "value": 275596
+  },
+  "LIBMPRCTRL_STILLMGR_PTR": {
+    "source": "A7R3A v3.10 libmprctrl: MprCtrl::mp_stillMgr dynsym 0x45a88",
+    "value": 285320
+  },
+  "LIBMPRCTRL_STILLDATA_GUARD": {
+    "source": "A7R3A v3.10 libmprctrl: StillDataTable guard reached from CreateStillData 0x1cf4a",
+    "value": 285800
+  },
+  "LIBMPRCTRL_GET_BK_SIZE_REAL": {
+    "source": "A7R3A v3.10 libmprctrl: MprCtrlStillMgr::GetBackupStillSize 0x1b0f1",
+    "value": 110833
+  },
+  "LIBMPRCTRL_CREATE_DATA_REAL": {
+    "source": "A7R3A v3.10 libmprctrl: MprCtrlStillMgr::CreateStillData 0x1c16d",
+    "value": 115053
+  },
+  "VU2_SIZE_ELEM_VT_GETVAL_SLOT": {
+    "source": "A7R3A v3.10 viewUnified2: vtable 0x890d88 + 0x14",
+    "value": 8981916
+  },
+  "VU2_SIZE_ELEM_VT_GRAYVAL_SLOT": {
+    "source": "A7R3A v3.10 viewUnified2: vtable slot",
+    "value": 8981960
+  },
+  "VU2_SIZE_ELEM_VT_DISVAL_SLOT": {
+    "source": "A7R3A v3.10 viewUnified2: vtable slot",
+    "value": 8981972
+  },
+  "VU2_SIZE_ELEM_GETVAL_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: verified native getValue at 0x44bd50",
+    "value": 4504913
+  },
+  "VU2_SIZE_ELEM_GRAYVAL_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: code +0x134",
+    "value": 4503077
+  },
+  "VU2_SIZE_ELEM_DISVAL_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: code +0x134",
+    "value": 4505069
+  },
+  "VU2_SIZE_ELEM_ISGRAY_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: code +0x134",
+    "value": 4502235
+  },
+  "VU2_SIZE_ELEM_ISGRAY_HLP_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: code +0x134",
+    "value": 4501965
+  },
+  "VU2_SIZE_ELEM_GET_ASPECT_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: code +0x134",
+    "value": 4502441
+  },
+  "VU2_SIZE_ELEM_GET_APSC_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: code +0x134",
+    "value": 4502573
+  },
+  "VU2_PS_CTOR_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: ParamList::C1Ej PLT",
+    "value": 1410356
+  },
+  "VU2_GET_APP_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: getInstance PLT",
+    "value": 1394188
+  },
+  "VU2_GET_MODEL_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: getCurrentStillRecModelId PLT",
+    "value": 1418504
+  },
+  "VU2_GET_PARAM_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: getModelInfo/getParam PLT",
+    "value": 1413876
+  },
+  "VU2_PS_FIND_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: Thumb function",
+    "value": 1428093
+  },
+  "VU2_PARAM_GETINT_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: Thumb function",
+    "value": 1428085
+  },
+  "VU2_PS_DTOR_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: ParamList::D1Ev PLT",
+    "value": 1408576
+  },
+  "VU2_NEW_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: _Znwj PLT resolved at 0x153a9c",
+    "value": 1391260
+  },
+  "VU2_PRMLONG_CTOR_REAL": {
+    "source": "A7R3A v3.10 viewUnified2: ParamBase/PrmLong ctor at 0x15ca34 (Thumb 0x15ca35)",
+    "value": 1428021
+  },
+  "VU2_PS_ADD_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: ParamList::add PLT resolved at 0x157af0",
+    "value": 1407728
+  },
+  "VU2_REQ_EXEC_PLT": {
+    "source": "A7R3A v3.10 viewUnified2: requestModelExecute PLT resolved at 0x155dec",
+    "value": 1400300
+  },
+  "VU2_MODEL_STILL_STR": {
+    "source": "A7R3A v3.10 viewUnified2: '@M00B' at 0x62c8ae",
+    "value": 6473902
   }
 }
