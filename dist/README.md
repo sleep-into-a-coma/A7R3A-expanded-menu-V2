@@ -6,6 +6,10 @@
 > 确认弹窗上键修复；并已实际编入上游 `e6e04c8` 的原生 4:3 + JPEG 单独拍摄缓存修复
 > （issue #1，R3A 偏移独立解析）。WB 核心与 USB RAW 注入链路已实机验证；LPF 阻尼尚未实现、
 > 手机实际 RAW 拉帧/预览仍待真机复测；LIRO 暂停。完整边界见 `..\docs\PORT-V34-WIP.md`。
+> **可选固化包默认不安装**：V2.20 Release 另附 `A7R3A-Persist-V2.20-Optional.zip`（PC only），
+> 会写相机内部 Flash，可能因错误、不兼容或断电导致无法开机/变砖。默认一键注入与手机 APK
+> 仍只做纯 RAM 注入，不会自动运行该包。历史真机成功用的是较早的 `d89bde13…` 插件，
+> 当前 `426be539…` 固化组合尚未真机复测。详见 `..\docs\PERSIST-OPTIONAL.md`。
 
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
@@ -73,11 +77,16 @@ ARW2 最新帧预览和“实时监看最新帧（不逐帧存盘）”模式。
 
 ## 固化与 Flash 风险
 
-本版**不导入、不编译、不打包、不运行**上游 v3.4 的 persistent-entry / Flash
-安装器。该路线会写 `/etc/A7R3PRE.SO`、`/etc/ld.so.preload`，并清零
-`/dev/nflasha5` 前 64 字节（关闭 WBI 休眠快照）；它面向 A7R3 v3.10，
-**A7R3A 未验证，破坏启动链可能导致相机无法开机/变砖**。本仓库只支持纯 RAM
-注入，拔电池即恢复；请勿自行执行上游固化/写 Flash 流程。
+默认的一键注入与手机 APK 只做纯 RAM 注入，不写 Flash，拔电池即恢复。V2.20 Release
+另附单独的 PC 可选固化包，**默认不安装**：它会把 ABI 2 持久 loader 写入相机内部
+Flash 的 `/etc/A7R3PRE.SO` 与 `/etc/ld.so.preload`，并可能需另行授权用官方接口失效
+`/dev/nflasha5` 的 WBI 休眠快照。**错误、兼容性失败、机型/固件不匹配或写入中断电，都
+可能导致相机无法开机/变砖，严重时需服务模式或维修。**
+
+该固化方案于 2026-12-28 用较早的 `d89bde13…` 插件实测冷启动成功；包内后续的
+`1c1eeb23…` 与当前 V2.20 `426be539…` pin 仅通过离线校验，未在真实相机上重新固化/启动。
+完整危险警告、备份、失败恢复与卸载步骤见 `..\docs\PERSIST-OPTIONAL.md`，以及可选固化
+包内的 `README.md`、`docs\ONE-CLICK-PERSIST.md`。不能接受风险者请不要使用固化包。
 
 ## USB RAW 直出配套 PC GUI（上游 v3.4）
 
@@ -100,4 +109,4 @@ PC Remote（A7R3A = `054C:0D9B`，R3 = `0x0C33`；libusb-win32 / libusb0）后�
 
 `local/a7r3a_entry.c` 在原生菜单安装成功后额外输出一行 `SDK_INSTALL_COMPLETE`，供
 外部 A7R3A 持久化 loader 的健康门识别；纯 RAM 注入时只是多一行日志，不改变菜单行为。
-本仓库本身仍不包含、不分发固化/写 Flash 安装器。
+默认菜单源码与本目录不含固化/写 Flash 安装器；可选固化包是 Release 中单独的高风险附件。

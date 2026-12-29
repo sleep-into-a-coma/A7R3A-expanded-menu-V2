@@ -5,6 +5,10 @@
 > 采用可折叠侧栏与底部四页，支持 Git 注入包更新、可选 RAM LUT 与 SD LUT/WAV 写入，
 > 并保留最新 RAW 帧 ARW2 预览与相册删除确认弹窗按键修复；真机 UI/更新/资源/拍照→拉帧→
 > 预览仍待复测。
+>
+> **手机 APK 仍然只做纯 RAM 注入，不提供固化/写 Flash 入口。** V2.20 Release 另附的
+> PC 可选固化包与手机 APK 无关，默认不安装；它会写相机内部 Flash，错误/不兼容/断电
+> 可能导致无法开机/变砖。详见 [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md)。
 
 > **更新提示**：本文主体记录早期的 A7R3Probe / A7R3A INJECTOR（Python/Termux
 > 与旧单 APK）路线，保留作历史说明。当前独立 Android 注入器为

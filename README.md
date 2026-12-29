@@ -11,11 +11,19 @@
 > （`SDK_PTP_RAW=ON_PENDING_LIBS`），切到 PC Remote 加载两库后自动完成 DMA/hooks 激活。
 > 发布说明见 [Release V2.20](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)，
 > 详细边界见 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)（文件名保留历史）。
+> **可选固化包（PC，高风险，默认不安装）**：同一 Release 另附单独的
+> `A7R3A-Persist-V2.20-Optional.zip`（15,842,146 B，SHA-256 `56025460…42c30caa02`）。
+> 它会把持久 loader 写入相机内部 Flash，可能因错误、
+> 兼容性、固件不匹配或中途断电导致无法开机/变砖；2026-12-28 的真机成功使用的是较早的
+> `d89bde13…` 插件，当前 `426be539…` 固化组合尚未真机复测。默认一键注入与手机 APK
+> **仍然只做纯 RAM 注入**，不会自动安装该包。不接受风险请勿下载/运行，详见
+> [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。
 > 以下保留 V2.10 基线功能表和历史验证记录，不代表每个 v3.4 增量都已验收。
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
 > 其它机型偏移不同，注入器会拒绝注入。  
-> **纯 RAM 注入 · 不写 Flash · 不改固件文件 · 拔电池即完全恢复。**
+> **默认流程：纯 RAM 注入 · 不写 Flash · 不改固件文件 · 拔电池即完全恢复。**
+> 可选固化包是独立的例外，风险见上。
 
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
@@ -27,11 +35,12 @@
 > 修复呼出轮盘时的旧菜单残留。圆盘菜单快捷键新增“长按多选择器中央”。
 > 详细移植、验证范围与已知限制见 [docs/PORT-V33.md](docs/PORT-V33.md)。
 
-> **固化 / Flash 风险声明**：本版**不导入、不编译、不打包、不运行**上游 v3.4 的
-> persistent-entry / Flash 安装路线。该上游路线会写 `/etc/A7R3PRE.SO` 与
-> `/etc/ld.so.preload`，并清零 `/dev/nflasha5` 前 64 字节以关闭 WBI 休眠快照；它面向
-> A7R3 v3.10，**A7R3A 未经验证，写坏启动链可能导致相机无法开机或变砖**。请只使用
-> 纯 RAM 注入，不要自行执行上游固化/写 Flash 流程。
+> **可选固化 / Flash 风险声明**：默认一键注入与手机 APK 只做纯 RAM 注入。另附的 PC
+> 可选固化包会写相机内部 Flash：`/etc/A7R3PRE.SO` 与 `/etc/ld.so.preload`；干净相机还
+> 可能需要经另行明确授权，用官方接口失效 `/dev/nflasha5` 的 WBI 休眠快照。**错误、兼容性
+> 失败、固件不匹配或写入中断电可能导致相机无法开机/变砖，严重时需服务模式或维修。**
+> 该固化方案在 2026-12-28 用较早的 `d89bde13…` 插件真机冷启动成功；之后 pin 和当前
+> V2.20 `426be539…` 组合仅通过离线校验，未真机复测。不能接受风险者请只用默认纯 RAM 注入。
 
 ## 两个上游项目
 
@@ -39,7 +48,7 @@
 
 1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
    `v3.4`（tag `v3.4`，commit `64902c8747856ae42a625230e4c238352fc3fff5`），GPL-3.0。\
-   `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单，以及 v3.4 新增的白平衡增强（WB_EXT）与 USB 3.0 PTP RAW 直出模块；本版只移植相机端功能，未导入上游桌面端和固化/Flash 安装器。
+   `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单，以及 v3.4 新增的白平衡增强（WB_EXT）与 USB 3.0 PTP RAW 直出模块；默认主包只移植相机端 RAM 功能，未导入上游桌面端和固化安装器。可选固化包作为单独的高风险附件分发。
 2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
    本版沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
@@ -113,9 +122,10 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 - **v3.3 通用浮窗兼容**：A7R3A 上通用浮窗（实时波形/示波器）使用 V2.03 的 present-hook 三面绘制路径；VDF pre-flip 只保留给 ghost/panel/toast。因此 v3.3 的 VDF 1:1 浮窗同步在此分支被有意旁路。原生菜单/侧栏退出后波形浮窗延迟 400ms 重建底图，以避免旧菜单画面残留在浮窗底图中。
 - **圆盘菜单“长按多选择器中央”**：5 向摇杆按住中央时不能同时上报方向。该模式下长按呼出后须松开中央，再推摇杆选择；松开摇杆执行（未选方向时短按中央关闭）。Fn/MENU/C1~C4 仍是按住、选择、松开执行；按住中央时用控制轮选择并松开中央，仍按原逻辑执行。
 - **触摸追踪 / ttrack**：上游 v3.3 的 `a7r3_ttrack` 内核模块、touch-track 用户态与实验性 probe 不参与本版构建，本版不提供触摸追踪增强。
-- **固化 / Flash**：本版不包含上游 persistent-entry/Flash 安装器，不支持固化；详见本页顶部风险声明。
+- **固化 / Flash（可选）**：默认流程和手机 APK 仍只做纯 RAM 注入，不写 Flash。PC 可选固化包会写相机内部 Flash，可能导致无法开机/变砖；仅适合能接受风险并会保留备份的用户。历史验证与当前限制见 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
 - **手机注入器**：最新配套 Android 端为 **A7R3A Injector 2.0.1**（包名 `com.a7r3a.otg`，versionCode 17；APK `A7R3A-Injector-Mobile-2.0.1.apk`，1,486,030 B，SHA-256 `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`），内置 V2.20 的 aspect43 修复 addon `426be539…`、FL4、DMA 与 loader；Windows 一键注入仍是本仓库的桌面路线。
+- **手机端不支持固化**：手机 APK 仍然只做本次开机的 RAM 注入，不提供写相机 Flash 的固化入口。可选固化包仅在 Windows PC 上运行。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
 > 相机 dmesg 中偶见的 `Unhandled prefetch abort: breakpoint debug exception ...` 是原厂启动过程本身就存在的日志；历史各版本日志中都能看到，与本项目注入无关。
@@ -144,6 +154,25 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 
 卸载：双击 **`卸载.cmd`**（或 `.\test.ps1 -Quit`）。彻底恢复：拔电池 10 秒。
 同一开机周期不要重复注入。
+
+### 可选固化（PC only，高风险，默认不安装）
+
+只有明确理解风险并愿意自行承担的用户才使用；普通用户请忽略。该包不是默认一键注入的
+替代品，也不会被一键注入或手机 APK 自动调用。
+
+1. 从 [V2.20 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)
+   单独下载 `A7R3A-Persist-V2.20-Optional.zip`，完整解压；先读包内 `README.md` 与
+   `docs\ONE-CLICK-PERSIST.md`。
+2. 双击 **`一键固化.cmd`**。它会申请管理员权限并明确警告：固化会写相机内部 Flash，
+   **失败或中途断电可能使相机无法启动/变砖，严重时需服务模式或维修**；只有输入 `AGREE`
+   （必要时再输入 `YES`）才会继续。脚本会在首次实际写入前做只读全量 `nflasha10` 备份。
+3. 之前实测成功的是较早的 `d89bde13…` 插件；当前包改为 V2.20 的 `426be539…` 并提供
+   WB、aspect43 等修复，但该新组合尚未真机复测。需要清理/回滚时按包内指南使用
+   `--uninstall` / `--restore-prev`、SD `DISABLE` 与保留的备份；**不要**在卡在 TRYING
+   时盲目删除槽或反复断电。
+
+更简洁的风险与验证摘要见 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)；完整
+恢复指南与历史证据以可选包内文档为准。
 
 ### 常用操作
 
@@ -226,6 +255,7 @@ git push origin main
 
 - V1.80 及更早的更新记录：[VERSION.txt](VERSION.txt)、[docs/CHANGELOG.md](docs/CHANGELOG.md)；
   V2.20（上游 v3.4 移植）的移植、发布与待验证边界：[docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)；
+  可选固化的风险、历史实机证据与当前限制：[docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)；
   V2.10（上游 v3.3 移植）的历史记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
   V2.00 的移植过程与设计记录：[docs/PORT-V200.md](docs/PORT-V200.md)。
 - **两个上游项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
@@ -233,4 +263,4 @@ git push origin main
   [LICENSE.md](LICENSE.md)、[licenses/](licenses/)。
 - 随包 `lut/*.bin` 来自 YN-error/a7r3-toolkit ← dino2048/ZV-E10-Custom-LUT，GPL-3.0；
   来源与正确性说明见 [lut/NOTICE.md](lut/NOTICE.md)、[docs/LUT-PACKS.md](docs/LUT-PACKS.md)。
-- 没有分发 Sony 固件、固件库或双显运行时载荷；没有导入上游固化/Flash 安装器。所有补丁只写入 RAM，不写 Flash。
+- 没有分发 Sony 固件、固件库或双显运行时载荷；默认主包不导入或运行固化安装器，所有 RAM 补丁不写 Flash。单独的可选固化包会按用户主动操作写入相机内部 Flash，来源、风险与卸载方法见包内文档及 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。

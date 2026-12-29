@@ -5,6 +5,39 @@
 
 ---
 
+## 2026-12-29：V2.20 Release 追加 PC 可选固化包（高风险，默认不安装）
+
+**满足“把已实测成功的固化方案作为可选项提供”的要求；默认一键注入与手机 APK 仍为纯 RAM**
+
+- **选择性提供**：在 V2.20 Release 追加独立的
+  `A7R3A-Persist-V2.20-Optional.zip`（PC only）及校验文件。主菜单 zip、默认
+  `一键注入.cmd` 和 Android APK 的二进制均未修改，也不会自动运行固化；手机 APK 不提供
+  写 Flash 入口。用户必须主动下载/解压/运行 `一键固化.cmd`，并在脚本中显式确认。
+- **历史实机证据**：2026-12-28 曾在本机 ILCE-7RM3A 完成固化并通过真冷启动：V2 菜单出现、
+  SD `STATE.BIN=OK slot=A seq=1`、`ARMED_RC=0`、`SDK_LUT_ABI=0x2`、
+  `SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`。**当时使用的是较早的 `d89bde13…`
+  （2,265,592 B）插件**；这是历史证据，不冒充当前组合已验收。
+- **当前包更新**：包内插件 pin 从 `1c1eeb23…` 更新为 V2.20 的 `426be539…`
+  （2,275,400 B，含 WB_EXT / USB RAW 延迟激活 / 相册删除弹窗修复 / aspect43 修复 /
+  健康标记）；FL4 `1723b6bb…`、A7R3A DMA `263e6b77…` 与 ABI 2 loader 变体
+  `ffaabdd…` 保持不变。`SD_CARD` 的 `PLUGIN_A.SO` 与 `SLOT_A.MF` 已重生成
+  （清单 digest 前 8 字节 `24a241740c5e422b`，`SLOT_A.MF` SHA-256
+  `5ada174173325613a0d5483c50df010b6c7984016cbf3399ef33c6909af85fb8`）。
+- **危险提醒**：固化会写相机内部 Flash（`/etc/A7R3PRE.SO`、`/etc/ld.so.preload`）；
+  干净相机还可能需要另行明确授权，用官方接口失效 `/dev/nflasha5` 的 WBI 快照。
+  写错、兼容性失败、固件不匹配或写入中断电可能导致相机无法开机/变砖，严重时需服务模式
+  或维修；全量备份不能保证恢复所有故障。`一键固化.cmd` 启动时和 helper 首次确认时都明确
+  显示“无法启动/变砖”警告，写 SD 与写 `/etc` 前仍需输入 `YES`。指南见
+  [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md) 与包内 `docs/ONE-CLICK-PERSIST.md`。
+- **验证边界**：当前 V2.20 `426be539…` 固化组合仅通过离线测试——在真实 `SD_CARD` 母本上
+  验证布局、A/B/回滚/幂等/冲突保护/健康标记/危险提示，并在独立解压目录运行 86 项离线测试
+  与 `--dry-run`。**本次没有写入真实相机或 SD 卡，也没有对当前 pin 做真实冷启动验收。**
+  历史成功仅覆盖 `d89bde13…`；后续检查结果仍以真机为准。
+- **归档**：`A7R3A-Persist-V2.20-Optional.zip` 15,842,146 B，SHA-256
+  `56025460b4fe8e91de40a806231136c9b4fb0b38215a4836e4ad6e42c30caa02`；
+  不包含制作机的 `nflasha10`/WBI 备份、安装日志、测试临时目录或 `__pycache__`。
+  包内包含许可/来源说明、持久化辅助源码与 loader 变体生成脚本；上游源代码可从其仓库获取。
+
 ## V2.20（2026-12-29，上游 v3.4 移植版正式发布）
 
 **WB 增强 / USB RAW 直出 / 原生 4:3 + JPEG 修复；配套手机 APK 2.0.1**
@@ -38,7 +71,8 @@
   分发。`update/manifest.json` 仍为 `20261229-aspect43-426be539`，与 2.0.1 内置一致；
   2.0.0 可在设置中检查 Git 更新获取修复，无需重装。
 - **边界**：手机端 UI、Git 更新、SAF 资源写入、RAM LUT、RAW 拉帧/预览及 aspect43 修复
-  均仍待真机验证；LIRO / 拍摄结果预览暂停。本仓库仍只支持纯 RAM 注入，不含固化/写 Flash。
+  均仍待真机验证；LIRO / 拍摄结果预览暂停。默认一键注入与手机 APK 仍只支持纯 RAM；
+  高风险可选固化包为同一 Release 的独立附件，默认不安装，见下方补充记录。
 - 发布资料：[V2.20 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)、
   [README](../README.md)、[PORT-V34-WIP.md](PORT-V34-WIP.md)（文件名保留历史）、
   [PTP-RAW-R3A.md](PTP-RAW-R3A.md)、[MOBILE-INJECT.md](MOBILE-INJECT.md)。

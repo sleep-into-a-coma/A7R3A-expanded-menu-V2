@@ -1,10 +1,11 @@
 发布状态：V2.20 为当前正式版，对应上游 v3.4 移植（WB_EXT / PTP RAW / aspect43 修复）；
 已发布产物与仍需真机验证的边界见 docs/PORT-V34-WIP.md（文件名保留历史）。
+同一 Release 另提供默认不安装的高风险可选固化包，见 docs/PERSIST-OPTIONAL.md。
 
 A7R3A 拓展菜单
 版本：V2.20（2026-12-29，上游 v3.4 移植版）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
-性质：纯 RAM 注入 · 未固化（不写 Flash，拔电池即完全恢复；不提供固化/常驻入口）
+性质：默认纯 RAM 注入（不写 Flash，拔电池即完全恢复）；另有单独的高风险可选固化包
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
 日期：2026-12-29（V2.20）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
@@ -17,8 +18,8 @@ V2.20（2026-12-29，上游 v3.4 移植版）—— 白平衡增强 / USB RAW �
     64902c8747856ae42a625230e4c238352fc3fff5），GPL-3.0；保留 V2.10（上游 v3.3）
     的菜单、双曝光、圆盘快捷菜单、示波器 V2 与 A7R3A 兼容修改。
   - 合入上游 v3.4 的 WB_EXT 白平衡增强、USB 3.0 PTP RAW 直出（含 burst/hooks、
-    槽跟踪 DMA）、PC PTP RAW 配套 GUI 与原生 4:3 缓存修复；只移植相机端与随发布
-    提供的配套工具，不导入上游桌面源码或固化/Flash 安装器。
+    槽跟踪 DMA）、PC PTP RAW 配套 GUI 与原生 4:3 缓存修复；默认主包只移植相机端与
+    随发布提供的配套工具，不导入上游桌面源码或固化安装器。
   - 构建开关仍为 A7R3_FEAT_LIRO=0、A7R3_FEAT_WB_EXT=1、A7R3_FEAT_PTP_RAW=1。
   二、白平衡增强与 USB RAW 状态
   - WB_EXT 核心：A7R3A FL4 白平衡移植已注入，日志 SDK_WB_READY=1；用户此前确认
@@ -67,11 +68,17 @@ V2.20（2026-12-29，上游 v3.4 移植版）—— 白平衡增强 / USB RAW �
     确认弹窗按键修复与相册/手机链路仍待真机复测。
   - LIRO / 拍摄结果预览按用户要求暂停，未编入当前构建；其它 v3.4 增量未逐项验收。
   - 仅适配 ILCE-7RM3A fw 1.00 / build 37161_01.2021032401。
-  七、固化与 Flash 风险
-  - 本版不提供固化/常驻入口。上游 v3.4 的 persistent-entry/Flash 安装器会写
-    /etc/A7R3PRE.SO、/etc/ld.so.preload，并清零 /dev/nflasha5 前 64 字节以关闭
-    WBI 休眠快照。该路线面向 A7R3 v3.10，A7R3A 未经验证，破坏启动链可能导致
-    相机无法开机/变砖。本仓库不导入、不编译、不打包该路线；请只使用纯 RAM 注入。
+  七、可选固化（高风险、默认不安装）
+  - 默认一键注入与手机 APK 仍只做纯 RAM 注入。V2.20 Release 另附独立的
+    A7R3A-Persist-V2.20-Optional.zip（PC only）；只有用户主动解压并运行
+    “一键固化.cmd”才会把 ABI 2 持久 loader 写入相机内部 Flash。
+  - 2026-12-28 曾用较早的 d89bde13… 插件在本机 A7R3A 实机固化并真冷启动成功
+    （STATE=OK、ARMED_RC=0、SDK_LUT_ABI=0x2、SDK_INSTALL_COMPLETE、SDK_WB_READY=1）。
+    当前 V2.20 的 426be539… 固化组合只做了离线校验，尚未在真实相机上复测。
+  - 固化会写 /etc/A7R3PRE.SO 与 /etc/ld.so.preload；干净相机的 WBI 快照需另行明确
+    授权，用官方 image_drop 接口处理。写错、兼容性失败、固件不匹配或中途断电可能
+    导致相机无法开机/变砖，严重时需服务模式或维修。完整警告、备份、停用与卸载步骤
+    见 V2.20 的 docs/PERSIST-OPTIONAL.md 及固化包内 docs/ONE-CLICK-PERSIST.md。
 
 V2.10（2026-12-24，上游 v3.3 移植版）—— 双重曝光 / 圆盘快捷菜单 / 示波器 V2 / 摇杆中央快捷键
   一、上游与移植

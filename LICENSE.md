@@ -50,6 +50,7 @@ under their own licenses listed below.
 | `lut/*.bin` (6 packs, 60 looks) | GPL-3.0, byte-identical copies from [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit) `prebuilt/lut/`, which took them from [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT). See `lut/NOTICE.md`, `docs/LUT-PACKS.md`. |
 | `vendor/upstream-src/modules/a7r3_lut_view_font.h`, `a7r3_display_cal_font.h`, `a7r3_radial_menu_font.h`, `a7r3_focus_bracket_font.h` | Glyph bitmaps generated from Source Han Sans SC under SIL OFL-1.1 by the scripts in `tools/`; copyright 2014-2025 Adobe and Source Han Sans contributors. Full license: [licenses/SourceHanSans-OFL.txt](licenses/SourceHanSans-OFL.txt). |
 | `tools/gen_radial_menu_font.py`, `tools/gen_fb_view_font.py` | Adapted from the GPL-3.0 upstream v3.4 generator scripts (introduced in v3.3); generated glyph data is subject to the SIL OFL-1.1 terms above. |
+| Optional persistence bundle `A7R3A-Persist-V2.20-Optional.zip` (separate Release attachment, not in the default source zip) | GPL-3.0. Includes an ABI-2 variant of upstream v3.4's persistent auto-loader, upstream-derived PC installation/setup scripts, the V2.20 addon/FL4/DMA, and the `persist_sd_layout.py` helper. The five-byte loader variant is reproducible with `tools/build_v2_loader_variant.py`; upstream loader sources are available from [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) and the `feat-r3a固化` branch of [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu). This optional bundle writes camera internal flash and is not installed by default. |
 | `.toolchain/` | Bundled third-party Python dependencies; each retains its own license in the corresponding `*.dist-info/licenses/` directory (pyusb, pycryptodome, cffi, cryptography, keystone-engine, libusb-package, Pillow, etc.). |
 | `host/vendor/pmca/`, `host/win_driver/` | Third-party components under their own licenses, included in those directories (including MIT and LGPL-3.0 texts). |
 
@@ -69,12 +70,19 @@ stays greyed out.
 All patches are RAM-only; nothing is written to flash. Removing power restores the
 camera.
 
-This release does not import, compile, package, or run the upstream v3.4
-persistent-entry / Flash installer. That upstream path writes `/etc/A7R3PRE.SO`
-and `/etc/ld.so.preload` and zeroes the first 64 bytes of `/dev/nflasha5`; it is
-targeted at A7R3 v3.10 and is **unverified on A7R3A**. Modifying the camera's
-internal flash or boot chain can make the camera unbootable. Use only the
-RAM-only injection path.
+The default RAM-only package and Android APK do not import, compile, package,
+or run a Flash installer. A **separate, high-risk optional PC persistence
+bundle** is distributed only as an explicit Release attachment. Running it
+writes `/etc/A7R3PRE.SO` and `/etc/ld.so.preload` on the camera's `nflasha10`;
+invalidating the WBI snapshot requires a separate, explicitly authorized use
+of the official `image_drop` interface. Modifying internal flash or the boot
+chain can make the camera unbootable/bricked, requiring service-mode recovery
+or repair. The 2026-12-28 real-device cold-boot success used the earlier
+`d89bde13…` plugin; the later pins, including the current V2.20 addon
+`426be539…`, are offline-validated only. Backups are attempted before writes
+but do not guarantee recovery from every failure. See
+[docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md) and the optional package's
+own `README.md` and `docs/ONE-CLICK-PERSIST.md`.
 
 ## Trademarks
 

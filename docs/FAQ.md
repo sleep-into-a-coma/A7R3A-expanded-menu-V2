@@ -1,6 +1,10 @@
 # 常见问题与运行环境
 
 > 从 README 移出，保留完整排查表。适用 V1.71。
+>
+> **安全范围**：本页“不写 Flash、拔电池即恢复”的说明只适用于默认纯 RAM 注入。
+> V2.20 Release 另附的 PC 可选固化包会写相机内部 Flash，可能导致无法开机/变砖；
+> 它不是默认流程，详见 [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md)。
 
 ## 一、运行环境要求
 
