@@ -5,6 +5,29 @@
 
 ---
 
+## 2026-12-29：修复原生 4:3 + JPEG 单独拍摄报“存储卡空间不足”（issue #1）
+
+- **实际构建根因**：上游 `e6e04c8` 的 `a7r3_aspect43.c` 已在 `67b4084` 导入 `vendor`，但
+  `local/modules/a7r3_aspect43.c` 的旧 A7R3A 覆盖文件一直遮蔽它；`build.ps1` 每次都把旧
+  797 行版本复制到 `build/src`，因此此前 `dist/addon_lut.so` 只有旧的
+  `invalidate_canvas_size_cache()`，二进制缺少 `SDK_ASPECT43_CANVAS=/STILLMGR=/REVERT=`
+  标记，issue 所报问题在发布二进制中真实存在。
+- **修复**：删除旧覆盖文件，让上游修复完整进入 rebase；把 A7R3A 的 libObj、libmprctrl 与
+  viewUnified2 偏移加入 `tools/carry_map.json`。新增 R3A 值经 A7R3A v3.10 固件库符号/
+  反汇编核对：`_Znwj` PLT `0x153a9c`、PrmLong/ParamBase ctor `0x15ca35`、
+  ParamList::add PLT `0x157af0`、requestModelExecute PLT `0x155dec`、`@M00B` `0x62c8ae`；
+  libmprctrl stillMgr/GOT/guard 为 `0x45a88`/`0x4348c`/`0x45c68`，函数
+  `0x1b0f1`/`0x1c16d`；libBizFw 为 `0x33511`/`0x33811`。
+- **构建防回归**：`build.ps1` 在符号检查后运行 `tools/check_aspect43_fix.py`，同时检查
+  生成源码中的缓存重建/回退函数、R3A 偏移和最终 `.so` 的日志标记。
+- **新产物**：`dist/addon_lut.so` 2,275,400 B，SHA-256
+  `426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6`；FL4/DMA 未变。
+  `update/manifest.json` 已发布为 `20261229-aspect43-426be539`，手机 App 2.0.0 可通过
+  Git 更新获取修复，无需重新安装 APK。
+- **验证范围**：两次完整离线构建可复现同一 SHA-256，强未定义符号 0（弱引用 3 个可空），
+  新标记和此前的 USB RAW 延迟激活、删除弹窗上键修复、健康标记均在二进制中；源码修复与
+  上游 `e6e04c8` 逐行一致（仅 R3A 偏移不同）。**真实相机 JPEG 单独拍摄复测仍待完成**。
+
 ## 2026-12-29：手机 2.0.0（UI 重做 / Git 注入包更新 / 可选 LUT-WAV）
 
 - **手机端 2.0.0（versionCode 16，同 debug 签名）**：单 Activity `AppShell` 重构为

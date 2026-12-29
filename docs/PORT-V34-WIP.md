@@ -1,4 +1,4 @@
-# A7R3A 上游 v3.4 移植 — WIP 状态（2026-12-28）
+# A7R3A 上游 v3.4 移植 — WIP 状态（2026-12-29）
 
 > **这是 main 上的未完成移植，不是正式发布版。**
 > 稳定发布仍以 `main` 的 V2.10 为准。本分支目前只用于继续调试；
@@ -12,10 +12,11 @@
 - 分支：`main`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
   `A7R3_FEAT_PTP_RAW=1`。
 - 当前候选 addon：`dist/addon_lut.so`（USB RAW 不置灰/延迟激活 + 固化健康标记 + 相册删除
-  弹窗上键修复），2,267,608 B，SHA-256
-  `1c1eeb23e3aa2ac9e335b6ba242c7d9dfa2c04ceab695b31a0c0666be3fdfb3a`。
-  上一版实机固化用 `d89bde13…`（2,265,592 B）与更早的 `build/v34-ptp2`（2,266,664 B）
-  均为历史构建；手机 APK 2.0.0 已改用当前 `1c1eeb23…`。
+  弹窗上键修复 + **aspect43 缓存重建/回退修复**），2,275,400 B，SHA-256
+  `426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6`。
+  上一版 `1c1eeb23…`（2,267,608 B）是手机 APK 2.0.0 的内置载荷；`d89bde13…`
+  （2,265,592 B）是先前实机固化验证版；更早的 `build/v34-ptp2`（2,266,664 B）均为历史构建。
+  当前 `update/manifest.json` 为 `20261229-aspect43-426be539`，2.0.0 可通过 Git 更新获取。
 - WB FL4：`prebuilt/a7r3_fl4_r3a.ko`，50,192 B，SHA-256
   `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e`。
 - A7R3A 适配 DMA：`prebuilt/a7r3_dma.ko`，10,512 B，SHA-256
@@ -26,8 +27,9 @@
 - PC GUI：`dist/A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产；内置 USB PID 默认是
   R3 的 `0x0C33`，A7R3A 必须在界面的 USB PID 输入框改填 **`0x0D9B`**）。
 - `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步为当前 WIP 候选（WB FL4；USB RAW
-  不置灰/延迟激活）；手机 APK 2.0.0 已内置同一 `1c1eeb23…` 构建，并含现代 UI、
-  Git 注入包更新、可选 LUT/WAV、最新帧预览与删除弹窗上键修复。详细状态见
+  不置灰/延迟激活）；当前 dist addon 为 aspect43 修复版 `426be539…`，手机 APK 2.0.0
+  仍内置发布时的 `1c1eeb23…`，但可在设置中通过 Git manifest 更新，无需重发 APK。
+  手机 2.0.0 还含现代 UI、可选 LUT/WAV、最新帧预览与删除弹窗上键修复。详细状态见
   `docs/PTP-RAW-R3A.md`、`docs/MOBILE-INJECT.md`。
 
 ## 已经做过 / 实测过的
@@ -46,6 +48,11 @@
 
 ## 暂时未完善 / 尚未验证（重要）
 
+- **aspect43 JPEG 缓存修复（已编入当前 addon，真机待测）**：上游 `e6e04c8` 的
+  `CanvasSizeAcsr::CreateCanvasSizeTable()` / `MprCtrlStillMgr::GetBackupStillSize()`+
+  `CreateStillData()` 缓存重建和关闭 4:3 时回退 3:2 已完整编入当前 `426be539…`。
+  R3A 偏移来自本机 v3.10 固件库符号/反汇编；旧的 `local/modules/a7r3_aspect43.c`
+  覆盖已移除，避免再次遮蔽上游修复。**尚未在真实 A7R3A 上复测原生 4:3 + JPEG 单独拍摄**。
 - **WB LPF 阻尼档位未实现**：`wb_control` 接收 `lpf_mode` 但当前不改任何 LPF 表，
   返回 `lpf_applied=0`；菜单里的阻尼选项暂时没有效果。WB 的其它核心功能不等于
   全量验收。
@@ -85,7 +92,8 @@
 ## 下一步
 
 1. 用手机 2.0.0 复测：UI/导航与设置→检查 Git 更新；选择相机 SD 根目录并写入 LUT/WAV；
-   选择一个 RAM LUT 后注入，检查相机 LUT 页；再连接 →“监听新 RAW 帧并保存 .bin”或
+   选择一个 RAM LUT 后注入，检查相机 LUT 页；**在真实 A7R3A 上复测原生 4:3 +
+   JPEG 单独拍摄不再报空间不足、关闭 4:3 能回退 3:2**；再连接 →“监听新 RAW 帧并保存 .bin”或
    “实时监看最新帧”→ 在相机上按一次快门；
    检查 `write_seq`/`last_pa`、PULL 传递进度、`Pictures/A7R3A_RAW/shot_*.bin` 与手机最新帧预览。
 2. 若仍超时或 `write_seq` 保持 0，继续查相机端 `a7r3_ptp_raw` 的 PULL 处理 /

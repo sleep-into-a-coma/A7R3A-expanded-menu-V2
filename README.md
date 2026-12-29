@@ -6,6 +6,9 @@
 > （注入/监视/传输/设置），支持从本仓库 `update/manifest.json` 更新 addon/FL4/DMA、
 > 可选 RAM LUT 与相机 SD 的 LUT/WAV 写入，以及原最新 RAW 帧预览与删除弹窗修复
 > （离线验证通过，真机 UI/更新/资源/拉帧仍待复测）；LIRO 暂停。
+> **原生 4:3 + JPEG 单独拍摄修复（issue #1）**：当前 `dist/addon_lut.so` 已实际编入上游
+> v3.4 `e6e04c8` 的 CanvasSizeAcsr/MprCtrlStillMgr 缓存重建与关闭 4:3 时回退 3:2 逻辑；
+> 旧的 A7R3A `local/modules/a7r3_aspect43.c` 覆盖已移除，R3A 偏移纳入 `tools/carry_map.json`。
 > **`USB RAW直出` 不再置灰**：可在 `libptp.so`/`libInfraUsbCmn.so` 未加载时先开启
 > （`SDK_PTP_RAW=ON_PENDING_LIBS`），切到 PC Remote 加载两库后自动完成 DMA/hooks 激活。
 > 未完成项和候选产物哈希见 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)。

@@ -14,6 +14,8 @@
 > 设置中可从本仓库 `update/manifest.json` 更新 addon/FL4/DMA，还可选择 LUT 与 WAV 资源。
 > APK 路径：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.0.apk`
 > （1,481,934 B，SHA-256 `d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`）。
+> 当前 `update/manifest.json` 为 `20261229-aspect43-426be539`，提供含 issue #1 aspect43
+> JPEG 缓存修复的 addon `426be539…`；2.0.0 可在设置中检查更新获取，无需重装 APK。
 > 关键修正：A7R3A 的 **PC Control/PC Remote PID 是 0x0D9B**（不是 R3 的 0x0C33）；
 > 1.3.1 的 RAW 页同时接受两者，不再出现「找不到相机」。
 > 具体构建和使用以该 APK 工程为准。

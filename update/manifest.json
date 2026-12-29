@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "update_id": "20261229-5015277",
+  "update_id": "20261229-aspect43-426be539",
   "menu_version": "V3.4",
-  "payload_commit": "5015277",
+  "payload_commit": "5a6b85e",
   "min_app_version_code": 16,
   "assets": {
     "addon": {
       "path": "dist/addon_lut.so",
-      "size": 2267608,
-      "sha256": "1c1eeb23e3aa2ac9e335b6ba242c7d9dfa2c04ceab695b31a0c0666be3fdfb3a"
+      "size": 2275400,
+      "sha256": "426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6"
     },
     "kernel": {
       "path": "dist/a7r3_fl4_r3a.ko",

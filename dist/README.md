@@ -3,12 +3,13 @@
 > **⚠️ WIP：当前 `main` 的上游 v3.4 移植仍未发正式版。**
 > `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步到当前 WIP 候选：WB 核心、PTP RAW
 > 代码在包内，**USB RAW 菜单不再置灰、可先开启并在 PC Remote 自动激活**；含固化健康标记
-> 与相册删除确认弹窗上键修复。
+> 与相册删除确认弹窗上键修复；并已实际编入上游 `e6e04c8` 的原生 4:3 + JPEG 单独拍摄
+> 缓存修复（issue #1，R3A 偏移独立解析）。
 > LIRO 暂停；WB LPF 阻尼未实现。完整状态见 `..\docs\PORT-V34-WIP.md`。
 
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
-| `addon_lut.so` | 菜单模块（v3.4 WIP；USB RAW 不置灰/延迟激活、含固化健康标记、删除弹窗上键修复） | 2,267,608 B | `1c1eeb23e3aa2ac9` |
+| `addon_lut.so` | 菜单模块（v3.4 WIP；USB RAW 不置灰/延迟激活、aspect43 缓存修复、含固化健康标记、删除弹窗上键修复） | 2,275,400 B | `426be5390eefa211` |
 | `a7r3_fl4_r3a.ko` | WB FL4 内核模块（4:3 / 视频 / 长曝 / WB_EXT 等） | 50,192 B | `1723b6bb0b4433b6` |
 
 完整校验见 `SHA256SUMS.txt`。`dist\addon_lut.so` 与构建输出 `build\addon_lut.so`
@@ -32,12 +33,14 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 **A7R3A Injector 2.0.0**（包名 `com.a7r3a.otg`，versionCode 16）：
 `A7R3A-Injector-Mobile-2.0.0.apk`，1,481,934 B，SHA-256
 `d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`。
-APK 在 `..\A7R3A-OTG-Injector\dist\`，内置当前 `1c1eeb23…` addon（USB RAW 延迟激活 +
+APK 在 `..\A7R3A-OTG-Injector\dist\`，内置发布时的 `1c1eeb23…` addon（USB RAW 延迟激活 +
 相册删除弹窗上键修复 + 固化健康标记）、WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader；
 界面改为可折叠侧栏 + 底部 `注入/监视/传输/设置` 四页，设置可读取本仓库
 `update/manifest.json` 更新 addon/FL4/DMA；附带 6 个 LUT 包与 7 个 WAV 快门音效，
 其中一个 LUT 可随注入进 RAM、LUT/WAV 可经用户授权的相机 SD 树写入。RAW 页含手机本地
 ARW2 最新帧预览和“实时监看最新帧（不逐帧存盘）”模式。真机 UI/更新/资源/拉帧仍待复测。
+当前 `update/manifest.json` 已提供 `20261229-aspect43-426be539`（addon `426be539…`），
+2.0.0 可在设置中检查更新获取 issue #1 的 aspect43 修复，无需重发 APK。
 说明见 `..\docs\MOBILE-INJECT.md`、`..\A7R3A-OTG-Injector\docs\MOBILE-2.0.0.md` 与
 `..\docs\PTP-RAW-R3A.md`；更新协议见 `..\update\README.md`。
 

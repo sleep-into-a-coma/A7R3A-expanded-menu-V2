@@ -2,7 +2,7 @@
    未完善项见 docs/PORT-V34-WIP.md（WB LPF 阻尼未实现；PTP RAW 实际拉帧与手机端预览待验证；
    「USB RAW直出」不再置灰、支持先开启并在 PC Remote 自动激活；手机 2.0.0（现代 UI、
    Git 注入包更新、可选 LUT/WAV、最新帧预览 + 删除确认弹窗按键修复）待真机复测；
-   LIRO 暂停；dist 已更新为含健康标记的 WIP 候选）。
+   dist 已含 aspect43 JPEG 缓存修复（issue #1）；LIRO 暂停；dist 已更新为含健康标记的 WIP 候选）。
    以下为稳定版正文。
 
 A7R3A 拓展菜单
