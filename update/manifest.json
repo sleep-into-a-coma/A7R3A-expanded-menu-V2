@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "update_id": "20261229-v221-97c1bb31",
+  "update_id": "20261230-v222-5675fd9c",
   "menu_version": "V3.4",
-  "payload_commit": "2abac92",
+  "payload_commit": "d6d9a68012df28d75b6a12b21380b3bbf209f059",
   "min_app_version_code": 16,
   "assets": {
     "addon": {
       "path": "dist/addon_lut.so",
-      "size": 2275612,
-      "sha256": "97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7"
+      "size": 2434076,
+      "sha256": "5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39"
     },
     "kernel": {
       "path": "dist/a7r3_fl4_r3a.ko",
