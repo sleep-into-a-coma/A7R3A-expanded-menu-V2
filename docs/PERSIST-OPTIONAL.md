@@ -11,6 +11,8 @@
 > 不能接受上述风险的用户请**不要下载或运行固化包**。默认的 Windows `一键注入.cmd`
 > 与手机 APK 仍然只做纯 RAM 注入：不写 Flash，拔电池即恢复。
 
+**逐步操作请看专门指南：[PERSIST-GUIDE.md](PERSIST-GUIDE.md)。** 本文是风险与验证边界摘要。
+
 ## 获取方式
 
 可选固化包是 [V2.20 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)

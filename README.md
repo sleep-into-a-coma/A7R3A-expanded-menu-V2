@@ -17,7 +17,8 @@
 > 兼容性、固件不匹配或中途断电导致无法开机/变砖；2026-12-28 的真机成功使用的是较早的
 > `d89bde13…` 插件，当前 `426be539…` 固化组合尚未真机复测。默认一键注入与手机 APK
 > **仍然只做纯 RAM 注入**，不会自动安装该包。不接受风险请勿下载/运行，详见
-> [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。
+> [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md) 与完整的
+> **[可选固化指南](docs/PERSIST-GUIDE.md)**。
 > 以下保留 V2.10 基线功能表和历史验证记录，不代表每个 v3.4 增量都已验收。
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
@@ -171,8 +172,10 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
    `--uninstall` / `--restore-prev`、SD `DISABLE` 与保留的备份；**不要**在卡在 TRYING
    时盲目删除槽或反复断电。
 
-更简洁的风险与验证摘要见 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)；完整
-恢复指南与历史证据以可选包内文档为准。
+完整风险、逐步操作、冷启动验证、故障恢复与卸载流程见
+**[docs/PERSIST-GUIDE.md](docs/PERSIST-GUIDE.md)**；更简洁的摘要见
+[docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。包内还保留了更细的
+`docs\ONE-CLICK-PERSIST.md` 与历史实机证据。
 
 ### 常用操作
 
@@ -256,6 +259,7 @@ git push origin main
 - V1.80 及更早的更新记录：[VERSION.txt](VERSION.txt)、[docs/CHANGELOG.md](docs/CHANGELOG.md)；
   V2.20（上游 v3.4 移植）的移植、发布与待验证边界：[docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)；
   可选固化的风险、历史实机证据与当前限制：[docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)；
+  固化逐步操作指南：[docs/PERSIST-GUIDE.md](docs/PERSIST-GUIDE.md)；
   V2.10（上游 v3.3 移植）的历史记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
   V2.00 的移植过程与设计记录：[docs/PORT-V200.md](docs/PORT-V200.md)。
 - **两个上游项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
