@@ -30,7 +30,9 @@ V2.22（2026-12-30，上游 v3.4 移植版）—— LIRO 恢复 / 关闭安全�
     LIRO_MENU=0x1 → LIRO_MENU=0x0 → LIRO_RESTORE_DEFER → LIRO_RESTORE_WAIT_MENU →
     LIRO_RESTORE_SETTLE → LIRO_RESTORE_TRY=0x1 → LIRO_RESTORE_DONE=0x1。
   - 正式清理二进制 5675fd9c… 与上述 6e10b446… 的唯一差别是移除未参与菜单开关路径的
-     C1 调试探针；其启动/开关复测边界见 docs/V2.22-RELEASE.md。
+    C1 调试探针。该 clean 二进制已写入 A 槽 seq=9 并真冷启动通过：STATE=OK slot=A seq=9、
+    ARMED_RC=0、FL4_STEP=8、FL4_RC=0、SDK_INSTALL_COMPLETE、无 SDK_FAULT；
+    addon.log 记录 LIRO_HOOKED=0x2、LIRO_MODE=0x8、LIRO_MENU=0。
   三、代码修复
   - LIRO：恢复 R3A converter table 与 mode 8。关闭开关时不再从设置 UI 回调发命令或
     在菜单仍打开时恢复；只有设置菜单关闭、实时取景就绪并稳定 300 ms 后，tick 才发送

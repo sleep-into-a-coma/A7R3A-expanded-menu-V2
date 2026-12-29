@@ -22,7 +22,10 @@
 > `LIRO_RESTORE_DEFER → LIRO_RESTORE_WAIT_MENU → LIRO_RESTORE_SETTLE →
 > LIRO_RESTORE_TRY=0x1 → LIRO_RESTORE_DONE=0x1`。之后移除 C1 研究探针并重建 clean
 > 二进制 `5675fd9c…`（三次构建一致、无 PRB 标记、强未定义符号 0、回归检查通过）；该精确
-> clean 二进制的升级验证边界见 [V2.22-RELEASE.md](V2.22-RELEASE.md)。
+> clean 二进制写入 A 槽 `seq=9` 后完成真冷启动：`STATE=OK slot=A seq=9`、
+> `ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、`SDK_INSTALL_COMPLETE`、无 `SDK_FAULT`、
+> `LIRO_HOOKED=0x2`、`LIRO_MODE=0x8`、`LIRO_MENU=0`。详见
+> [V2.22-RELEASE.md](V2.22-RELEASE.md)。
 >
 > **同步范围**：源码、`dist`、`build`、文档与 `update/manifest.json` 已同步为 V2.22；
 > 本次未重建 Android APK、V2.22 可选固化 ZIP 或公开 GitHub Release 附件。2.0.2 APK

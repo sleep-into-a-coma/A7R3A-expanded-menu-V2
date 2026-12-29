@@ -12,8 +12,9 @@
 > 2026-12-30 已在本机 ILCE-7RM3A（fw 1.00）真机确认：启动状态 `OK`、
 > `ARMED_RC=0`、`FL4_STEP=8`、无 `SDK_FAULT`；开启/关闭“插灯曝光模拟”正常，关闭时日志命中
 > `LIRO_RESTORE_DEFER → WAIT_MENU → SETTLE → TRY=1 → DONE=1`。清除未发布调试探针后的
-> 正式 clean 构建已完成三次一致构建与静态回归检查；精准的 clean 二进制冷启动确认记录见
-> [docs/V2.22-RELEASE.md](docs/V2.22-RELEASE.md)。
+> 正式 clean 构建已完成三次一致构建、静态回归检查，并已写入 A 槽 `seq=9` 完成真冷启动：
+> `STATE=OK slot=A seq=9`、`ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、无 `SDK_FAULT`。
+> 详细记录见 [docs/V2.22-RELEASE.md](docs/V2.22-RELEASE.md)。
 > **本次同步范围**：主仓库源码、`dist`、`build`、`update/manifest.json` 与相机 SD 卡。
 > V2.22 未重新生成手机 APK、可选固化 ZIP 或公开 GitHub Release 附件；现有 Android 2.0.0+
 > 可通过 Git 更新取得 V2.22 载荷。历史 V2.21 固化包仍保留为旧版附件，不应冒充 V2.22。

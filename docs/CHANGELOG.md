@@ -21,8 +21,9 @@
 - **真机证据（2026-12-30）**：预清理测试构建 6e10b446…（2,437,404 B）在 B 槽 seq=8 冷启动
   成功（`ARMED_RC=0`、`FL4_STEP=8`、无 `SDK_FAULT`）；用户开启/关闭正常，日志命中
   `LIRO_RESTORE_DEFER → WAIT_MENU → SETTLE → TRY=1 → DONE=1`。之后从正式源码移除 C1
-  内存探针并重建 clean 二进制 5675fd9c…（三次构建一致，静态检查通过）；精确 clean 二进制
-  的升级验证边界见 `docs/V2.22-RELEASE.md`。
+  内存探针并重建 clean 二进制 5675fd9c…（三次构建一致，静态检查通过）。clean 二进制写入
+  A 槽 seq=9 后完成真冷启动：`STATE=OK slot=A seq=9`、`ARMED_RC=0`、`FL4_STEP=8`、
+  `FL4_RC=0`、无 `SDK_FAULT`；`LIRO_HOOKED=0x2`、`LIRO_MODE=0x8`、`LIRO_MENU=0`。
 - **STAPLE**：菜单实时 QUERY 遇到 FL4 非阻塞写锁返回 `-EBUSY` 时保留上次已验证状态，不再
   因 WB 周期轮询短暂占锁而误置灰；真正站点/ABI 失败仍清除 ready。
 - **aspect43**：启动配置恢复不再直接执行 `refresh_mprctrl_still_mgr()`，改为缓存失效 +

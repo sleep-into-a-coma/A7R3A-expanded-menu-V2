@@ -8,8 +8,9 @@
 > 2026-12-30 本机 ILCE-7RM3A 真机以 B 槽 seq=8 的预清理测试构建 6e10b446… 启动成功
 > （`ARMED_RC=0`、`FL4_STEP=8`、无 `SDK_FAULT`、`LIRO_MODE=0x8`）；用户确认开启/关闭
 > “插灯曝光模拟”正常，关闭日志为 `LIRO_RESTORE_DEFER → WAIT_MENU → SETTLE →
-> TRY=0x1 → DONE=0x1`。正式 clean 构建 5675fd9c…（2,434,076 B）完成三次一致构建；
-> 精确 clean 二进制的验证边界见 `..\docs\V2.22-RELEASE.md`。
+> TRY=0x1 → DONE=0x1`。正式 clean 构建 5675fd9c…（2,434,076 B）完成三次一致构建，
+> 并已写入 A 槽 seq=9 真冷启动：`STATE=OK slot=A seq=9`、`ARMED_RC=0`、`FL4_STEP=8`、
+> `FL4_RC=0`、无 `SDK_FAULT`；详细记录见 `..\docs\V2.22-RELEASE.md`。
 > **本次同步范围**：源码、`dist`、`build`、`update/manifest.json` 与相机 SD；未重建
 > Android APK、V2.22 可选固化 ZIP 或公开 Release。下文 V2.21 固化包属于历史附件。
 
