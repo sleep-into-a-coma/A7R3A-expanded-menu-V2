@@ -5,17 +5,19 @@
 
 ---
 
-## V2.22（2026-12-30，上游 v3.4 移植版）
+## V2.22fix（2026-12-30，上游 v3.4 移植版）
 
 **恢复 LIRO“插灯曝光模拟”并修复关闭时软卡死；STAPLE `-EBUSY` 容忍；aspect43 启动/运行时路径拆分**
 
+- **发布形式**：这是 V2.22 的 `fix` 后缀重建发布，源码/载荷版本号不变；重新生成主发布 ZIP、
+  Android APK、可选固化 ZIP、校验和与公开 GitHub Release。
 - **当前正式 addon**：`dist/addon_lut.so`，2,434,076 B，SHA-256
   `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39`；FL4
   `6b6c7564…`、DMA `263e6b77…`、ABI 2 loader `ffaabdd…` 未变。构建开关为
   `A7R3_FEAT_LIRO=1`、`A7R3_FEAT_WB_EXT=1`、`A7R3_FEAT_PTP_RAW=1`。
 - **LIRO 恢复**：使用 A7R3A converter table 与 libObj/libMWF/viewUnified2 偏移，保留 mode 8
   命令路径。新增 `tools/check_liro_fix.py`，在 `build.ps1` 中作为回归检查运行。
-- **关闭卡死修复**：旧恢复逻辑在设置菜单内发送 `mounted`，导致相机 UI 卡死。V2.22 关闭时
+- **关闭卡死修复**：旧恢复逻辑在设置菜单内发送 `mounted`，导致相机 UI 卡死。V2.22fix 关闭时
   只登记待恢复状态；tick 等到设置菜单关闭、回到实时取景并稳定 300 ms 后才发送原厂
   `mounted`，保留 8 次上限和确认日志。
 - **真机证据（2026-12-30）**：预清理测试构建 6e10b446…（2,437,404 B）在 B 槽 seq=8 冷启动
@@ -28,10 +30,13 @@
   因 WB 周期轮询短暂占锁而误置灰；真正站点/ABI 失败仍清除 ready。
 - **aspect43**：启动配置恢复不再直接执行 `refresh_mprctrl_still_mgr()`，改为缓存失效 +
   pending，打开画幅/影像尺寸菜单后刷新；相机正常启动后菜单内切换仍保持即时刷新。
-- **清理与同步范围**：从 local 与 vendor 源及正式二进制中删除“not for release”的 C1 内存
+- **清理与发布重建**：从 local 与 vendor 源及正式二进制中删除“not for release”的 C1 内存
   快照探针（不再写 `PRB_*.BIN`）；不会注册 C1 调试回调。已同步源码、`dist`、`build`、文档
-  与 `update/manifest.json`；本次**未重建** Android APK、V2.22 可选固化 ZIP 或公开 GitHub
-  Release。2.0.2 APK 内置仍是 V2.21 载荷；2.0.0+ 可通过 Git 更新取得 V2.22 addon。
+  与 `update/manifest.json`；并按同一最终源码重建 Android **2.0.2fix**（versionCode 19，
+  1,543,374 B，SHA-256 `02d30111…ecbd`，内置 `5675fd9c…`）、可选固化 ZIP
+  **A7R3A-Persist-V2.22fix-Optional.zip**（15,969,473 B，SHA-256 `15f4c32a…e642a`）和
+  公开 `V2.22fix` Release。手机端仍可经 Git `update/manifest.json` 取得当前载荷；
+  APK 与固化 ZIP 本轮只做离线校验，未新增手机真机/整套固化安装器真机验收。
 - **已知边界**：LIRO 开启态空闲时仍会让相机把外闪视为未接入，这是原方案固有副作用；关闭
   后需退出设置菜单返回实时取景才会延迟恢复。Shot Result Preview 直接命令试验线与探针
   均已删除。PTP RAW 实际拉帧/手机预览/PC 传输、aspect43 运行时切换与 JPEG 单拍、STAPLE

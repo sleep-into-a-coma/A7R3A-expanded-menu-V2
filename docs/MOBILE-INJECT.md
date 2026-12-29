@@ -1,30 +1,31 @@
 # 手机注入（A7R3A，外出便携方案）
 
-> **2026-12-30 状态**：V2.22 为当前正式版，`dist/addon_lut.so` 已恢复 LIRO“插灯曝光模拟”
+> **2026-12-30 状态**：V2.22fix 完整发布，`dist/addon_lut.so` 已恢复 LIRO“插灯曝光模拟”
 > 并包含关闭安全路径、STAPLE 与 aspect43 更新；`update/manifest.json` 为
-> `20261230-v222-5675fd9c`，提供 V2.22 addon（2,434,076 B）与未变的 FL4/DMA。
-> 手机 APK **2.0.2 未重建**，其内置仍是 V2.21 的 `97c1bb31…` 与 `6b6c7564…`；Android
-> 2.0.0 及以上需要通过设置中的 Git 更新取得 V2.22 addon。2026-12-29 固化冷启动已验证
-> 相机端加载与 PTP RAW 激活日志；**手机 UI/更新/资源与拍照→拉帧→预览未在本次重新真机复测**。
+> `20261230-v222fix-5675fd9c`，提供 V2.22fix addon（2,434,076 B）与未变的 FL4/DMA。
+> 手机 APK 已重建为 **2.0.2fix**（versionCode 19），内置同一 clean addon
+> `5675fd9c…`、FL4 `6b6c7564…`、DMA 与 loader。2026-12-30 最终 clean 载荷组合已在
+> 相机 A 槽 `seq=9` 完成真冷启动；**本 APK 未在手机上安装或复测 UI/更新/资源与
+> 拍照→拉帧→预览**。
 >
-> **手机 APK 仍然只做纯 RAM 注入，不提供固化/写 Flash 入口。** V2.21 Release 另附的
+> **手机 APK 仍然只做纯 RAM 注入，不提供固化/写 Flash 入口。** V2.22fix Release 另附的
 > PC 可选固化包与手机 APK 无关，默认不安装；它会写相机内部 Flash，错误/不兼容/断电
 > 可能导致无法开机/变砖。详见 [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md)。
 
 > **更新提示**：本文主体记录早期的 A7R3Probe / A7R3A INJECTOR（Python/Termux
 > 与旧单 APK）路线，保留作历史说明。当前独立 Android 注入器为
-> **A7R3A Injector v2.0.2**（包名 `com.a7r3a.otg`，versionCode 18），
-> 内置 `97c1bb31…` `addon_lut.so`（WB / USB RAW 不置灰 + 延迟激活 + aspect43 缓存修复与
-> 启动守卫 + 删除弹窗修复 + 固化健康标记）、
+> **A7R3A Injector v2.0.2fix**（包名 `com.a7r3a.otg`，versionCode 19），
+> 内置 `5675fd9c…` `addon_lut.so`（LIRO 恢复与关闭安全路径 + STAPLE + aspect43 启动/
+> 运行时拆分 + WB / USB RAW 不置灰 + 延迟激活 + 删除弹窗修复 + 固化健康标记）、
 > WB FL4 `6b6c7564…`（LPF 阻尼 + 健康探针竞态修复）、A7R3A 适配的 `a7r3_dma.ko` 与 loader；
 > 含 **「USB-C RAW 直传 / 实时监看（实验）」**，
 > 手机作为 USB Host 通过 PTP RAW 协议直收相机帧，并在手机本地解码最新 RAW 帧预览；
 > 设置中可从本仓库 `update/manifest.json` 更新 addon/FL4/DMA，还可选择 LUT 与 WAV 资源。
-> APK 路径：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.2.apk`
-> （1,486,030 B，SHA-256 `f9a84ad4e085cbdf3bb54fdea3d45fd1c45f06710e0a95423327f764e681670d`）。
-> 当前 `update/manifest.json` 为 `20261230-v222-5675fd9c`，提供 V2.22 addon `5675fd9c…`、
-> FL4 `6b6c7564…` 与不变的 DMA；它与 2.0.2 内置的 V2.21 载荷不同，2.0.0 及以上可在
-> 设置中检查更新获取 V2.22 addon，无需重装 APK。
+> APK 路径：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.2fix.apk`
+> （1,543,374 B，SHA-256 `02d30111a1c35c10a6e9f5d68484033fe0a553c6f4fd4395db45d9ea78f7ecbd`）。
+> 当前 `update/manifest.json` 为 `20261230-v222fix-5675fd9c`，提供 V2.22fix addon
+> `5675fd9c…`、FL4 `6b6c7564…` 与不变的 DMA，与 APK 2.0.2fix 内置载荷一致；2.0.0
+> 及以上仍可在设置中检查更新取得同一载荷，无需重装 APK。
 > 关键修正：A7R3A 的 **PC Control/PC Remote PID 是 0x0D9B**（不是 R3 的 0x0C33）；
 > 1.3.1 的 RAW 页同时接受两者，不再出现「找不到相机」。
 > 具体构建和使用以该 APK 工程为准。

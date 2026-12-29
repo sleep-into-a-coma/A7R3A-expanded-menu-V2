@@ -3,10 +3,10 @@
 Android App **A7R3A Injector 2.0.0+** 可从本仓库的 `update/manifest.json`
 读取菜单注入包。普通菜单/内核更新不再需要重新构建 APK。
 
-当前（V2.22）manifest 为 `20261230-v222-5675fd9c`：addon
+当前（V2.22fix）manifest 为 `20261230-v222fix-5675fd9c`：addon
 `5675fd9c…`（2,434,076 B）、FL4 `6b6c7564…`（50,944 B）、DMA `263e6b77…`
-（10,512 B）；`menu_version` 仍为上游版本字符串 `V3.4`。手机 2.0.2 的内置载荷仍是
-V2.21 的 `97c1bb31…`；2.0.0 及以上可在设置中检查更新取得 V2.22 addon。
+（10,512 B）；`menu_version` 为 `V2.22fix`，`payload_commit` 为产出该载荷的源提交
+`d6d9a68…`。手机 2.0.2fix 内置同一载荷；2.0.0 及以上可在设置中检查更新取得。
 
 ## 固定读取顺序
 
@@ -39,6 +39,8 @@ git push origin main
 - `update_id` 为 `[A-Za-z0-9._-]{3,80}`，用于 App 私有载荷目录。
 - `payload_commit` 记录产出该 payload 的源提交（默认当前 HEAD）。
 - 若菜单版本字符串变化，生成时加 `--menu-version Vx.y`（默认 `V3.4`）。
+  V2.22fix 发布使用 `--menu-version V2.22fix`，因此当前 manifest 的 `menu_version`
+  是发布标识 `V2.22fix`（上游移植版本仍为 v3.4）。
 - `min_app_version_code` 必须不大于兼容的 Android App versionCode；2.0.0 为 16。
 - 每次更新必须使用新的 `update_id`；manifest 会固定三个文件的大小与 SHA-256。
 - jsDelivr 可能滞后于 GitHub raw，且本仓库目前超过 jsDelivr 的 50 MB 限制而返回 403；
@@ -66,7 +68,11 @@ git push origin main
   DMA 不变。该组合已通过 2026-12-29 真冷启动（`STATE=OK slot=B seq=3`、`ARMED_RC=0`、
   `SDK_ASPECT43_NOOP=0`、`SDK_INSTALL_COMPLETE`、无 `SDK_FAULT`）。App 2.0.2 已内置
   同一组合；更早的 App 通过 Git 更新即可取得，无需重装 APK。
-- `20261230-v222-5675fd9c`：V2.22 载荷更新。addon 恢复 LIRO“插灯曝光模拟”并采用
+- `20261230-v222-5675fd9c`：V2.22fix 完整发布前仅同步主仓库/相机 SD 的中间节点。addon
+  恢复 LIRO“插灯曝光模拟”并采用
   菜单退出/实时取景稳定后才发送恢复命令的安全路径，另含 STAPLE `-EBUSY` 容忍、aspect43
   启动延迟重建，并清除 C1 研究探针与已废弃的 Shot Result Preview 路线；FL4/DMA 未变。
-  手机 2.0.2 内置的仍是 V2.21 载荷，从本 manifest 更新后取得 V2.22 addon。
+  已由下面的 `20261230-v222fix-5675fd9c` 接替，不应再作为当前清单。
+- `20261230-v222fix-5675fd9c`：V2.22fix 完整发布清单。载荷与上一项相同（clean addon
+  `5675fd9c…`、FL4 `6b6c7564…`、DMA `263e6b77…`），`menu_version` 更新为 `V2.22fix`；
+  手机 APK 重建为 2.0.2fix 并内置相同载荷。Android 2.0.0 及以上仍可由 Git 更新取得。

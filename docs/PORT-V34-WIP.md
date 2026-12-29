@@ -1,8 +1,8 @@
-# A7R3A 上游 v3.4 移植 — V2.22 当前记录与历史验证（2026-12-30）
+# A7R3A 上游 v3.4 移植 — V2.22fix 当前记录与历史验证（2026-12-30）
 
-## 当前正式版：V2.22（2026-12-30）
+## 当前正式版：V2.22fix（2026-12-30）
 
-> V2.22 仍为上游 v3.4 移植版，构建开关恢复为 `A7R3_FEAT_LIRO=1`、
+> V2.22fix 仍为上游 v3.4 移植版，构建开关恢复为 `A7R3_FEAT_LIRO=1`、
 > `A7R3_FEAT_WB_EXT=1`、`A7R3_FEAT_PTP_RAW=1`。当前正式 addon：
 > `dist/addon_lut.so` / `build/addon_lut.so`，**2,434,076 B**，SHA-256
 > `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39`。
@@ -25,18 +25,22 @@
 > clean 二进制写入 A 槽 `seq=9` 后完成真冷启动：`STATE=OK slot=A seq=9`、
 > `ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、`SDK_INSTALL_COMPLETE`、无 `SDK_FAULT`、
 > `LIRO_HOOKED=0x2`、`LIRO_MODE=0x8`、`LIRO_MENU=0`。详见
-> [V2.22-RELEASE.md](V2.22-RELEASE.md)。
+> [V2.22fix-RELEASE.md](V2.22fix-RELEASE.md)。
 >
-> **同步范围**：源码、`dist`、`build`、文档与 `update/manifest.json` 已同步为 V2.22；
-> 本次未重建 Android APK、V2.22 可选固化 ZIP 或公开 GitHub Release 附件。2.0.2 APK
-> 内置仍是 V2.21 载荷；2.0.0+ 可通过 Git 更新取得 V2.22 addon。
+> **同步范围**：源码、`dist`、`build`、文档与 `update/manifest.json` 已同步为 V2.22fix；
+> 并已重建 Android **2.0.2fix**（versionCode 19，内置 `5675fd9c…`）、可选固化 ZIP
+> **A7R3A-Persist-V2.22fix-Optional.zip**、主发布 ZIP 与公开 GitHub Release。手机 APK 与
+> 固化 ZIP 本轮只做离线校验；固化 ZIP 的安装器整套流程未重新真机执行；2.0.0+ 仍可通过
+> Git 更新取得 V2.22fix addon。
 >
 > **历史说明**：下面保留 V2.21 的发布与验证记录（含当时 `A7R3_FEAT_LIRO=0`、LIRO 暂停、
-> 固化冷启动和旧载荷哈希），这些均为历史事实，不代表 V2.22 当前状态。
+> 固化冷启动和旧载荷哈希），这些均为历史事实，不代表 V2.22fix 当前状态。
 
-## 历史：V2.21 发布与验证记录（2026-12-29）
+## 历史：V2.21 验证与未完成发布草稿（2026-12-29）
 
-> **V2.21 已于 2026-12-29 正式发布**：[Release V2.21](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.21)。
+> **V2.21 未作为公开 Release 发布**：tag `V2.21` 与真机验证记录保留，但当时 Release 一直
+> 是不完整草稿，最终由当前 `V2.22fix` 发布取代。旧标签不改变公开 Release 历史。
+>
 > V2.21 仍为上游 v3.4 移植版（tag `v3.4`，commit
 > `64902c8747856ae42a625230e4c238352fc3fff5`），在 V2.20（V2.10 上游 v3.3 基线 + 上游
 > v3.4 的 WB_EXT、USB 3.0 PTP RAW 与 aspect43 JPEG 缓存修复）基础上修复两处真机启动问题，
@@ -52,10 +56,10 @@
 >
 > **仍未宣称验收**：aspect43 的 4:3 运行时开启/关闭重建与 3:2 回退、JPEG 单独拍摄修复、
 > PTP RAW 实际帧读取/手机预览/PC 传输、手机端 UI 与 Git 更新等本轮未重新真机复测；LIRO 暂停。
-> 默认一键注入仍为纯 RAM；V2.21 Release 另附独立的 V2.21 高风险可选固化包，不会自动安装，
+> 默认一键注入仍为纯 RAM；V2.21 未完成发布草稿曾附独立的 V2.21 高风险可选固化包，不会自动安装，
 > 详见 [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md)。
 
-## V2.21 发布产物
+## V2.21 历史构建产物（未公开 Release）
 
 - 分支/标签：`main`，发布标签 `V2.21`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
   `A7R3_FEAT_PTP_RAW=1`。
@@ -135,30 +139,32 @@
     但还没有用户复测通过的报告。PC GUI/CLI 的实际 RAW 传输也没有成功记录。
 - **手机端只保存 `.bin`**：保存的是相机 cRAW payload（典型 42,560,000 B），尚未在手机上封装
   `.ARW`/`.DNG`。`drain/fast_drain` 与 watch 性能未实测。
-- **手机 2.0.2（离线验证，本轮未重新真机验收）**：版本码 18，内置当前 `97c1bb31…` addon 与
-  `6b6c7564…` FL4；应用代码、资源与 loader 相对 2.0.1 未改。单 Activity 的 `AppShell` 提供
+- **手机 2.0.2fix（离线验证，本轮未重新真机验收）**：版本码 19，内置当前 `5675fd9c…`
+  addon 与 `6b6c7564…` FL4；应用代码、资源与 loader 相对 2.0.2 未改。单 Activity 的
+  `AppShell` 提供
   折叠侧栏与底部 `注入/监视/传输/设置` 四页；`RawModuleView` 承载最新帧预览与存取流程，
   `Arw2Preview` 本地解码 1600×1064 预览。设置页可从 V2 `update/manifest.json` 更新
   addon/FL4/DMA；资源页支持一个 RAM LUT（`/tmp_bt/a7r3_looks.bin`）以及经 SAF 写入用户选择
   的相机 SD 的 LUT/WAV。离线构建、签名与载荷校验通过；详见
-  `..\A7R3A-OTG-Injector\docs\MOBILE-2.0.2.md`（完整 UI/更新说明见 `MOBILE-2.0.0.md`）。
+  `..\A7R3A-OTG-Injector\docs\MOBILE-2.0.2fix.md`（完整 UI/更新说明见 `MOBILE-2.0.0.md`）。
 - **相册删除确认弹窗按键修复（离线构建，真机待测）**：弹窗期间不再让第一次上键被示波器页
   截获，并隐藏波形/清晰度评分。`pb_wave_key_cb`/`pb_wave_tick` 通过相册焦点模块的
   原生弹窗抑制状态判断；实机删除流程仍待复测。
 - **USB RAW 延迟激活**：`ptp_raw=1` 配置恢复与早期菜单开启改为待激活，切 PC Remote 两库
   加载后由 tick 自动完成 DMA/hooks；2026-12-29 日志已到达 `HOOK_OK`，但完整交互（先开启、
   再切 PC Remote）仍按具体场景验收。
-- **LIRO “插灯曝光模拟”**：V2.22 已恢复（`A7R3_FEAT_LIRO=1`）；关闭路径已通过用户
+- **LIRO “插灯曝光模拟”**：V2.22fix 已恢复（`A7R3_FEAT_LIRO=1`）；关闭路径已通过用户
   真机开关测试。该方案开启态空闲时仍会让相机把外闪视为未接入，这是已知副作用。已废弃的
   “拍摄结果预览曝光”直接命令路线及其 C1 内存探针已从 local/vendor 源和正式二进制删除。
 - **上游 v3.4 的其它变更未逐项适配/验证**：dual_hud EVF 保护、WB 增强的其它交互、
   menu/config 新增项等均缺少 A7R3A 逐项实测；不能把上游 R3 的验收结果套到 A7R3A。
-- **可选固化包（高风险，默认不启用）**：V2.22 本次未重新打包可选固化包；以下为历史
-  V2.21 PC-only 附件说明：
-  `A7R3A-Persist-V2.21-Optional.zip` 会把 ABI 2 持久 loader 写进相机内部 Flash；
-  写错/不兼容/中途断电可能使相机无法开机/变砖。包内 `97c1bb31…` + `6b6c7564…` 组合已通过
-  2026-12-29 真冷启动；2026-12-28 的 `d89bde13…` 为更早历史证据。手机 APK 不提供固化入口。
-  详见 [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md)。
+- **可选固化包（高风险，默认不启用）**：当前附件
+  `A7R3A-Persist-V2.22fix-Optional.zip` 会把 ABI 2 持久 loader 写进相机内部 Flash；
+  写错/不兼容/中途断电可能使相机无法开机/变砖。包内最终 clean addon `5675fd9c…` +
+  未变 FL4 `6b6c7564…` + loader 的载荷组合已于 2026-12-30 从 A 槽 `seq=9` 真冷启动；
+  **该 ZIP 的安装器整套流程本轮未重新真机执行**。2026-12-29 V2.21 和 2026-12-28
+  `d89bde13…` 为历史证据。手机 APK 不提供固化入口。详见
+  [PERSIST-OPTIONAL.md](PERSIST-OPTIONAL.md)。
 - `a7r3_dma.ko` 是**改常量后的预编译**模块（无源码）；仅适用于本机 fw 1.00 /
   build `37161_01.2021032401` 的 A7R3A，不能移植到 R3 或其它固件。
 - 默认注入流程全程纯 RAM，不写 Flash/WBI/boot；只有用户主动运行单独的可选固化包
@@ -168,7 +174,7 @@
 
 1. 在真实 A7R3A 上单独复测 `aspect43` 运行时开启/关闭与 **原生 4:3 + JPEG 单独拍摄不再报
    空间不足、关闭 4:3 能回退 3:2**；同步保存对应日志。
-2. 用手机 2.0.2 复测：UI/导航与设置→检查 Git 更新；选择相机 SD 根目录并写入 LUT/WAV；
+2. 用手机 2.0.2fix 复测：UI/导航与设置→检查 Git 更新；选择相机 SD 根目录并写入 LUT/WAV；
    选择一个 RAM LUT 后注入，检查相机 LUT 页；再连接 →“监听新 RAW 帧并保存 .bin”或
    “实时监看最新帧”→ 在相机上按一次快门；检查 `write_seq`/`last_pa`、PULL 传递进度、
    `Pictures/A7R3A_RAW/shot_*.bin` 与手机最新帧预览。

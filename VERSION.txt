@@ -1,19 +1,21 @@
-发布状态：V2.22 为当前正式版，仍为上游 v3.4 移植版（恢复 A7R3A LIRO“插灯曝光模拟”并
-修复关闭时的菜单/取景切换卡死；同时包含 STAPLE 瞬时 -EBUSY 容忍与 aspect43 启动延迟
-重建）。本版只同步主仓库与相机 SD 卡，未重建 APK、可选固化 ZIP 或公开 Release。
-变更与验证边界见 docs/V2.22-RELEASE.md，历史移植记录见 docs/PORT-V34-WIP.md。
+发布状态：V2.22fix 为当前正式版，仍是 V2.22 的上游 v3.4 移植版并加 fix 后缀重建发布
+（恢复 A7R3A LIRO“插灯曝光模拟”并修复关闭时的菜单/取景切换卡死；同时包含 STAPLE
+瞬时 -EBUSY 容忍与 aspect43 启动延迟重建）。已重建主发布 ZIP、Android 2.0.2fix APK、
+可选固化 ZIP、校验和与公开 Release；安卓/固化 ZIP 本轮只做离线验证，未新增手机端真机
+或整套固化安装器真机验收。变更与验证边界见 docs/V2.22fix-RELEASE.md，历史移植记录见
+docs/PORT-V34-WIP.md。
 
 A7R3A 拓展菜单
-版本：V2.22（2026-12-30，上游 v3.4 移植版）
+版本：V2.22fix（2026-12-30，上游 v3.4 移植版）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：默认纯 RAM 注入（不写 Flash，拔电池即完全恢复）；另有单独的高风险可选固化包
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-30（V2.22）
+日期：2026-12-30（V2.22fix）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
 
-V2.22（2026-12-30，上游 v3.4 移植版）—— LIRO 恢复 / 关闭安全路径 / STAPLE / aspect43
+V2.22fix（2026-12-30，上游 v3.4 移植版）—— LIRO 恢复 / 关闭安全路径 / STAPLE / aspect43
   一、版本定位与产物
   - 仍为上游 v3.4 移植版。构建开关：A7R3_FEAT_LIRO=1、A7R3_FEAT_WB_EXT=1、
     A7R3_FEAT_PTP_RAW=1。
@@ -42,18 +44,24 @@ V2.22（2026-12-30，上游 v3.4 移植版）—— LIRO 恢复 / 关闭安全�
   - aspect43：启动配置恢复路径改为缓存失效 + pending 延迟刷新；正常启动后菜单内切换
     仍走即时重建。新增 SDK_ASPECT43_DEFER= / SDK_ASPECT43_REFRESH= 等日志检查。
   四、同步范围与已知限制
-  - 已同步 dist、build、update/manifest.json、源码、检查脚本与文档；未重建 APK、
-    V2.22 可选固化 ZIP 或公开 GitHub Release。Android 2.0.0+ 可通过 Git 更新到 V2.22
-    addon；2.0.2 APK 内置仍是 V2.21 的 97c1bb31…。
+  - 已同步 dist、build、update/manifest.json、源码、检查脚本、文档并重建发布物。主包从
+    最终 V2.22fix 标签归档；Android 2.0.2fix（versionCode 19，APK 1,543,374 B，SHA-256
+    02d30111a1c35c10a6e9f5d68484033fe0a553c6f4fd4395db45d9ea78f7ecbd）内置 5675fd9c…
+    addon、原 FL4/DMA/loader；可选固化 ZIP A7R3A-Persist-V2.22fix-Optional.zip
+    （15,969,473 B，SHA-256
+    15f4c32a6e4babd27ed2020d36bd19698077574b7d6960b6344c1ff4436e642a）包内同步同一
+    addon。APK 与固化 ZIP 未新增真机验收；固化包安装器整套流程未重跑。
   - LIRO 开启态仍沿用原方案：空闲时让相机视外闪为未接入，这是方案本身的已知副作用；
-    关闭后需退出设置菜单返回实时取景，V2.22 才发送恢复命令。
+    关闭后需退出设置菜单返回实时取景，V2.22fix 才发送恢复命令。
   - “拍摄结果预览曝光”直接命令方案曾导致界面卡死，已废弃并从正式源码/二进制删除。
   - PTP RAW 实际拉帧/手机预览/PC 传输仍无成功验收记录；aspect43 运行时切换与 JPEG
     单独拍摄、STAPLE 置灰竞态的真机逐项复测仍需后续记录。
   - 2026-12-29 的 V2.21 固化冷启动记录（97c1bb31… + 6b6c7564…，STATE=OK slot=B seq=3）
-    保留为历史证据；V2.22 本次没有生成新的可选固化包。
+    保留为历史证据；V2.22fix 载荷组合还于 2026-12-30 从 A 槽 seq=9 完成真冷启动，
+    新可选 ZIP 的安装器整套流程未重跑。
 
 V2.21（2026-12-29，上游 v3.4 移植版）—— LPF 阻尼 / FL4 健康门竞态修复 / aspect43 启动守卫
+  （历史标签与验证记录；V2.21 未完成公开 Release，后由 V2.22fix 取代。）
   一、版本定位与真机结果
   - V2.21 仍为上游 v3.4 移植版，在 V2.20 的 addon 426be539… 与 FL4 1723b6bb… 基础上
     修复两处真机启动问题，并把 WB LPF 阻尼档位编入 FL4。构建开关不变：
@@ -89,7 +97,7 @@ V2.21（2026-12-29，上游 v3.4 移植版）—— LPF 阻尼 / FL4 健康门�
     SHA-256 f9a84ad4e085cbdf3bb54fdea3d45fd1c45f06710e0a95423327f764e681670d，
     沿用 2.0.1 的 debug 签名证书。2.0.0 及以上也可通过 Git 更新获得同一载荷。
   - 手机端 UI、Git 更新、SAF 写入、RAM LUT、RAW 实际拉帧/预览未在本次固化测试中重新验收。
-  五、产物（完整校验见 dist/SHA256SUMS.txt 与 V2.21 Release）
+  五、产物（完整校验见 dist/SHA256SUMS.txt 与 V2.21 未完成发布草稿）
   - addon_lut.so 2,275,612 B，SHA-256
     97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7
   - a7r3_fl4_r3a.ko 50,944 B，SHA-256
@@ -106,7 +114,7 @@ V2.21（2026-12-29，上游 v3.4 移植版）—— LPF 阻尼 / FL4 健康门�
   - LIRO / 拍摄结果预览按用户要求暂停，未编入当前构建；其它 v3.4 增量未逐项验收。
   - 仅适配 ILCE-7RM3A fw 1.00 / build 37161_01.2021032401。
   七、可选固化（高风险、默认不安装）
-  - 默认一键注入与手机 APK 仍只做纯 RAM 注入。V2.21 Release 另附独立的
+  - 默认一键注入与手机 APK 仍只做纯 RAM 注入。V2.21 未完成发布草稿曾附独立的
     A7R3A-Persist-V2.21-Optional.zip（PC only）；只有用户主动解压并运行
     “一键固化.cmd”才会把 ABI 2 持久 loader 写入相机内部 Flash。
   - V2.21 的 97c1bb31… + 6b6c7564… 组合已按前述流程真冷启动通过；2026-12-28 的

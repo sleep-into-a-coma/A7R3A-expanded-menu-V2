@@ -1,11 +1,11 @@
-# A7R3A 拓展菜单 V2.22（上游 v3.4 移植版）
+# A7R3A 拓展菜单 V2.22fix（上游 v3.4 移植版）
 
-> **V2.22（2026-12-30，当前正式版）**：在 V2.21 基础上恢复 A7R3A LIRO
+> **V2.22fix（2026-12-30，当前正式版）**：在 V2.21 基础上恢复 A7R3A LIRO
 > “插灯曝光模拟”（`A7R3_FEAT_LIRO=1`，R3A converter table），并修复关闭功能时由设置菜单
 > 内发送恢复命令引起的软卡死：关闭只在**设置菜单已关闭、回到实时取景并稳定 300 ms** 后，
 > 由后台 tick 发送原厂 `mounted` 命令，保留有限重试与确认日志。另包含 STAPLE QUERY 的
 > `-EBUSY` 抗瞬时锁争用、aspect43 启动延迟重建/菜单交互即时切换拆分，以及新增 LIRO
-> 构建回归检查。V2.22 **不再包含**已废弃的“拍摄结果预览曝光”命令或内存探针。
+> 构建回归检查。V2.22fix **不再包含**已废弃的“拍摄结果预览曝光”命令或内存探针。
 > 正式 addon：`dist/addon_lut.so`，2,434,076 B，SHA-256
 > `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39`；
 > FL4 `6b6c7564…`、DMA `263e6b77…`、ABI 2 loader `ffaabdd…` 未变。
@@ -14,10 +14,14 @@
 > `LIRO_RESTORE_DEFER → WAIT_MENU → SETTLE → TRY=1 → DONE=1`。清除未发布调试探针后的
 > 正式 clean 构建已完成三次一致构建、静态回归检查，并已写入 A 槽 `seq=9` 完成真冷启动：
 > `STATE=OK slot=A seq=9`、`ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、无 `SDK_FAULT`。
-> 详细记录见 [docs/V2.22-RELEASE.md](docs/V2.22-RELEASE.md)。
-> **本次同步范围**：主仓库源码、`dist`、`build`、`update/manifest.json` 与相机 SD 卡。
-> V2.22 未重新生成手机 APK、可选固化 ZIP 或公开 GitHub Release 附件；现有 Android 2.0.0+
-> 可通过 Git 更新取得 V2.22 载荷。历史 V2.21 固化包仍保留为旧版附件，不应冒充 V2.22。
+> 详细记录见 [docs/V2.22fix-RELEASE.md](docs/V2.22fix-RELEASE.md)。
+> **V2.22fix 完整发布**：主发布 ZIP、Android `2.0.2fix` APK、V2.22fix 可选固化 ZIP、
+> 校验和与公开 GitHub Release 均按同一最终源码重建；Release 标签为
+> [`V2.22fix`](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.22fix)。
+> 手机 APK 为 `2.0.2fix` / versionCode 19，
+> 内置最终 clean addon；可选固化 ZIP 使用同一 addon 与未变的 FL4/DMA/loader。
+> 固化 ZIP 的安装器整套流程本轮未重新真机重跑，验证边界见
+> [docs/V2.22fix-RELEASE.md](docs/V2.22fix-RELEASE.md)。
 > **高风险可选固化**：写相机内部 Flash（`/etc/A7R3PRE.SO`、`/etc/ld.so.preload`）可能导致
 > 无法开机/变砖。默认一键注入与手机 APK 仍只做纯 RAM 注入。详见
 > [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md) 与
@@ -44,7 +48,9 @@
 > 可能需要经另行明确授权，用官方接口失效 `/dev/nflasha5` 的 WBI 休眠快照。**错误、兼容性
 > 失败、固件不匹配或写入中断电可能导致相机无法开机/变砖，严重时需服务模式或维修。**
 > 该固化方案在 2026-12-28 用 `d89bde13…`、2026-12-29 用 V2.21 的 `97c1bb31…`/`6b6c7564…`
-> 先后真机冷启动成功。固化的高风险性质不变；不能接受风险者请只用默认纯 RAM 注入。
+> 先后真机冷启动成功；2026-12-30 的 V2.22fix 最终 clean addon `5675fd9c…` + FL4 +
+> ABI 2 loader 也从 A 槽 `seq=9` 完成真冷启动。固化的高风险性质不变；不能接受风险者请
+> 只用默认纯 RAM 注入。
 
 ## 两个上游项目
 
@@ -67,19 +73,19 @@
 WB_EXT 与 PTP RAW，保留 v3.3 的 4 个主页与原生二级菜单，并配套 R3A FL4 内核模块；
 V2.21 在其上修复启动健康门竞态与 aspect43 启动崩溃，并完成 LPF 阻尼。
 
-### V2.22 上游 v3.4 增量与验证状态
+### V2.22fix 上游 v3.4 增量与验证状态
 
 | 项目 | 状态/说明 |
 |---|---|
 | 白平衡增强（WB_EXT + LPF 阻尼） | ✅ WB 核心（`SDK_WB_READY=1`）与 LPF 阻尼（FAST/SLOW/VERY_SLOW/FREEZE）已由用户真机复测通过；日志不记录具体档位视觉效果 |
 | USB RAW 直出（PTP RAW） | ✅ 相机端注入链路已验证：`READY/ON`、`BURST15_OK`、`HOOK_OK`，DMA `armed=1`；⚠ 手机/PC 实际拉帧与预览仍未宣称验收 |
 | USB RAW 延迟激活 | 📦 PTP 库未加载时也可先开启，切到 PC Remote 后自动完成 DMA/hooks 激活；2026-12-29 日志到达 `HOOK_OK`，完整交互按具体场景验收 |
-| 原生 4:3 + JPEG 单独拍摄修复（issue #1） | 📦 源码与二进制校验通过；V2.22 将启动恢复改为延迟重建、把菜单交互后的运行时切换保留为即时重建；4:3 运行时切换与 JPEG 单独拍摄仍应另行真机复测 |
+| 原生 4:3 + JPEG 单独拍摄修复（issue #1） | 📦 源码与二进制校验通过；V2.22fix 将启动恢复改为延迟重建、把菜单交互后的运行时切换保留为即时重建；4:3 运行时切换与 JPEG 单独拍摄仍应另行真机复测 |
 | LIRO “插灯曝光模拟” | ✅ R3A converter table 与 mode 8 已编入（`A7R3_FEAT_LIRO=1`）；2026-12-30 真机开启/关闭正常，关闭恢复日志命中 `DEFER → WAIT_MENU → SETTLE → TRY=1 → DONE=1`；开启态空闲时仍会让相机把外闪视为未接入 |
-| STAPLE 追踪增强 | ✅ 已就绪（`SDK_STAPLE_READY=0x10000`、`SDK_STAPLE_SET=0x1`）；V2.22 对 FL4 写锁竞争导致的 `-EBUSY` 保留上次验证状态，不再误置灰 |
+| STAPLE 追踪增强 | ✅ 已就绪（`SDK_STAPLE_READY=0x10000`、`SDK_STAPLE_SET=0x1`）；V2.22fix 对 FL4 写锁竞争导致的 `-EBUSY` 保留上次验证状态，不再误置灰 |
 
 > 下表保留 V2.00/V2.10 的功能基线，不代表每个 v3.4 增量都已完成实机验收；
-> V2.22 的变更与验证边界见 [docs/V2.22-RELEASE.md](docs/V2.22-RELEASE.md) 和
+> V2.22fix 的变更与验证边界见 [docs/V2.22fix-RELEASE.md](docs/V2.22fix-RELEASE.md) 和
 > [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)。
 
 | 页 | 项目 | 状态/说明 |
@@ -119,8 +125,8 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 
 - **WB 增强**：白平衡核心已测通；LPF 阻尼档位自 V2.21 FL4 起实现（FAST/SLOW/VERY_SLOW/FREEZE），用户已真机复测通过。日志只能证明加载与接口状态，不能证明各档位视觉差异。
 - **USB RAW 直出**：相机端注入与 hook 已加载，`BURST15_OK`、`HOOK_OK`、DMA `armed=1`；实际拍照后拉帧、实时监看和手机预览尚未成功验证，PC GUI/CLI 也没有成功传输记录。
-- **原生 4:3 + JPEG 单独拍摄**：当前 addon 已编入上游 `e6e04c8` 的 CanvasSizeAcsr/MprCtrlStillMgr 缓存重建和关闭 4:3 时回退 3:2；V2.22 将启动配置恢复改为延迟重建、把正常启动后菜单内的运行时切换保留为即时重建。4:3 运行时切换与 JPEG 单独拍摄仍应另行真机复测。
-- **插灯曝光模拟**：开启后空闲时会主动向 Liro 发送“未接灯”以恢复曝光模拟，这是原 LIRO 方案的固有副作用，相机可能暂时把外闪视为未接入；关闭后退出设置菜单并回到实时取景，V2.22 会延迟发送原厂 `mounted` 恢复命令。不要在设置菜单内等待它立即恢复闪光灯状态。
+- **原生 4:3 + JPEG 单独拍摄**：当前 addon 已编入上游 `e6e04c8` 的 CanvasSizeAcsr/MprCtrlStillMgr 缓存重建和关闭 4:3 时回退 3:2；V2.22fix 将启动配置恢复改为延迟重建、把正常启动后菜单内的运行时切换保留为即时重建。4:3 运行时切换与 JPEG 单独拍摄仍应另行真机复测。
+- **插灯曝光模拟**：开启后空闲时会主动向 Liro 发送“未接灯”以恢复曝光模拟，这是原 LIRO 方案的固有副作用，相机可能暂时把外闪视为未接入；关闭后退出设置菜单并回到实时取景，V2.22fix 会延迟发送原厂 `mounted` 恢复命令。不要在设置菜单内等待它立即恢复闪光灯状态。
 - **曝光补偿长按**：选择“长按按键调曝光补偿”后，长按所选按键并转动前后波轮或正面转盘即可调 EV，**无需先打开“屏蔽物理曝光波轮”**；“屏蔽物理曝光波轮”仍可独立开启。
 - **扩展长曝**：相机需关闭静音拍摄/电子前帘静音拍摄，并设为单张驱动模式；否则可能表现为原生 BULB 行为。
 - **双显 / DISP**：注入器仍只生成并注入 V1 双显载荷（从相机的 `viewStlrec.uxc` 或用户自备副本只读生成，**不入库、不随发布包分发**，生成失败时该行置灰）；上游 v3.3 的 V2 双显载荷与 DISP 直方图移位未适配 A7R3A。`disp_state` 的直方图位置重试在 4 次匹配失败后停止并记录 `SDK_HIST_NO_MATCH`，该移位增强不可用。
@@ -132,7 +138,7 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 - **触摸追踪 / ttrack**：上游 v3.3 的 `a7r3_ttrack` 内核模块、touch-track 用户态与实验性 probe 不参与本版构建，本版不提供触摸追踪增强。
 - **固化 / Flash（可选）**：默认流程和手机 APK 仍只做纯 RAM 注入，不写 Flash。PC 可选固化包会写相机内部 Flash，可能导致无法开机/变砖；仅适合能接受风险并会保留备份的用户。历史验证与当前限制见 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
-- **手机注入器**：已构建的 Android 端仍为 **A7R3A Injector 2.0.2**（包名 `com.a7r3a.otg`，versionCode 18；APK `A7R3A-Injector-Mobile-2.0.2.apk`，1,486,030 B，SHA-256 `f9a84ad4e085cbdf3bb54fdea3d45fd1c45f06710e0a95423327f764e681670d`），其**内置**载荷仍是 V2.21 的 addon `97c1bb31…`、FL4 `6b6c7564…`；V2.22 未重建 APK，Android 2.0.0+ 可通过 Git `update/manifest.json` 更新到 V2.22 正式 addon。
+- **手机注入器**：**A7R3A Injector 2.0.2fix**（包名 `com.a7r3a.otg`，versionCode 19；APK `A7R3A-Injector-Mobile-2.0.2fix.apk`，1,543,374 B，SHA-256 `02d30111a1c35c10a6e9f5d68484033fe0a553c6f4fd4395db45d9ea78f7ecbd`），内置 V2.22fix 的 addon `5675fd9c…`、FL4 `6b6c7564…`、DMA 与 loader。它使用原调试证书且 versionCode 更高，按设计可覆盖旧版安装；本轮只做了离线构建与校验，未在手机上重新安装测试。Android 2.0.0+ 仍可通过 Git `update/manifest.json` 取得同一载荷。
 - **手机端不支持固化**：手机 APK 仍然只做本次开机的 RAM 注入，不提供写相机 Flash 的固化入口。可选固化包仅在 Windows PC 上运行。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
@@ -168,17 +174,18 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 只有明确理解风险并愿意自行承担的用户才使用；普通用户请忽略。该包不是默认一键注入的
 替代品，也不会被一键注入或手机 APK 自动调用。
 
-V2.22 本次只同步主仓库与相机 SD 卡，**未重新打包可选固化 ZIP**；以下步骤与校验值对应
-历史 V2.21 可选包，包内 addon 为 `97c1bb31…`，不是 V2.22 的 `5675fd9c…`。
-
-1. 从 [V2.21 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.21)
-   单独下载 `A7R3A-Persist-V2.21-Optional.zip`，完整解压；先读包内 `README.md` 与
+1. 从 [V2.22fix Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.22fix)
+   单独下载 `A7R3A-Persist-V2.22fix-Optional.zip`（15,969,473 B，SHA-256
+   `15f4c32a6e4babd27ed2020d36bd19698077574b7d6960b6344c1ff4436e642a`），完整解压；
+   先读包内 `README.md` 与
    `docs\ONE-CLICK-PERSIST.md`。
 2. 双击 **`一键固化.cmd`**。它会申请管理员权限并明确警告：固化会写相机内部 Flash，
    **失败或中途断电可能使相机无法启动/变砖，严重时需服务模式或维修**；只有输入 `AGREE`
    （必要时再输入 `YES`）才会继续。脚本会在首次实际写入前做只读全量 `nflasha10` 备份。
-3. V2.21 包内 addon `97c1bb31…` + FL4 `6b6c7564…` 组合已通过 2026-12-29 真冷启动；
-   2026-12-28 的 `d89bde13…` 是更早的成功记录。需要清理/回滚时按包内指南使用
+3. V2.22fix 包内最终 clean addon `5675fd9c…` + FL4 `6b6c7564…` + ABI 2 loader 的
+   载荷组合已于 2026-12-30 从 A 槽 `seq=9` 完成真冷启动；**本可选 ZIP 的安装器整套流程
+   本轮未重新真机重跑**。历史 2026-12-29 V2.21 可选包与 2026-12-28 `d89bde13…` 的成功
+   记录保留作历史证据。需要清理/回滚时按包内指南使用
    `--uninstall` / `--restore-prev`、SD `DISABLE` 与保留的备份；**不要**在卡在 TRYING
    时盲目删除槽或反复断电。若仍遇到失败，按指南第 6.3 节先完整备份，再把有效新槽写到
    另一槽并严格增加 `seq`，确认有效后配合不带 `--force` 的 `recover`；不要盲目强制清除。
@@ -225,7 +232,7 @@ python tools\gen_radial_menu_font.py --font-bold <SourceHanSansSC-Bold.otf> --fo
 python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.22 产物
+### V2.22fix 产物
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
@@ -238,11 +245,17 @@ python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-r
 `addon_lut.so` 强未定义符号 0（弱引用 3 个允许可空）；内核模块为 ARM ET_REL，
 `e_flags=0x05000200`。
 
-已构建的配套手机端 **A7R3A Injector 2.0.2** APK（`A7R3A-Injector-Mobile-2.0.2.apk`，
-1,486,030 B，SHA-256 `f9a84ad4e085cbdf3bb54fdea3d45fd1c45f06710e0a95423327f764e681670d`）
-及其 V2.21 Release 附件保持不变，APK 内置载荷仍是 V2.21 的 addon `97c1bb31…`、FL4
-`6b6c7564…`、DMA 与 loader。V2.22 未重建 APK；手机端 2.0.0 及以上可通过 Git 更新
-`update/manifest.json` 取得 V2.22 addon（DMA/FL4 未变），无需重装。
+V2.22fix Release 另附以下重建产物；校验和文件也在同一 Release：
+
+| Release 附件 | 大小 | SHA-256 |
+|---|---:|---|
+| `A7R3A-Injector-Mobile-2.0.2fix.apk`（versionCode 19） | 1,543,374 B | `02d30111a1c35c10a6e9f5d68484033fe0a553c6f4fd4395db45d9ea78f7ecbd` |
+| `A7R3A-Persist-V2.22fix-Optional.zip`（高风险，默认不安装） | 15,969,473 B | `15f4c32a6e4babd27ed2020d36bd19698077574b7d6960b6344c1ff4436e642a` |
+| `A7R3A-ExpandedMenu-V2.22fix.zip`（源码/发布主包） | 见 Release 校验文件 | 见 Release 校验文件 |
+
+手机 APK 内置 V2.22fix addon、原 FL4/DMA/loader；它沿用原调试证书并提高 versionCode，
+按设计可覆盖旧版安装，但本轮未在手机上重新安装测试。手机端 2.0.0 及以上仍可通过 Git
+更新 `update/manifest.json` 取得同一载荷，无需重装 APK。
 
 ### Android 注入包更新（Git 下发）
 
@@ -269,8 +282,8 @@ git push origin main
 ## 四、历史、许可与来源
 
 - V1.80 及更早的更新记录：[VERSION.txt](VERSION.txt)、[docs/CHANGELOG.md](docs/CHANGELOG.md)；
-  V2.20–V2.22（上游 v3.4 移植）的移植、发布与验证边界：[docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)，
-  V2.22 专项变更记录：[docs/V2.22-RELEASE.md](docs/V2.22-RELEASE.md)；
+  V2.20–V2.22fix（上游 v3.4 移植）的移植、发布与验证边界：[docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)，
+  V2.22fix 专项变更记录：[docs/V2.22fix-RELEASE.md](docs/V2.22fix-RELEASE.md)；
   可选固化的风险、历史实机证据与当前限制：[docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)；
   固化逐步操作指南：[docs/PERSIST-GUIDE.md](docs/PERSIST-GUIDE.md)；
   V2.10（上游 v3.3 移植）的历史记录：[docs/PORT-V33.md](docs/PORT-V33.md)；

@@ -19,7 +19,7 @@ if errorlevel 1 (
 
 color 0A
 cd /d "%~dp0"
-title A7R3A Expanded Menu V2.22 (upstream v3.4 native Tab7 menu)
+title A7R3A Expanded Menu V2.22fix (upstream v3.4 native Tab7 menu)
 echo Starting... (log: inject-log.txt)
 echo   driver : auto-bind libusb-win32 1.2.7.3, restore Windows driver when done
 echo   [1/2] FL4 kernel module  (RAM only: LUT, 4:3, video, long exposure)

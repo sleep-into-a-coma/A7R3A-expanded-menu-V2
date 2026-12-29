@@ -1,6 +1,6 @@
 # Licenses, upstream projects, and component inventory
 
-A7R3A 拓展菜单 V2.22 is an independent, unofficial open-source project for
+A7R3A 拓展菜单 V2.22fix is an independent, unofficial open-source project for
 ILCE-7RM3A (fw 1.00 / build `37161_01.2021032401`). It is not affiliated with or
 endorsed by Sony, Kevin2651486613, or 1219864497a-tech.
 
@@ -19,7 +19,7 @@ Current source repository:
   calibration, video, configuration, WB_EXT and PTP RAW modules.
 - The A7R3A V1.80 project supplied the ILCE-7RM3A offset tables, RAM-injection
   chain, driver automation, and the original R3A LUT/WiFi/BULB14/STAPLE/LUT-view
-  work extended by V2.00 through V2.22.
+  work extended by V2.00 through V2.22fix.
 - See [NOTICE.md](NOTICE.md) for the full upstream attribution and third-party
   notices.
 
@@ -34,7 +34,7 @@ this repository and in the source release.
 The original A7R3A V1.80 port files and injection tooling were historically
 offered under the MIT License; those original permissions remain available under
 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt). This does not remove or replace
-  the GPL-3.0 obligations on the combined V2.00 through V2.22 work. Third-party components remain
+  the GPL-3.0 obligations on the combined V2.00 through V2.22fix work. Third-party components remain
 under their own licenses listed below.
 
 ## Component inventory
@@ -46,11 +46,11 @@ under their own licenses listed below.
 | `dist/A7R3_PTP_Raw_GUI.exe`, `dist/pc_ptp_raw.py`, `dist/arw_dng.py` | Upstream v3.4 USB RAW host tools (official PyInstaller GUI asset and CLI scripts), GPL-3.0. Upstream source is available in the Kevin2651486613 repository named above. |
 | `host/` injection tools, Windows driver helpers, `tools/` helper scripts | Original A7R3A tooling is MIT unless a file says otherwise. `host/gen_dual_hud_payload.py` is a GPL-3.0 clean-room generator for a runtime payload generated from the user's camera. |
 | `dist/a7r3_dma.ko`, `prebuilt/a7r3_dma.ko` | Upstream v3.4 A7R3A-adapted, binary-patched DMA module; same GPL-3.0 terms as the corresponding upstream module. The upstream project ships this module as a precompiled binary; the five A7R3A constant patches are documented in `docs/PTP-RAW-R3A.md`. |
-| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.22 artifacts are listed in `dist/SHA256SUMS.txt`. |
+| `prebuilt/` historical modules and add-on builds | Same licenses as their corresponding source; retained for history. The official V2.22fix artifacts are listed in `dist/SHA256SUMS.txt`. |
 | `lut/*.bin` (6 packs, 60 looks) | GPL-3.0, byte-identical copies from [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit) `prebuilt/lut/`, which took them from [dino2048/ZV-E10-Custom-LUT](https://github.com/dino2048/ZV-E10-Custom-LUT). See `lut/NOTICE.md`, `docs/LUT-PACKS.md`. |
 | `vendor/upstream-src/modules/a7r3_lut_view_font.h`, `a7r3_display_cal_font.h`, `a7r3_radial_menu_font.h`, `a7r3_focus_bracket_font.h` | Glyph bitmaps generated from Source Han Sans SC under SIL OFL-1.1 by the scripts in `tools/`; copyright 2014-2025 Adobe and Source Han Sans contributors. Full license: [licenses/SourceHanSans-OFL.txt](licenses/SourceHanSans-OFL.txt). |
 | `tools/gen_radial_menu_font.py`, `tools/gen_fb_view_font.py` | Adapted from the GPL-3.0 upstream v3.4 generator scripts (introduced in v3.3); generated glyph data is subject to the SIL OFL-1.1 terms above. |
-| Historical optional persistence bundle `A7R3A-Persist-V2.21-Optional.zip` (separate V2.21 Release attachment, not in the default source zip) | GPL-3.0. Includes an ABI-2 variant of upstream v3.4's persistent auto-loader, upstream-derived PC installation/setup scripts, the V2.21 addon/FL4/DMA, and the `persist_sd_layout.py` helper. The five-byte loader variant is reproducible with `tools/build_v2_loader_variant.py`; upstream loader sources are available from [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) and the `feat-r3a固化` branch of [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu). This optional bundle writes camera internal flash and is not installed by default. |
+| Optional persistence bundle `A7R3A-Persist-V2.22fix-Optional.zip` (separate V2.22fix Release attachment, not in the default source zip) | GPL-3.0. Includes an ABI-2 variant of upstream v3.4's persistent auto-loader, upstream-derived PC installation/setup scripts, the V2.22fix addon/FL4/DMA, and the `persist_sd_layout.py` helper. The five-byte loader variant is reproducible with `tools/build_v2_loader_variant.py`; upstream loader sources are available from [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) and the `feat-r3a固化` branch of [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu). This optional bundle writes camera internal flash and is not installed by default. The earlier V2.21 optional bundle remains a historical Release attachment. |
 | `.toolchain/` | Bundled third-party Python dependencies; each retains its own license in the corresponding `*.dist-info/licenses/` directory (pyusb, pycryptodome, cffi, cryptography, keystone-engine, libusb-package, Pillow, etc.). |
 | `host/vendor/pmca/`, `host/win_driver/` | Third-party components under their own licenses, included in those directories (including MIT and LGPL-3.0 texts). |
 
@@ -78,10 +78,11 @@ invalidating the WBI snapshot requires a separate, explicitly authorized use
 of the official `image_drop` interface. Modifying internal flash or the boot
 chain can make the camera unbootable/bricked, requiring service-mode recovery
 or repair. The 2026-12-28 real-device cold-boot success used the earlier
-`d89bde13…` plugin; the historical V2.21 combination (addon `97c1bb31…` + FL4
-`6b6c7564…`) completed a real cold boot on 2026-12-29. V2.22 is distributed as
-the main Git/card update; no new optional persistence archive was assembled for
-V2.22. Backups are attempted
+`d89bde13…` plugin; the historical V2.21 optional package (addon `97c1bb31…` +
+FL4 `6b6c7564…`) completed a real cold boot on 2026-12-29. The final clean
+V2.22fix addon `5675fd9c…`, the unchanged FL4 and ABI-2 loader completed a real
+cold boot on 2026-12-30 (A slot, `seq=9`); the rebuilt V2.22fix optional ZIP's
+installer flow was not rerun end-to-end on the camera. Backups are attempted
 before writes but do not guarantee recovery from every failure. See
 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md) and the optional package's
 own `README.md` and `docs/ONE-CLICK-PERSIST.md`.

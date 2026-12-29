@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "update_id": "20261230-v222-5675fd9c",
-  "menu_version": "V3.4",
+  "update_id": "20261230-v222fix-5675fd9c",
+  "menu_version": "V2.22fix",
   "payload_commit": "d6d9a68012df28d75b6a12b21380b3bbf209f059",
   "min_app_version_code": 16,
   "assets": {
