@@ -5,6 +5,30 @@
 
 ---
 
+## 2026-12-29：手机 2.0.0（UI 重做 / Git 注入包更新 / 可选 LUT-WAV）
+
+- **手机端 2.0.0（versionCode 16，同 debug 签名）**：单 Activity `AppShell` 重构为
+  极简深色界面，带可折叠导航侧栏与底部 `注入 / 监视 / 传输 / 设置` 四页；原主页的长说明、
+  旧 credits 卡片与 RAW 跳转按钮已移除，上游、许可、许可全文及 APK 签名证书统一到
+  `设置 → 关于与许可`。APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.0.apk`，
+  1,481,934 B，SHA-256
+  `d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`。
+- **Git 注入包更新**：新增本仓库 `update/manifest.json`（首个
+  `update_id=20261229-5015277`）与生成器 `tools/update_manifest.py`。App 只从固定的
+  GitHub raw → jsDelivr 地址读取，更新 `dist/addon_lut.so`、`dist/a7r3_fl4_r3a.ko` 与
+  `prebuilt/a7r3_dma.ko`；loader `a7r3_ramload` 不参与更新。下载执行大小、SHA-256、
+  ARM ELF 类型校验后原子启用，失败回退内置。协议与信任边界见 `update/README.md`。
+- **可选资源**：App 内置 6 个 ZVLOOK01 LUT 包和 7 个 24 kHz 单声道 16-bit WAV（来源与
+  CC 许可见 `assets/licenses/` 与 App 关于页）；不在随包资源中加入版权不明的梗音。
+  资源页可选一个 LUT 上传为 `/tmp_bt/a7r3_looks.bin`，由 V2 addon 启动时按 RAM 包加载；
+  其余 LUT/WAV 经 Android SAF 写入用户选择的相机 SD 的 `LUT\` 与 `SHUTTER_SFX\`，
+  可在一键注入前自动同步。Service Mode 不挂载 SD，WAV 无 RAM 路径。
+- **RAW 监视/传输**：`RawActivity` 被共享的 `RawModuleView` 取代，监视与传输同在单
+  Activity 中保留会话；预览、存盘、drain 与文件列表逻辑延续。真机 UI、Git 更新、SAF
+  写入、RAM LUT 加载、RAW 拉帧与预览均待复测。离线 APK/资源/签名/清单校验通过。
+- 本次不修改 `dist/addon_lut.so`、FL4、DMA 字节；2.0.0 内置与 manifest 均对应现有
+  `1c1eeb23…`/`1723b6bb…`/`263e6b77…` 载荷。
+
 ## 2026-12-28～29：USB RAW 复活/延迟激活 + 手机 1.3.5 + 删除弹窗修复（WIP）
 
 - **撤销临时置灰**：当天的 `A7R3_PTP_RAW_UI_GRAYED` 临时停用改动已撤销，`USB RAW直出`

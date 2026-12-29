@@ -29,14 +29,17 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 
 ## 配套手机端
 
-**A7R3A Injector Mobile 1.3.5**（包名 `com.a7r3a.otg`，versionCode 15）：
-`A7R3A-Injector-Mobile-1.3.5.apk`，1,189,483 B，SHA-256
-`f498f3ee461ce52b97beb84b3e64c06b9cf08d1deac106caa4bf95830a46643a`。
+**A7R3A Injector 2.0.0**（包名 `com.a7r3a.otg`，versionCode 16）：
+`A7R3A-Injector-Mobile-2.0.0.apk`，1,481,934 B，SHA-256
+`d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`。
 APK 在 `..\A7R3A-OTG-Injector\dist\`，内置当前 `1c1eeb23…` addon（USB RAW 延迟激活 +
 相册删除弹窗上键修复 + 固化健康标记）、WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader；
-「USB-C RAW 直传 / 实时监看（实验）」页含手机本地 ARW2 最新帧预览和“实时监看最新帧
-（不逐帧存盘）”模式。真机拉帧/预览仍待复测。
-说明见 `..\docs\MOBILE-INJECT.md` 与 `..\docs\PTP-RAW-R3A.md`。
+界面改为可折叠侧栏 + 底部 `注入/监视/传输/设置` 四页，设置可读取本仓库
+`update/manifest.json` 更新 addon/FL4/DMA；附带 6 个 LUT 包与 7 个 WAV 快门音效，
+其中一个 LUT 可随注入进 RAM、LUT/WAV 可经用户授权的相机 SD 树写入。RAW 页含手机本地
+ARW2 最新帧预览和“实时监看最新帧（不逐帧存盘）”模式。真机 UI/更新/资源/拉帧仍待复测。
+说明见 `..\docs\MOBILE-INJECT.md`、`..\A7R3A-OTG-Injector\docs\MOBILE-2.0.0.md` 与
+`..\docs\PTP-RAW-R3A.md`；更新协议见 `..\update\README.md`。
 
 ## 验证状态
 

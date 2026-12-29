@@ -2,8 +2,10 @@
 
 > **⚠️ 当前 main 的 v3.4 移植为 WIP，非正式发布版。** 上游 v3.4 的 WB 增强 /
 > PTP RAW 等正在移植：WB 核心已测通但 LPF 阻尼尚未实现；PTP RAW 相机端已加载
-> (`armed=1`)、手机 1.3.1 已能连接并读到槽信息；手机 1.3.5 已加入最新 RAW 帧 ARW2 预览、
-> USB RAW 延迟激活与相册删除确认弹窗按键修复（离线验证通过，真机拍照→拉帧→预览仍待复测）；LIRO 暂停。
+> (`armed=1`)、手机 1.3.1 已能连接并读到槽信息；手机 2.0.0 已重构为可折叠侧栏 + 底部四页
+> （注入/监视/传输/设置），支持从本仓库 `update/manifest.json` 更新 addon/FL4/DMA、
+> 可选 RAM LUT 与相机 SD 的 LUT/WAV 写入，以及原最新 RAW 帧预览与删除弹窗修复
+> （离线验证通过，真机 UI/更新/资源/拉帧仍待复测）；LIRO 暂停。
 > **`USB RAW直出` 不再置灰**：可在 `libptp.so`/`libInfraUsbCmn.so` 未加载时先开启
 > （`SDK_PTP_RAW=ON_PENDING_LIBS`），切到 PC Remote 加载两库后自动完成 DMA/hooks 激活。
 > 未完成项和候选产物哈希见 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)。
@@ -177,6 +179,26 @@ python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-r
 内置带 `872fa75` LUT 选择器修复的 V2.10 `addon_lut.so`
 （1,865,200 B，SHA-256 `bb20713737e405889226ba123e6afe384b5d3d1ba94ffc42440cd48fe950f2be`）、
 FL4 内核模块与 loader；不是 V2.10 发布时的原始 `dist/addon_lut.so`。
+
+### Android 注入包更新（Git 下发）
+
+手机端 **A7R3A Injector 2.0.0** 可从本仓库读取
+[`update/manifest.json`](update/manifest.json)，只更新 `dist/addon_lut.so`、
+`dist/a7r3_fl4_r3a.ko` 与 `prebuilt/a7r3_dma.ko`，无需为菜单更新重发 APK。
+加载器 `a7r3_ramload` 不在此 manifest 中，始终由 APK 内置。
+
+payload 更新后刷新清单并推送即可：
+
+```powershell
+python tools\update_manifest.py --update-id 20261230-abcdef0
+python tools\update_manifest.py --check
+git add update/manifest.json
+git commit -m "update: publish menu payload 20261230-abcdef0"
+git push origin main
+```
+
+协议、固定下载源、大小/SHA-256/ELF 校验和信任边界见
+[`update/README.md`](update/README.md)。
 
 ---
 
