@@ -3,9 +3,9 @@
 给 `a7r3-ram-extension-menu`（HEAD）及其派生移植提供**可复现、可复核**的 A7R3A 偏移表。
 不写 flash，全部是内存里的 GOT 槽 / 虚表槽改写。
 
-## V2.10 的构建入口
+## 当前构建入口（V2.10 起沿用）
 
-V2.10 不再用 `merge_port.py` / `apply_rebase.py` 做日常构建，而是：
+当前构建不再用 `merge_port.py` / `apply_rebase.py` 做日常构建，而是：
 
 | 文件 | 作用 |
 |---|---|
@@ -78,7 +78,7 @@ python apply_rebase.py --audit --src ..\upstream_r3a\src
 
 ## 当前结论（ILCE-7RM3A fw1.00 / build 37161_01.2021032401）
 
-> 下面两条计数为早期重定基阶段的记录；V2.10 的当前映射与构建结果以
+> 下面两条计数为早期重定基阶段的记录；当前映射与构建结果以
 > `tools/*.json`、`build/rebase_report.txt` 和 `verify_matrix.md` 为准。
 
 46 PASS · 23 STRUCT_OK · 8 FIX · 1 REJECT（详见 `verify_matrix.md`）。

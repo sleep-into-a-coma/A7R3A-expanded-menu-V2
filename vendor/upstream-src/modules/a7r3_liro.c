@@ -278,19 +278,6 @@ static unsigned long  g_last_total;
 static int            g_dirty;
 static char           g_rep[LIRO_REP_CAP];
 
-/* A7R3A temporary Shot Result Preview memory probe (not for release).
- * Dumps the writable load segments of viewUnified2 and libObj while C1
- * (native Shot Result Preview) is physically held and after it is released. */
-#define LIRO_PRB_VU2_OFF  0x83a670UL
-#define LIRO_PRB_VU2_LEN  0x27d3bcUL
-#define LIRO_PRB_OBJ_OFF  0x11ad0e4UL
-#define LIRO_PRB_OBJ_LEN  0x12dd4cUL
-#define LIRO_PRB_VU2_F_LEN 0x20e990UL
-#define LIRO_PRB_OBJ_F_LEN 0xeff1cUL
-static int            g_prb_stage;  /* 0 idle, 1 held wait, 2 held dumped,
-                                       3 released wait, 4 done */
-static unsigned       g_prb_t0;
-
 /* Find the object that owns a Liro frame.  The converter is called from the
  * dispatcher (libObj 0xa902f0), whose frame only holds the command id and
  * the table base; the sender object is a callee-saved register of the caller
@@ -986,77 +973,10 @@ static void liro_gate_step(unsigned now, unsigned *last_st_ms)
     }
 }
 
-/* One-shot snapshot helper for the temporary Shot Result Preview probe.
- * The ELF writable PT_LOAD spans a file-backed RW map plus an anonymous BSS
- * map; a7r3_pm_readable() must be asked for one map at a time. */
-static void liro_prb_write(const char *name, unsigned long addr, unsigned len)
-{
-    int rc = -2;
-
-    if (addr && a7r3_pm_readable((const void *)addr, len))
-        rc = a7r3_shutter_sfx_write_sd_file("A7R3EXT", name,
-                                            (const uint8_t *)addr, len);
-    a7r3_log_str(name);
-    a7r3_log_hex(" rc=", (unsigned long)rc);
-}
-
-static void liro_prb_dump(int st)  /* 0=pre-C1, 1=held, 2=after release */
-{
-    unsigned long vu2 = g_vu2_base;
-    static const char *const vu2f[3] = {
-        "A7R3EXT\\PRB_VU2P_F.BIN", "A7R3EXT\\PRB_VU2H_F.BIN",
-        "A7R3EXT\\PRB_VU2A_F.BIN"
-    };
-    static const char *const vu2b[3] = {
-        "A7R3EXT\\PRB_VU2P_B.BIN", "A7R3EXT\\PRB_VU2H_B.BIN",
-        "A7R3EXT\\PRB_VU2A_B.BIN"
-    };
-    static const char *const objf[3] = {
-        "A7R3EXT\\PRB_OBJP_F.BIN", "A7R3EXT\\PRB_OBJH_F.BIN",
-        "A7R3EXT\\PRB_OBJA_F.BIN"
-    };
-    static const char *const objb[3] = {
-        "A7R3EXT\\PRB_OBJP_B.BIN", "A7R3EXT\\PRB_OBJH_B.BIN",
-        "A7R3EXT\\PRB_OBJA_B.BIN"
-    };
-
-    if (!vu2)
-        vu2 = a7r3_mod_base("/viewUnified2.so");
-    if (vu2) {
-        liro_prb_write(vu2f[st],
-                       vu2 + LIRO_PRB_VU2_OFF, LIRO_PRB_VU2_F_LEN);
-        liro_prb_write(vu2b[st],
-                       vu2 + LIRO_PRB_VU2_OFF + LIRO_PRB_VU2_F_LEN,
-                       LIRO_PRB_VU2_LEN - LIRO_PRB_VU2_F_LEN);
-    }
-    if (g_base) {
-        liro_prb_write(objf[st],
-                       g_base + LIRO_PRB_OBJ_OFF, LIRO_PRB_OBJ_F_LEN);
-        liro_prb_write(objb[st],
-                       g_base + LIRO_PRB_OBJ_OFF + LIRO_PRB_OBJ_F_LEN,
-                       LIRO_PRB_OBJ_LEN - LIRO_PRB_OBJ_F_LEN);
-    }
-}
-
 /* Observer on the key queue: runs before the camera sees the key. */
 static int liro_key_cb(unsigned code, unsigned status)
 {
     int down = status != 0u;
-
-    if (code == A7R3_KEY_C1) {
-        if (down && g_prb_stage == 0) {
-            g_prb_stage = 1;
-            a7r3_log_str("PRB_C1_DOWN\n");
-            liro_prb_dump(0);       /* pre-preview baseline, before camera sees C1 */
-            g_prb_t0 = a7r3_now_ms();
-            g_prb_stage = 2;
-        } else if (!down && (g_prb_stage == 2 || g_prb_stage == 3)) {
-            g_prb_stage = 4;
-            g_prb_t0 = a7r3_now_ms();
-            a7r3_log_str("PRB_C1_UP\n");
-        }
-        return 0;
-    }
 
     if (code == A7R3_KEY_S1 || code == A7R3_KEY_REMOTE_S1)
         g_s1_down = down;
@@ -1503,13 +1423,6 @@ void a7r3_liro_tick(void)
         return;
 
     now = a7r3_now_ms();
-    if (g_prb_stage == 2 && (unsigned)(now - g_prb_t0) >= 1200u) {
-        g_prb_stage = 3;
-        liro_prb_dump(1);
-    } else if (g_prb_stage == 4 && (unsigned)(now - g_prb_t0) >= 2000u) {
-        g_prb_stage = 5;
-        liro_prb_dump(2);
-    }
     if ((g_mode == LIRO_MODE_GATE || g_mode == LIRO_MODE_GATE7 ||
          g_mode == LIRO_MODE_CMD) && g_base)
         liro_gate_step(now, &last_st_ms);

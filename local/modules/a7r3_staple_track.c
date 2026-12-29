@@ -27,6 +27,15 @@ static int staple_refresh(void)
 {
     long rc = staple_cmd(A7R3_STAPLE_CMD_QUERY);
 
+    /* FL4 uses a non-blocking writer lock.  The WB extension polls FL4 every
+     * 500 ms, and a menu grey-out query can land in that tiny window and get
+     * -EBUSY.  That is lock contention, not a site mismatch: keep the last
+     * proven readiness/enabled state instead of grey-ing the STAPLE row until
+     * the next successful query.  Other negative results (real probe or ABI
+     * failures) still clear g_staple_ready as before. */
+    if (rc == -16L)
+        return g_staple_ready;
+
     if (rc >= 0L) {
         g_staple_ready = 1;
         g_staple_enabled = rc ? 1 : 0;

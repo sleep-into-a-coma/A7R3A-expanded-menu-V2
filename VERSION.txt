@@ -1,17 +1,55 @@
-发布状态：V2.21 为当前正式版，仍为上游 v3.4 移植版（在 V2.20 基础上修复 FL4 健康门竞态与
-aspect43 启动崩溃，并实现 WB LPF 阻尼）；已发布产物与验证边界见 docs/PORT-V34-WIP.md
-（文件名保留历史）。同一 Release 另提供默认不安装的高风险可选固化包，见
-docs/PERSIST-OPTIONAL.md。
+发布状态：V2.22 为当前正式版，仍为上游 v3.4 移植版（恢复 A7R3A LIRO“插灯曝光模拟”并
+修复关闭时的菜单/取景切换卡死；同时包含 STAPLE 瞬时 -EBUSY 容忍与 aspect43 启动延迟
+重建）。本版只同步主仓库与相机 SD 卡，未重建 APK、可选固化 ZIP 或公开 Release。
+变更与验证边界见 docs/V2.22-RELEASE.md，历史移植记录见 docs/PORT-V34-WIP.md。
 
 A7R3A 拓展菜单
-版本：V2.21（2026-12-29，上游 v3.4 移植版）
+版本：V2.22（2026-12-30，上游 v3.4 移植版）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：默认纯 RAM 注入（不写 Flash，拔电池即完全恢复）；另有单独的高风险可选固化包
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-29（V2.21）
+日期：2026-12-30（V2.22）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+
+V2.22（2026-12-30，上游 v3.4 移植版）—— LIRO 恢复 / 关闭安全路径 / STAPLE / aspect43
+  一、版本定位与产物
+  - 仍为上游 v3.4 移植版。构建开关：A7R3_FEAT_LIRO=1、A7R3_FEAT_WB_EXT=1、
+    A7R3_FEAT_PTP_RAW=1。
+  - 正式 addon：dist/addon_lut.so / build/addon_lut.so，2,434,076 B，SHA-256
+    5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39。
+    FL4 6b6c7564…（50,944 B）、DMA 263e6b77…（10,512 B）、ABI 2 loader ffaabdd… 未变。
+  - 正式 clean 构建移除全部 C1 内存快照探针；三次完整构建一致，强未定义符号 0，
+    aspect43 与 LIRO 回归检查通过；二进制不含 PRB / Shot Result Preview 标记。
+  二、真机验证与验证边界
+  - 2026-12-30 在本机 ILCE-7RM3A（fw 1.00）以 B 槽 seq=8 的预清理测试构建 6e10b446…
+    启动成功：STATE=OK slot=B seq=8、ARMED_RC=0、FL4_STEP=8、FL4_RC=0、
+    SDK_INSTALL_COMPLETE、无 SDK_FAULT；LIRO_HOOKED=0x2、LIRO_MODE=0x8。
+  - 用户真机开启再关闭“插灯曝光模拟”确认不再卡死；关闭日志：
+    LIRO_MENU=0x1 → LIRO_MENU=0x0 → LIRO_RESTORE_DEFER → LIRO_RESTORE_WAIT_MENU →
+    LIRO_RESTORE_SETTLE → LIRO_RESTORE_TRY=0x1 → LIRO_RESTORE_DONE=0x1。
+  - 正式清理二进制 5675fd9c… 与上述 6e10b446… 的唯一差别是移除未参与菜单开关路径的
+     C1 调试探针；其启动/开关复测边界见 docs/V2.22-RELEASE.md。
+  三、代码修复
+  - LIRO：恢复 R3A converter table 与 mode 8。关闭开关时不再从设置 UI 回调发命令或
+    在菜单仍打开时恢复；只有设置菜单关闭、实时取景就绪并稳定 300 ms 后，tick 才发送
+    原厂 mounted，最多 8 次，确认 g_strobe==1 后停止。保留 S1/S2 状态采集，移除全部
+    C1 研究探针。
+  - STAPLE：菜单查询遇 FL4 -EBUSY 时保留上次已验证的 ready/enabled，真正失败仍置灰。
+  - aspect43：启动配置恢复路径改为缓存失效 + pending 延迟刷新；正常启动后菜单内切换
+    仍走即时重建。新增 SDK_ASPECT43_DEFER= / SDK_ASPECT43_REFRESH= 等日志检查。
+  四、同步范围与已知限制
+  - 已同步 dist、build、update/manifest.json、源码、检查脚本与文档；未重建 APK、
+    V2.22 可选固化 ZIP 或公开 GitHub Release。Android 2.0.0+ 可通过 Git 更新到 V2.22
+    addon；2.0.2 APK 内置仍是 V2.21 的 97c1bb31…。
+  - LIRO 开启态仍沿用原方案：空闲时让相机视外闪为未接入，这是方案本身的已知副作用；
+    关闭后需退出设置菜单返回实时取景，V2.22 才发送恢复命令。
+  - “拍摄结果预览曝光”直接命令方案曾导致界面卡死，已废弃并从正式源码/二进制删除。
+  - PTP RAW 实际拉帧/手机预览/PC 传输仍无成功验收记录；aspect43 运行时切换与 JPEG
+    单独拍摄、STAPLE 置灰竞态的真机逐项复测仍需后续记录。
+  - 2026-12-29 的 V2.21 固化冷启动记录（97c1bb31… + 6b6c7564…，STATE=OK slot=B seq=3）
+    保留为历史证据；V2.22 本次没有生成新的可选固化包。
 
 V2.21（2026-12-29，上游 v3.4 移植版）—— LPF 阻尼 / FL4 健康门竞态修复 / aspect43 启动守卫
   一、版本定位与真机结果

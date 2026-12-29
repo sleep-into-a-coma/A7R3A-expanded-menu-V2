@@ -1,4 +1,37 @@
-# A7R3A 上游 v3.4 移植 — V2.21 发布与验证记录（2026-12-29）
+# A7R3A 上游 v3.4 移植 — V2.22 当前记录与历史验证（2026-12-30）
+
+## 当前正式版：V2.22（2026-12-30）
+
+> V2.22 仍为上游 v3.4 移植版，构建开关恢复为 `A7R3_FEAT_LIRO=1`、
+> `A7R3_FEAT_WB_EXT=1`、`A7R3_FEAT_PTP_RAW=1`。当前正式 addon：
+> `dist/addon_lut.so` / `build/addon_lut.so`，**2,434,076 B**，SHA-256
+> `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39`。
+> FL4 `6b6c7564…`、DMA `263e6b77…`、ABI 2 loader `ffaabdd…` 未变。
+>
+> **代码变更**：恢复 LIRO“插灯曝光模拟”的 R3A converter table 与 mode 8；关闭开关时
+> 不在设置 UI 回调线程中发送命令，也不在菜单仍打开时恢复，只有设置菜单关闭、回到实时取景
+> 并稳定 300 ms 后由后台 tick 发送原厂 `mounted`（最多 8 次，确认后停止）；STAPLE 查询
+> 对 FL4 `-EBUSY` 保留上次已验证状态；aspect43 启动恢复改为延迟重建，正常启动后的菜单内
+> 运行时切换保留即时重建；正式 clean 构建删除了所有 C1 调试探针与已废弃的 Shot Result
+> Preview 命令代码。
+>
+> **2026-12-30 真机记录（预清理测试构建）**：B 槽 `seq=8`、addon `6e10b446…`
+> （2,437,404 B）冷启动：`STATE=OK slot=B seq=8`、`ARMED_RC=0`、`FL4_STEP=8`、
+> `FL4_RC=0`、`SDK_INSTALL_COMPLETE`、无 `SDK_FAULT`、`LIRO_HOOKED=0x2`、
+> `LIRO_MODE=0x8`。用户开启/关闭“插灯曝光模拟”正常，关闭日志命中
+> `LIRO_RESTORE_DEFER → LIRO_RESTORE_WAIT_MENU → LIRO_RESTORE_SETTLE →
+> LIRO_RESTORE_TRY=0x1 → LIRO_RESTORE_DONE=0x1`。之后移除 C1 研究探针并重建 clean
+> 二进制 `5675fd9c…`（三次构建一致、无 PRB 标记、强未定义符号 0、回归检查通过）；该精确
+> clean 二进制的升级验证边界见 [V2.22-RELEASE.md](V2.22-RELEASE.md)。
+>
+> **同步范围**：源码、`dist`、`build`、文档与 `update/manifest.json` 已同步为 V2.22；
+> 本次未重建 Android APK、V2.22 可选固化 ZIP 或公开 GitHub Release 附件。2.0.2 APK
+> 内置仍是 V2.21 载荷；2.0.0+ 可通过 Git 更新取得 V2.22 addon。
+>
+> **历史说明**：下面保留 V2.21 的发布与验证记录（含当时 `A7R3_FEAT_LIRO=0`、LIRO 暂停、
+> 固化冷启动和旧载荷哈希），这些均为历史事实，不代表 V2.22 当前状态。
+
+## 历史：V2.21 发布与验证记录（2026-12-29）
 
 > **V2.21 已于 2026-12-29 正式发布**：[Release V2.21](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.21)。
 > V2.21 仍为上游 v3.4 移植版（tag `v3.4`，commit
@@ -112,11 +145,13 @@
 - **USB RAW 延迟激活**：`ptp_raw=1` 配置恢复与早期菜单开启改为待激活，切 PC Remote 两库
   加载后由 tick 自动完成 DMA/hooks；2026-12-29 日志已到达 `HOOK_OK`，但完整交互（先开启、
   再切 PC Remote）仍按具体场景验收。
-- **LIRO / 拍摄结果预览**：按用户明确要求暂停。`LIRO=0` 未编入当前构建；
-  `vendor/upstream-src/modules/a7r3_liro.c` 中仍留有未验证的内存快照探针代码，不要视为可用功能。
+- **LIRO “插灯曝光模拟”**：V2.22 已恢复（`A7R3_FEAT_LIRO=1`）；关闭路径已通过用户
+  真机开关测试。该方案开启态空闲时仍会让相机把外闪视为未接入，这是已知副作用。已废弃的
+  “拍摄结果预览曝光”直接命令路线及其 C1 内存探针已从 local/vendor 源和正式二进制删除。
 - **上游 v3.4 的其它变更未逐项适配/验证**：dual_hud EVF 保护、WB 增强的其它交互、
   menu/config 新增项等均缺少 A7R3A 逐项实测；不能把上游 R3 的验收结果套到 A7R3A。
-- **可选固化包（高风险，默认不启用）**：PC-only 附件
+- **可选固化包（高风险，默认不启用）**：V2.22 本次未重新打包可选固化包；以下为历史
+  V2.21 PC-only 附件说明：
   `A7R3A-Persist-V2.21-Optional.zip` 会把 ABI 2 持久 loader 写进相机内部 Flash；
   写错/不兼容/中途断电可能使相机无法开机/变砖。包内 `97c1bb31…` + `6b6c7564…` 组合已通过
   2026-12-29 真冷启动；2026-12-28 的 `d89bde13…` 为更早历史证据。手机 APK 不提供固化入口。
@@ -137,7 +172,7 @@
 3. 若仍超时或 `write_seq` 保持 0，继续查相机端 `a7r3_ptp_raw` 的 PULL 处理 /
    `a7r3_dma` 槽跟踪与手机 `PtpRawSession` 的命令时序。
 4. 按需逐项验收 LPF 各档位视觉效果、相册删除确认弹窗、USB RAW 延迟激活完整交互及其它
-   v3.4 增量；随后才考虑恢复 LIRO / 拍摄结果预览探针。
+   v3.4 增量；LIRO 开启态对闪光灯识别的副作用仍需在完整拍摄流程中单独确认。
 5. 固化更新遵循 A/B 槽与 `STATE` 原则：先完整备份，再写另一槽并严格增加 `seq`，确认有效后
    用不带 `--force` 的 `recover`；不要盲目强制清除 `TRYING`。
 

@@ -99,7 +99,7 @@ $moduleNames = @(
     "a7r3_native_tab7.c",
     "a7r3_frame_mask.c", "a7r3_aspect43.c", "a7r3_video_mod.c", "a7r3_hevc_mux.c",
     "a7r3_long_exp.c", "a7r3_kmod.c",
-    "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_wb_ext.c", "a7r3_ptp_raw.c", "a7r3_feature_stubs.c"
+    "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_wb_ext.c", "a7r3_ptp_raw.c", "a7r3_liro.c", "a7r3_feature_stubs.c"
 )
 $sources = @((Join-Path $root "local\a7r3a_entry.c"),
              (Join-Path $root "local\a7r3a_mem.c"))
@@ -115,9 +115,10 @@ $zargs = @(
     '-shared', '-fPIC', '-O2', '-nostdlib', '-ffreestanding', '-fno-builtin',
     '-fno-exceptions', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables',
     '-fvisibility=hidden',
-    # LIRO probing is paused; WB_EXT and PTP_RAW use the A7R3A FL4 WB port
-    # plus the reconstructed DMA ABI.
-    '-DA7R3_FEAT_LIRO=0', '-DA7R3_FEAT_WB_EXT=1', '-DA7R3_FEAT_PTP_RAW=1',
+    # LIRO ("插灯曝光模拟") is restored using the A7R3A converter table and
+    # mapped libObj/viewUnified2 capabilities; WB_EXT and PTP_RAW use the
+    # A7R3A FL4 WB port plus the reconstructed DMA ABI.
+    '-DA7R3_FEAT_LIRO=1', '-DA7R3_FEAT_WB_EXT=1', '-DA7R3_FEAT_PTP_RAW=1',
     '-Wl,-Bsymbolic',
     '-include', (Join-Path $src "core\a7r3_rt.h"),
     '-I', $src, '-I', (Join-Path $src "core"), '-I', (Join-Path $src "modules"),
@@ -156,6 +157,8 @@ Write-Host "[5/6] undefined-symbol check" -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { throw "strong undefined symbols present" }
 & $py (Join-Path $root "tools\check_aspect43_fix.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "aspect43 fix regression check failed" }
+& $py (Join-Path $root "tools\check_liro_fix.py") $Out
+if ($LASTEXITCODE -ne 0) { throw "LIRO build regression check failed" }
 
 Write-Host "[6/6] done" -ForegroundColor Cyan
 Write-Host "[OK] $Out ($((Get-Item -LiteralPath $Out).Length) B)" -ForegroundColor Green

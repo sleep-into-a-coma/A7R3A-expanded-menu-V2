@@ -138,6 +138,8 @@ static unsigned long g_cc_base;
 static unsigned long g_bizfw_base;
 static unsigned long g_mprctrl_base;
 static void *g_saved_menu_root;
+static int g_aspect43_refresh_pending;
+static int g_aspect43_ui_popup_seen;
 static void *g_still_old_ptrs[STILLDATA_OLD_PTR_CAP];
 
 static backup_read_fn g_real_backup_read;
@@ -202,6 +204,24 @@ static void node_lock_acquire(void)
 static void node_lock_release(void)
 {
     __sync_lock_release(&g_node_lock);
+}
+
+/* Old V2.10/V2.20-safe path: just invalidate the canvas table so the camera
+ * rebuilds it lazily.  This is safe during early boot; the heavy
+ * GetBackupStillSize()/CreateStillData() rebuild is deferred until the user
+ * opens the aspect/size submenu (see a7r3_aspect43_on_popup_open). */
+static void invalidate_canvas_size_cache(void)
+{
+    if (!g_bizfw_base)
+        return;
+    {
+        volatile unsigned char *flag =
+            (volatile unsigned char *)(g_bizfw_base + LIBBIZFW_CANVAS_VALID_FLAG);
+        if (a7r3_pm_writable((const void *)flag, 1u)) {
+            *flag = 0u;
+            a7r3_dsb();
+        }
+    }
 }
 
 static void refresh_canvas_size_table(void)
@@ -309,6 +329,27 @@ static void refresh_mprctrl_still_mgr(void)
     a7r3_log_hex("SDK_ASPECT43_STILLMGR=",
                  0x10000UL | (unsigned long)(rc_sz >= 0 ? 1u : 0u) |
                  ((unsigned long)(old_cnt & 0xfffu) << 4));
+}
+
+/* The still-data tables are not ready when the addon is loaded during camera
+ * boot.  Calling refresh_mprctrl_still_mgr() from the config-apply path (for
+ * example with aspect43=1 in CONFIG.CFG) crashes the A7R3A user process.
+ * Keep the state change and menu-node upgrade at boot, then run the heavy
+ * cache rebuild only when the user actually opens the native aspect or image
+ * size submenu.  By that point the camera UI and still-data tables are ready;
+ * the same rebuild was confirmed working from the interactive menu. */
+static void aspect43_refresh_now(void)
+{
+    g_aspect43_refresh_pending = 0;
+    refresh_canvas_size_table();
+    refresh_mprctrl_still_mgr();
+    a7r3_log_hex("SDK_ASPECT43_REFRESH=", 1UL);
+}
+
+static void aspect43_runtime_refresh(void)
+{
+    if (g_aspect43_refresh_pending)
+        aspect43_refresh_now();
 }
 
 static int get_current_aspect_vu2(void)
@@ -879,9 +920,10 @@ int a7r3_aspect43_install(void)
     g_aspect43_installed = 1;
 
     if (g_aspect43_enabled) {
-        refresh_canvas_size_table();
-        refresh_mprctrl_still_mgr();
+        invalidate_canvas_size_cache();
+        g_aspect43_refresh_pending = 1;
         upgrade_known_nodes();
+        a7r3_log_hex("SDK_ASPECT43_DEFER=", 1UL);
     }
 
     a7r3_log_hex("SDK_ASPECT43_READY=", 0x10000UL | (unsigned long)g_aspect43_enabled);
@@ -927,6 +969,8 @@ void a7r3_aspect43_remove(void)
     g_bizfw_base = 0UL;
     g_mprctrl_base = 0UL;
     g_saved_menu_root = NULL;
+    g_aspect43_refresh_pending = 0;
+    g_aspect43_ui_popup_seen = 0;
     g_aspect43_ready = 0;
     g_aspect43_installed = 0;
     a7r3_log_hex("SDK_ASPECT43_RESTORED=", 1UL);
@@ -972,8 +1016,13 @@ void a7r3_aspect43_set_enabled(int on)
         }
         g_aspect43_enabled = 1;
         a7r3_dsb();
-        refresh_canvas_size_table();
-        refresh_mprctrl_still_mgr();
+        invalidate_canvas_size_cache();
+        if (g_aspect43_ui_popup_seen) {
+            aspect43_refresh_now();
+        } else {
+            g_aspect43_refresh_pending = 1;
+            a7r3_log_hex("SDK_ASPECT43_DEFER=", 1UL);
+        }
         upgrade_known_nodes();
         a7r3_log_hex("SDK_ASPECT43_SET=", 1UL);
     } else {
@@ -982,8 +1031,13 @@ void a7r3_aspect43_set_enabled(int on)
         restore_all_nodes();
         g_aspect43_enabled = 0;
         a7r3_dsb();
-        refresh_canvas_size_table();
-        refresh_mprctrl_still_mgr();
+        invalidate_canvas_size_cache();
+        if (g_aspect43_ui_popup_seen) {
+            aspect43_refresh_now();
+        } else {
+            g_aspect43_refresh_pending = 1;
+            a7r3_log_hex("SDK_ASPECT43_DEFER=", 1UL);
+        }
         rc = aspect43_kcmd(A7R3_ASPECT43_CMD_OFF);
         if (rc < 0L)
             a7r3_log_hex("SDK_ASPECT43_ERR=", (unsigned long)(-rc));
@@ -1008,13 +1062,26 @@ void a7r3_aspect43_on_menu_root(void *menu_root)
 void a7r3_aspect43_on_popup_open(void *node)
 {
     struct aspect43_cmn_node *n = (struct aspect43_cmn_node *)node;
+    const void *aspect_root;
+    const void *size_root;
 
-    if (!g_aspect43_enabled || !n || !g_cc_base ||
-        !a7r3_pm_readable(n, sizeof(*n)))
+    /* Any popup means the camera UI is running, so a later menu toggle is no
+     * longer the config-boot path and may use the interactive rebuild. */
+    g_aspect43_ui_popup_seen = 1;
+
+    if (!n || !g_cc_base || !a7r3_pm_readable(n, sizeof(*n)))
         return;
 
-    if (n->properties == (const void *)(g_cc_base + CC_ASPECT_ROOT_PROPS_OFF))
+    aspect_root = (const void *)(g_cc_base + CC_ASPECT_ROOT_PROPS_OFF);
+    size_root = (const void *)(g_cc_base + CC_SIZE_ROOT_PROPS_OFF);
+    if (n->properties != aspect_root && n->properties != size_root)
+        return;
+
+    aspect43_runtime_refresh();
+    if (!g_aspect43_enabled)
+        return;
+    if (n->properties == aspect_root)
         aspect_upgrade_node(n);
-    else if (n->properties == (const void *)(g_cc_base + CC_SIZE_ROOT_PROPS_OFF))
+    else
         size_upgrade_node(n);
 }

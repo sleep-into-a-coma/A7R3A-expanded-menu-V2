@@ -36,6 +36,8 @@ BINARY_MARKERS = (
     b"SDK_ASPECT43_REVERT=",
     b"SDK_ASPECT43_CUR_ASP=",
     b"SDK_ASPECT43_NOOP=",
+    b"SDK_ASPECT43_DEFER=",
+    b"SDK_ASPECT43_REFRESH=",
 )
 
 
@@ -52,15 +54,53 @@ def main() -> int:
         fail("binary or generated source missing")
     text = SRC.read_text(encoding="utf-8")
     for function in ("refresh_canvas_size_table", "refresh_mprctrl_still_mgr",
-                     "revert_aspect_to_3_2"):
+                     "revert_aspect_to_3_2", "invalidate_canvas_size_cache",
+                     "aspect43_refresh_now", "aspect43_runtime_refresh"):
         if function + "(" not in text:
             fail("generated source lacks %s()" % function)
-    if "invalidate_canvas_size_cache(" in text:
-        fail("generated source still contains stale invalidate-only path")
     if "if (g_aspect43_enabled == want)" not in text:
         fail("generated source lacks the aspect43 already-in-state no-op guard")
     if 'SDK_ASPECT43_NOOP=' not in text:
         fail("generated source lacks the aspect43 no-op log marker")
+    if "g_aspect43_refresh_pending" not in text or "SDK_ASPECT43_DEFER=" not in text:
+        fail("generated source lacks deferred still-manager refresh state")
+    if "g_aspect43_ui_popup_seen" not in text:
+        fail("generated source lacks the interactive-popup readiness marker")
+    if "SDK_ASPECT43_REFRESH=" not in text:
+        fail("generated source lacks the deferred-refresh log marker")
+
+    def function_text(start_marker: str, end_marker: str) -> str:
+        if start_marker not in text or end_marker not in text:
+            fail("missing function boundaries: " + start_marker)
+        start = text.index(start_marker)
+        end = text.index(end_marker, start + len(start_marker))
+        return text[start:end]
+
+    # The early-boot config path must not call the heavy still-manager rebuild
+    # directly: with aspect43=1 in CONFIG.CFG that crashed the A7R3A user
+    # process (ARMED_RC=12, SDK_FAULT=0xb).  The heavy rebuild is deferred to
+    # a7r3_aspect43_on_popup_open() -> aspect43_runtime_refresh().
+    for start, end in (
+        ("int a7r3_aspect43_install(void)", "void a7r3_aspect43_remove(void)"),
+        ("void a7r3_aspect43_set_enabled(int on)", "void a7r3_aspect43_reset(void)"),
+    ):
+        body = function_text(start, end)
+        for heavy in ("refresh_canvas_size_table", "refresh_mprctrl_still_mgr"):
+            # Ignore prose in comments: require an actual call statement.
+            if (heavy + "();") in body:
+                fail("%s must not call %s directly (defer it)" % (start, heavy))
+    enabled = function_text("void a7r3_aspect43_set_enabled(int on)",
+                            "void a7r3_aspect43_reset(void)")
+    if "if (g_aspect43_ui_popup_seen)" not in enabled:
+        fail("set_enabled lacks the interactive-vs-config-boot split")
+    popup_marker = "void a7r3_aspect43_on_popup_open(void *node)"
+    if popup_marker not in text:
+        fail("missing aspect/size popup handler")
+    popup = text[text.index(popup_marker):]
+    if "aspect43_runtime_refresh();" not in popup:
+        fail("aspect/size popup does not run the deferred refresh")
+    if "g_aspect43_ui_popup_seen = 1;" not in popup:
+        fail("popup handler does not mark the UI as interactive")
     for name, expected in EXPECTED_CONSTANTS.items():
         if "#define " + name not in text:
             fail("missing generated constant " + name)

@@ -3,10 +3,10 @@
 Android App **A7R3A Injector 2.0.0+** 可从本仓库的 `update/manifest.json`
 读取菜单注入包。普通菜单/内核更新不再需要重新构建 APK。
 
-当前（V2.21）manifest 为 `20261229-v221-97c1bb31`：addon
-`97c1bb31…`（2,275,612 B）、FL4 `6b6c7564…`（50,944 B）、DMA `263e6b77…`
-（10,512 B）；`menu_version` 仍为上游版本字符串 `V3.4`。手机 2.0.2 内置同一组合，
-2.0.0 及以上可在设置中检查更新获取。
+当前（V2.22）manifest 为 `20261230-v222-5675fd9c`：addon
+`5675fd9c…`（2,434,076 B）、FL4 `6b6c7564…`（50,944 B）、DMA `263e6b77…`
+（10,512 B）；`menu_version` 仍为上游版本字符串 `V3.4`。手机 2.0.2 的内置载荷仍是
+V2.21 的 `97c1bb31…`；2.0.0 及以上可在设置中检查更新取得 V2.22 addon。
 
 ## 固定读取顺序
 
@@ -66,3 +66,7 @@ git push origin main
   DMA 不变。该组合已通过 2026-12-29 真冷启动（`STATE=OK slot=B seq=3`、`ARMED_RC=0`、
   `SDK_ASPECT43_NOOP=0`、`SDK_INSTALL_COMPLETE`、无 `SDK_FAULT`）。App 2.0.2 已内置
   同一组合；更早的 App 通过 Git 更新即可取得，无需重装 APK。
+- `20261230-v222-5675fd9c`：V2.22 载荷更新。addon 恢复 LIRO“插灯曝光模拟”并采用
+  菜单退出/实时取景稳定后才发送恢复命令的安全路径，另含 STAPLE `-EBUSY` 容忍、aspect43
+  启动延迟重建，并清除 C1 研究探针与已废弃的 Shot Result Preview 路线；FL4/DMA 未变。
+  手机 2.0.2 内置的仍是 V2.21 载荷，从本 manifest 更新后取得 V2.22 addon。

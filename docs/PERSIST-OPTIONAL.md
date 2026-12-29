@@ -1,5 +1,11 @@
 # 可选固化包（默认不安装 · 高风险）
 
+> **版本范围（2026-12-30）**：本文档记录的是 **V2.21 历史可选固化包**
+> `A7R3A-Persist-V2.21-Optional.zip`（包内 addon `97c1bb31…`）。V2.22 本次只同步主仓库
+> 与相机 SD 卡，**未重新打包 V2.22 可选固化 ZIP**；当前纯 RAM 正式 addon 为
+> `5675fd9c…`（2,434,076 B）。下文 V2.21 固化冷启动证据均属历史，不代表 V2.22 clean
+> 二进制已经过新的固化包冷启动验收。
+
 > **先读危险警告**
 >
 > 固化会修改相机内部 Flash（`nflasha10` 上的 `/etc/A7R3PRE.SO` 与
@@ -43,12 +49,12 @@
 
 - 适用：**ILCE-7RM3A fw 1.00 / build `37161_01.2021032401`**，Windows 10/11，Python 3.8+。
   其它机型/固件不要使用。
-- **当前随包插件**：addon
+- **V2.21 历史包内插件**：addon
   **`97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7`**
   （2,275,612 B），与 V2.21 `dist/addon_lut.so` 相同；FL4
   **`6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32`**
   （50,944 B）；DMA `263e6b77…`（10,512 B）与 ABI 2 loader `ffaabdd…` 不变。
-- **当前 V2.21 实机成功（2026-12-29）**：真冷启动后 V2 菜单出现，SD
+- **V2.21 历史实机成功（2026-12-29）**：真冷启动后 V2 菜单出现，SD
   `STATE.BIN=OK slot=B seq=3`，日志有 `ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、
   `SDK_LUT_ABI=0x2`、`SDK_WB_READY=0x1`、`SDK_ASPECT43_NOOP=0`、`SDK_CFG_LOAD=0x57`、
   `SDK_INSTALL_COMPLETE`、`SDK_PTP_RAW=BURST15_OK`、`LIBS_READY`、`SDK_KMOD_DMA=LOADED`、

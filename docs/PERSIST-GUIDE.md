@@ -1,5 +1,11 @@
 # A7R3A 可选固化指南（V2.21 / PC）
 
+> **版本范围（2026-12-30）**：本文档与下载/校验值对应 **V2.21 历史可选固化包**
+> `A7R3A-Persist-V2.21-Optional.zip`，包内 addon 是 `97c1bb31…`。V2.22 当前正式
+> addon 为 `5675fd9c…`（2,434,076 B），但 V2.22 本次未重新打包可选固化 ZIP；不要把
+> 本指南中的 V2.21 包当作 V2.22 包，也不要假定它包含 V2.22 的 LIRO/关闭路径修复。
+> 当前纯 RAM 菜单更新见仓库 `dist/addon_lut.so` 与 `update/manifest.json`。
+
 > 适用：**Sony ILCE-7RM3A（A7R3A），fw 1.00 / build `37161_01.2021032401`**  
 > 环境：Windows 10/11 64 位、Python 3.8+、管理员权限  
 > 配套菜单：**V2.21（上游 v3.4 移植版）**，可选固化包 `A7R3A-Persist-V2.21-Optional.zip`  
@@ -39,7 +45,7 @@
 - **2026-12-28（历史）**：在本机 ILCE-7RM3A 上用较早的 `d89bde13…` 插件（2,265,592 B）
   完成固化并真冷启动；第 7 类“拓展菜单”出现，`STATE.BIN=OK slot=A seq=1`，
   `ARMED_RC=0`、`SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`。
-- **2026-12-29（当前 V2.21 组合，最新）**：用 addon `97c1bb31…`（2,275,612 B）+ FL4
+- **2026-12-29（V2.21 历史组合）**：用 addon `97c1bb31…`（2,275,612 B）+ FL4
   `6b6c7564…`（50,944 B）完成真冷启动；SD 状态为 `STATE.BIN=OK slot=B seq=3`，
   `ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、`FL4_AUX=1`、`TMPFS_RC=0`；
   `addon.log` 有 `SDK_LUT_ABI=0x2`、`SDK_WB_READY=0x1`、`SDK_ASPECT43_NOOP=0`、
@@ -50,7 +56,7 @@
   `426be539…` 写 `seq=2` 发生启动崩溃，最终以 `seq=3` 写入完整 V2.21 组合后成功。失败现场
   备份在制作机（含 `STATE.TRYING.ARMED13.bak`、`STATE.TRYING.FAULT12.bak`），不随发布包分发。
 
-### 当前 V2.21 可选包
+### V2.21 历史可选包内载荷
 
 - addon **`97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7`**
   （2,275,612 B）：在 V2.20 `426be539…` 上加入 aspect43 启动守卫

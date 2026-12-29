@@ -1,4 +1,4 @@
-﻿# test.ps1 - one command per device-test session.
+# test.ps1 - one command per device-test session.
 #
 #   .\test.ps1 -Status     driver state only (no camera needed)
 #   .\test.ps1 -Log        read /tmp_bt/addon.log from the camera + verdict
@@ -10,7 +10,7 @@
 #   .\test.ps1 -Restore    hand the driver back to Windows
 #
 #   -Build picks the module by name instead of hunting for a file:
-#     lut      build\addon_lut.so      current V2.10 build (default)
+#     lut      build\addon_lut.so      current V2.22 build (default)
 #     v11-lut  prebuilt\addon_lut_v1.1.so  historical V1.1 LUT build
 #   Both -OneClick and the plain path honour it; an explicit -So always wins.
 
@@ -157,7 +157,7 @@ Update-EmbeddedPth $py
 # reliable than a .cmd with Chinese paths and escaped quotes).
 if ($OneClick) {
     try { Start-Transcript -Path (Join-Path $root "inject-log.txt") -Append -Force | Out-Null } catch { }
-    Write-Host "=== A7R3A 拓展菜单 V1.71（STAPLE · 实时浮窗 · LUT 200% · .zplook） ===" -ForegroundColor Cyan
+Write-Host "=== A7R3A 拓展菜单 V2.22（上游 v3.4 移植版） ===" -ForegroundColor Cyan
     Write-Host "    纯 RAM 注入 · 低风险 · 未固化（拔电池即恢复）" -ForegroundColor DarkGray
     Write-Host ""
 
