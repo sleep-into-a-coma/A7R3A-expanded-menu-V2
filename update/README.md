@@ -36,7 +36,8 @@ git push origin main
 - 若菜单版本字符串变化，生成时加 `--menu-version Vx.y`（默认 `V3.4`）。
 - `min_app_version_code` 必须不大于兼容的 Android App versionCode；2.0.0 为 16。
 - 每次更新必须使用新的 `update_id`；manifest 会固定三个文件的大小与 SHA-256。
-- jsDelivr 可能滞后于 GitHub raw；App 会先试 GitHub raw，再回退 jsDelivr。
+- jsDelivr 可能滞后于 GitHub raw，且本仓库目前超过 jsDelivr 的 50 MB 限制而返回 403；
+  App 仍先试 GitHub raw，因此当前可用主源是 GitHub raw。
 
 ## App 侧校验与边界
 
@@ -54,4 +55,4 @@ git push origin main
 - `20261229-aspect43-426be539`：首个菜单修复更新（issue #1 / 上游 `e6e04c8`）。
   它把 addon 从 `1c1eeb23…` 更新为 `426be539…`（2,275,400 B），修正原生 4:3 +
   JPEG 单独拍摄误报“存储卡空间不足”的缓存问题；FL4/DMA 未变。App 2.0.0 无需重装，
-  在设置中检查更新即可。
+  在设置中检查更新即可。App 2.0.1 已内置同一 addon，并继续把该 manifest 视为当前版本。

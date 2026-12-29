@@ -5,6 +5,44 @@
 
 ---
 
+## V2.20（2026-12-29，上游 v3.4 移植版正式发布）
+
+**WB 增强 / USB RAW 直出 / 原生 4:3 + JPEG 修复；配套手机 APK 2.0.1**
+
+- **版本定位**：项目主线从 V2.10（上游 v3.3）升级为 V2.20（上游 v3.4，tag `v3.4`，
+  commit `64902c8747856ae42a625230e4c238352fc3fff5`，GPL-3.0）。合入 WB_EXT、
+  USB 3.0 PTP RAW、槽跟踪 DMA 与配套 PC GUI；保留 V2.10 的菜单、双曝光、圆盘快捷菜单、
+  示波器与 A7R3A 兼容修改。既有 V2.10 及更早版本标签不变。
+- **WB_EXT 白平衡增强**：A7R3A FL4 白平衡移植已注入，日志 `SDK_WB_READY=1`，用户此前
+  确认白平衡核心测试通过。**LPF 阻尼档位尚未实现**，`wb_control` 当前返回
+  `lpf_applied=0`，菜单阻尼选项暂无效。
+- **USB RAW 直出**：相机端 v34-ptp1 注入实测 PASS，日志
+  `SDK_PTP_RAW=READY/ON`、`BURST15_OK`、`HOOK_OK`；A7R3A 适配 DMA（CamAif vtable
+  `0x646AB6B8`）确认 `armed=1`。菜单不再置灰，库未加载时可先开启（`ON_PENDING_LIBS`），
+  切 PC Remote 加载两库后自动激活。手机 1.3.1 以 A7R3A PID `0x0D9B` 成功连接并读到
+  `INFO`/`SLOTS armed=1`；**实际拍照→拉帧→手机预览和 PC GUI/CLI 传输尚无成功记录**。
+- **aspect43 issue #1 已修复**：删除遮蔽上游的旧 `local/modules/a7r3_aspect43.c`，
+  把 A7R3A v3.10 固件库核对过的偏移纳入 `tools/carry_map.json`，让上游 `e6e04c8`
+  的 CanvasSizeAcsr/MprCtrlStillMgr 缓存重建与 4:3→3:2 回退逻辑真正编译；新增
+  `tools/check_aspect43_fix.py` 并接入 `build.ps1`。真实相机 JPEG 单独拍摄复测仍待完成。
+- **发布产物**：
+  - addon `dist/addon_lut.so` 2,275,400 B，SHA-256
+    `426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6`。
+  - WB FL4 `dist/a7r3_fl4_r3a.ko` 50,192 B，`1723b6bb…f3dbffe02e`；
+    A7R3A DMA `dist/a7r3_dma.ko` 10,512 B，`263e6b77…fd65996e7d`；
+    PC GUI `dist/A7R3_PTP_Raw_GUI.exe` 32,146,513 B，`d62602a7…f15973c3238`。
+- **手机 APK 2.0.1**：版本码 17、同 debug 签名；唯一载荷变化是内置 addon 从
+  `1c1eeb23…` 改为 `426be539…`，另有 README/版本与发布文档更新。APK
+  `..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.1.apk`，1,486,030 B，SHA-256
+  `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`，随 V2.20 Release
+  分发。`update/manifest.json` 仍为 `20261229-aspect43-426be539`，与 2.0.1 内置一致；
+  2.0.0 可在设置中检查 Git 更新获取修复，无需重装。
+- **边界**：手机端 UI、Git 更新、SAF 资源写入、RAM LUT、RAW 拉帧/预览及 aspect43 修复
+  均仍待真机验证；LIRO / 拍摄结果预览暂停。本仓库仍只支持纯 RAM 注入，不含固化/写 Flash。
+- 发布资料：[V2.20 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)、
+  [README](../README.md)、[PORT-V34-WIP.md](PORT-V34-WIP.md)（文件名保留历史）、
+  [PTP-RAW-R3A.md](PTP-RAW-R3A.md)、[MOBILE-INJECT.md](MOBILE-INJECT.md)。
+
 ## 2026-12-29：修复原生 4:3 + JPEG 单独拍摄报“存储卡空间不足”（issue #1）
 
 - **实际构建根因**：上游 `e6e04c8` 的 `a7r3_aspect43.c` 已在 `67b4084` 导入 `vendor`，但
@@ -52,7 +90,7 @@
 - 本次不修改 `dist/addon_lut.so`、FL4、DMA 字节；2.0.0 内置与 manifest 均对应现有
   `1c1eeb23…`/`1723b6bb…`/`263e6b77…` 载荷。
 
-## 2026-12-28～29：USB RAW 复活/延迟激活 + 手机 1.3.5 + 删除弹窗修复（WIP）
+## 2026-12-28～29：USB RAW 复活/延迟激活 + 手机 1.3.5 + 删除弹窗修复（历史构建）
 
 - **撤销临时置灰**：当天的 `A7R3_PTP_RAW_UI_GRAYED` 临时停用改动已撤销，`USB RAW直出`
   恢复可用，不再强制置灰或拒绝 `a7r3_ptp_raw_set_enabled(1)`；旧 `CONFIG.CFG` 可正常恢复。
@@ -80,10 +118,10 @@
   `SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`，日志
   `SDK_PTP_RAW=NOT_READY`；该项当时未启用，PTP RAW 实际拉帧仍待实测。
 
-## 上游 v3.4 移植开发中（WIP，2026-12-28，未发版）
+## 上游 v3.4 移植过程（2026-12-28，历史记录）
 
-- `main` 正在同步上游 v3.4（WB 增强 / USB 3.0 PTP RAW 直出 /
-  原生 4:3 修复等）并适配 A7R3A；**未合并 main，不是正式发布**。
+- 当时正在 `main` 上同步上游 v3.4（WB 增强 / USB 3.0 PTP RAW 直出 /
+  原生 4:3 修复等）并适配 A7R3A；当轮属于开发中状态，尚未发布。
 - A7R3A 已完成：WB 核心（用户实测通过，日志 `SDK_WB_READY=1`）；PTP RAW 相机端
   注入（`SDK_PTP_RAW=ON`、`BURST15_OK`、`HOOK_OK`，A7R3A CamAif 补丁 DMA
   `armed=1`）；手机 APK 1.3.1 以 A7R3A PID `0x0D9B` 真机连接成功、读到
@@ -94,7 +132,8 @@
 - 暂未完善：WB LPF 阻尼（选项无效果）；PTP RAW 实际拉帧/PC 客户端实测；
   手机端仅保存 cRAW `.bin`，未封装 ARW/DNG；LIRO/拍摄结果预览暂停；
   上游 v3.4 其它 A7R3A 变更未逐项验证；`dist` 正式 addon/FL4 仍为 V2.10 旧产物。
-- 完整状态、候选哈希与下一步：[PORT-V34-WIP.md](PORT-V34-WIP.md)、
+- 后续已完成并正式发布为 V2.20，见顶部条目。移植状态与验证边界：
+  [PORT-V34-WIP.md](PORT-V34-WIP.md)、
   [PTP-RAW-R3A.md](PTP-RAW-R3A.md)、[MOBILE-INJECT.md](MOBILE-INJECT.md)。
 
 ## LUT 选择器修复与手机端 1.2.1（2026-12-25，主分支热修复）

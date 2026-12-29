@@ -1,35 +1,40 @@
-# A7R3A 上游 v3.4 移植 — WIP 状态（2026-12-29）
+# A7R3A 上游 v3.4 移植 — V2.20 发布与验证记录（2026-12-29）
 
-> **这是 main 上的未完成移植，不是正式发布版。**
-> 稳定发布仍以 `main` 的 V2.10 为准。本分支目前只用于继续调试；
-> **「USB RAW直出」不再置灰、支持先开启并在 PC Remote 自动激活**（实际拉帧仍需实测；
-> 手机 2.0.0 已重构 UI，加入 Git 注入包更新、可选 LUT/WAV 资源与最新帧预览，
-> 离线验证通过，真机路径仍待复测）。
-> 本仓库自身仍只提供纯 RAM 注入，不包含固化安装器。
+> **V2.20 已于 2026-12-29 正式发布**：[Release V2.20](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)。
+> 本版在 V2.10（上游 v3.3）基线上合入上游 v3.4（tag `v3.4`，commit
+> `64902c8747856ae42a625230e4c238352fc3fff5`）的 WB_EXT、USB 3.0 PTP RAW 和
+> aspect43 JPEG 缓存修复。WB 核心与 USB RAW **相机端注入链路**已验证；实际拉帧/
+> 手机预览、aspect43 JPEG 单独拍摄等真机复测仍未完成，边界见下文。
+> 文件名中的 `WIP` 是历史命名，为保持链接兼容而保留。
+> **「USB RAW直出」不再置灰、支持先开启并在 PC Remote 自动激活**；手机 2.0.1
+> 已内置当前修复 addon，并含现代 UI、Git 更新、可选 LUT/WAV 与最新帧预览；
+> 手机实际拉帧/预览仍待验证。本仓库自身仍只提供纯 RAM 注入，不包含固化安装器。
 
-## 当前候选构建
+## V2.20 发布产物
 
-- 分支：`main`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
+- 分支/标签：`main`，发布标签 `V2.20`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
   `A7R3_FEAT_PTP_RAW=1`。
-- 当前候选 addon：`dist/addon_lut.so`（USB RAW 不置灰/延迟激活 + 固化健康标记 + 相册删除
+- 发布 addon：`dist/addon_lut.so`（USB RAW 不置灰/延迟激活 + 固化健康标记 + 相册删除
   弹窗上键修复 + **aspect43 缓存重建/回退修复**），2,275,400 B，SHA-256
   `426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6`。
   上一版 `1c1eeb23…`（2,267,608 B）是手机 APK 2.0.0 的内置载荷；`d89bde13…`
   （2,265,592 B）是先前实机固化验证版；更早的 `build/v34-ptp2`（2,266,664 B）均为历史构建。
-  当前 `update/manifest.json` 为 `20261229-aspect43-426be539`，2.0.0 可通过 Git 更新获取。
+  `update/manifest.json` 为 `20261229-aspect43-426be539`，与 2.0.1 内置载荷一致。
 - WB FL4：`prebuilt/a7r3_fl4_r3a.ko`，50,192 B，SHA-256
   `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e`。
 - A7R3A 适配 DMA：`prebuilt/a7r3_dma.ko`，10,512 B，SHA-256
   `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`。
-- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.0.apk`，
-  1,481,934 B，SHA-256
-  `d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`。
+- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.1.apk`，
+  1,486,030 B，SHA-256
+  `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`；
+  内置当前 `426be539…` addon、WB FL4、DMA 与 loader。2.0.0 APK 仍为
+  2,267,608 B addon 的历史构建，但可通过 Git 更新取得同一修复。
 - PC GUI：`dist/A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产；内置 USB PID 默认是
   R3 的 `0x0C33`，A7R3A 必须在界面的 USB PID 输入框改填 **`0x0D9B`**）。
-- `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步为当前 WIP 候选（WB FL4；USB RAW
-  不置灰/延迟激活）；当前 dist addon 为 aspect43 修复版 `426be539…`，手机 APK 2.0.0
-  仍内置发布时的 `1c1eeb23…`，但可在设置中通过 Git manifest 更新，无需重发 APK。
-  手机 2.0.0 还含现代 UI、可选 LUT/WAV、最新帧预览与删除弹窗上键修复。详细状态见
+- `dist/addon_lut.so`、`dist/a7r3_fl4_r3a.ko`、`dist/a7r3_dma.ko` 与 PC GUI 为 V2.20
+  发布产物（WB FL4；USB RAW 不置灰/延迟激活）；手机 2.0.1 已内置 aspect43 修复版
+  `426be539…`。2.0.0 也能在设置中通过 Git manifest 更新同一 addon，无需重发 APK。
+  手机 2.0.x 还含现代 UI、可选 LUT/WAV、最新帧预览与删除弹窗上键修复。详细状态见
   `docs/PTP-RAW-R3A.md`、`docs/MOBILE-INJECT.md`。
 
 ## 已经做过 / 实测过的
@@ -64,13 +69,15 @@
     但**还没有用户复测通过的报告**。PC GUI/CLI 的实际 RAW 传输也没有成功记录。
 - **手机端只保存 `.bin`**：保存的是相机 cRAW payload（典型 42,560,000 B），
   尚未在手机上封装 `.ARW`/`.DNG`。`drain/fast_drain` 与 watch 性能未实测。
-- **手机 2.0.0（离线验证，真机待测）**：单 Activity 的 `AppShell` 提供折叠侧栏与底部
+- **手机 2.0.1（离线验证，真机待测）**：版本码 17，内置当前 `426be539…` addon；相对
+  2.0.0 只更新菜单载荷与版本/发布文档，应用代码、资源和 loader 不变。单 Activity 的
+  `AppShell` 提供折叠侧栏与底部
   `注入/监视/传输/设置` 四页；`RawModuleView` 承载最新帧预览与存取流程，`Arw2Preview`
   本地解码 1600×1064 预览。设置页可从 V2 `update/manifest.json` 更新 addon/FL4/DMA；
   资源页支持一个 RAM LUT（`/tmp_bt/a7r3_looks.bin`）以及经 SAF 写入用户选择的相机 SD
   的 LUT/WAV。离线构建、资源和 Java 检查通过，但 **UI、Git 更新、SAF 写入、RAM LUT
   与拍照→拉帧→显示均尚未真机验收**；详见
-  `..\A7R3A-OTG-Injector\docs\MOBILE-2.0.0.md`。
+`..\A7R3A-OTG-Injector\docs\MOBILE-2.0.1.md`（完整 UI/更新说明见 `MOBILE-2.0.0.md`）。
 - **相册删除确认弹窗按键修复（离线构建，真机待测）**：弹窗期间不再让第一次上键被示波器页
   截获，并隐藏波形/清晰度评分。`pb_wave_key_cb`/`pb_wave_tick` 通过相册焦点模块的
   原生弹窗抑制状态判断；实机删除流程仍待复测。
@@ -79,11 +86,12 @@
 - **LIRO / 拍摄结果预览**：按用户明确要求暂停。`LIRO=0` 未编入当前构建；
   `vendor/upstream-src/modules/a7r3_liro.c` 中仍留有未验证的内存快照探针代码，
   不要视为可用功能。
-- **上游 v3.4 的其它变更未逐项适配/验证**：原生 4:3 缓存重建（#25/#26）、
-  dual_hud EVF 保护、WB 增强的其它交互、menu/config 新增项等均缺少 A7R3A 逐项实测；
-  不能把上游 R3 的验收结果套到 A7R3A。
-- **发布工程未收尾**：`README.md` 与 `docs/FEATURE-MATRIX.md` 主体仍是 V2.10 状态说明；
-  固化健康标记已进入当前 `dist` 候选，但整体仍是 WIP，不能当正式发布版。
+- **上游 v3.4 的其它变更未逐项适配/验证**：dual_hud EVF 保护、WB 增强的其它交互、
+  menu/config 新增项等均缺少 A7R3A 逐项实测；
+ 不能把上游 R3 的验收结果套到 A7R3A。
+- **发布不等于逐项验收**：V2.20 与手机 2.0.1 已发布，但上列真机边界仍未完成；
+  issue #1 的 aspect43 修复也仍需真实相机 JPEG 单独拍摄复测。请把已发布状态与验证范围
+  分开理解。
 - `a7r3_dma.ko` 是**改常量后的预编译**模块（无源码）；仅适用于本机 fw 1.00 /
   build `37161_01.2021032401` 的 A7R3A，不能移植到 R3 或其它固件。
 - 全程纯 RAM 注入，不写 Flash/WBI/boot；`host/r3a_inject.py` 的临时 900s 超时
@@ -91,7 +99,7 @@
 
 ## 下一步
 
-1. 用手机 2.0.0 复测：UI/导航与设置→检查 Git 更新；选择相机 SD 根目录并写入 LUT/WAV；
+1. 用手机 2.0.1 复测：UI/导航与设置→检查 Git 更新；选择相机 SD 根目录并写入 LUT/WAV；
    选择一个 RAM LUT 后注入，检查相机 LUT 页；**在真实 A7R3A 上复测原生 4:3 +
    JPEG 单独拍摄不再报空间不足、关闭 4:3 能回退 3:2**；再连接 →“监听新 RAW 帧并保存 .bin”或
    “实时监看最新帧”→ 在相机上按一次快门；
@@ -99,4 +107,4 @@
 2. 若仍超时或 `write_seq` 保持 0，继续查相机端 `a7r3_ptp_raw` 的 PULL 处理 /
    `a7r3_dma` 槽跟踪与手机 `PtpRawSession` 的命令时序。
 3. 实现 WB LPF 阻尼表；随后才考虑恢复 LIRO / 拍摄结果预览探针。
-4. 实测通过后再更新手机/PC 发布说明；全部回归后再做正式发布。
+4. 根据真机结果更新验证记录；若 aspect43 仍复现，请带着日志到 issue #1 继续跟踪。

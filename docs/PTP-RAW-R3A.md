@@ -2,15 +2,15 @@
 
 状态：相机端注入测试通过（`armed=1`）；PC 端/手机端实际 RAW 传输尚待验证。
 
-> **2026-12-29 当前 UI 状态**：`dist/addon_lut.so` 的 USB RAW 菜单不再置灰，PTP 库尚未加载时
+> **2026-12-29 / V2.20 发布状态**：`dist/addon_lut.so` 的 USB RAW 菜单不再置灰，PTP 库尚未加载时
 > 也可先开启（`ON_PENDING_LIBS`），切到 PC Remote 加载 `libInfraUsbCmn.so`/`libptp.so` 后由
 > `ptp_raw_tick` 自动完成 DMA/hooks 激活；`ptp_raw=1` 配置也可预恢复。实际拉帧与手机预览
-> 仍待真机实测；手机 APK 2.0.0 已含同一 addon 系列（发布时内置 `1c1eeb23…`）、最新帧预览、
-> 删除弹窗上键修复，以及新 UI、Git 注入包更新和可选 LUT/WAV 资源。当前 dist addon
-> `426be539…` 另含 issue #1 / 上游 `e6e04c8` 的 aspect43 JPEG 缓存修复，可由 2.0.0
-> 通过 `update/manifest.json` 获取。
+> 仍待真机实测；手机 APK 2.0.1 已内置当前 `426be539…` addon（含 issue #1 / 上游
+> `e6e04c8` 的 aspect43 JPEG 缓存修复）、最新帧预览、删除弹窗上键修复、新 UI、
+> Git 注入包更新和可选 LUT/WAV 资源。2.0.0 仍内置历史 `1c1eeb23…`，可通过
+> `update/manifest.json` 获取同一修复。
 
-## 当前候选
+## V2.20 发布产物
 
 - addon（已实机注入验证）：`build\v34-ptp1\addon_lut.so`，2,265,772 B，SHA-256
   `6e18c5e7503067b55cc49ac9bf99e5d2c2261c101f34710267f284a2eb373c0b`。
@@ -30,8 +30,12 @@
 - DMA：`prebuilt\a7r3_dma.ko`（A7R3A 适配版，见下），10,512 B，SHA-256
   `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`。
 - PC GUI：`dist\A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产）。
-- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.0.apk`，1,481,934 B，
-  SHA-256 `d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`（见下）。
+- 手机 APK（2.0.1，当前发布）：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.1.apk`，
+  1,486,030 B，SHA-256
+  `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`（见下）。
+- 手机 APK（2.0.0，历史发布）：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.0.apk`，
+  1,481,934 B，SHA-256
+  `d1bda4f6c42994d528a9bfe6e70b62704bd35239a5cdc32d966c18c1144033c4`。
 
 `build.ps1` 当前：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、`A7R3_FEAT_PTP_RAW=1`，
 模块列表含 `a7r3_ptp_raw.c`；旧的 `local/modules/a7r3_kmod.c` FL4 stub 覆盖已移除
@@ -107,13 +111,25 @@ digest 一致）。PyInstaller 内主脚本 `pc_ptp_raw_gui`，CustomTkinter 6.0
 
 使用：
 
-1. 注入 v34-ptp1 候选（WB FL4 + PTP RAW addon），打开「USB RAW直出」。
+1. 注入 V2.20 发布版（`dist/addon_lut.so` + WB FL4 + A7R3A DMA；一键注入仍用
+   `prebuilt/` 的配套模块），打开「USB RAW直出」。
 2. 相机 USB 连接切 PC Remote（**A7R3A=054C:0D9B**；R3=0C33），Windows 需临时绑定
    libusb-win32；本机 `libusb0.dll` 已在 System32。
 3. 运行 `dist\A7R3_PTP_Raw_GUI.exe`，选连接/信息，确认 `slot_track` 标志和
    slots `armed=1`，然后开始监听连拍并导出。
 
-## Android 2.0.0：UI/Git 更新/可选资源 + 保留 RAW 监视/传输
+## Android 2.0.1：内置 aspect43 修复 addon
+
+`A7R3A-OTG-Injector` 2.0.1（versionCode 17，同 debug 签名）：
+
+- APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.1.apk`，1,486,030 B，
+  SHA-256 `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`
+- 内置 addon `426be539…`（2,275,400 B），与 V2.20 `dist/addon_lut.so` 及
+  `update/manifest.json` 一致；FL4、DMA、loader、UI、资源与更新代码不变
+- 相对 2.0.0 只替换 addon 并更新版本号/发布文档；真机验证边界与 2.0.0 相同，
+  详见 `..\A7R3A-OTG-Injector\docs\MOBILE-2.0.1.md`
+
+## Android 2.0.0：UI/Git 更新/可选资源 + 保留 RAW 监视/传输（历史发布）
 
 `A7R3A-OTG-Injector` 2.0.0（versionCode 16，同 debug 签名）：
 
@@ -208,10 +224,9 @@ Android 端的限制/待验证：
 
 ## 待办
 
-- 在 Windows 上用 GUI 或 Android 2.0.0 实测实际 RAW 传输（拍照后 watch / 实时监看 + 手机预览），
+- 在 Windows 上用 GUI 或 Android 2.0.1 实测实际 RAW 传输（拍照后 watch / 实时监看 + 手机预览），
   以及 USB RAW 先开启→切 PC Remote 自动激活、相册删除确认弹窗上键行为；另复测 UI、Git 更新、
   SAF 资源写入与 RAM LUT 加载；并在真实 A7R3A 上复测原生 4:3 + JPEG 单独拍摄不再误报空间不足。
-- 手机实测通过后再更新 APK 文档/发布说明。
-- `dist/addon_lut.so`、`dist/a7r3_fl4_r3a.ko`、`dist/README.md`、SHA256SUMS 已同步为当前
-  `426be539…` 候选（含 issue #1 aspect43 修复）；手机/相机实测通过后再更新最终发布状态。
+- V2.20 / 手机 2.0.1 已发布；`dist/addon_lut.so`、FL4、DMA、`dist/README.md` 与
+  SHA256SUMS 已同步。上列真机项完成后只更新验证记录，不把未测项写成通过。
 - WB 的 LPF 阻尼选项尚未实现；LIRO/拍摄结果预览探针仍按用户要求暂停。

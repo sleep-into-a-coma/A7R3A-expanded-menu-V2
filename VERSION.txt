@@ -1,19 +1,77 @@
-⚠️ WIP 提示：本文件是 V2.10 稳定版记录；当前 main 的上游 v3.4 移植尚未完成，
-   未完善项见 docs/PORT-V34-WIP.md（WB LPF 阻尼未实现；PTP RAW 实际拉帧与手机端预览待验证；
-   「USB RAW直出」不再置灰、支持先开启并在 PC Remote 自动激活；手机 2.0.0（现代 UI、
-   Git 注入包更新、可选 LUT/WAV、最新帧预览 + 删除确认弹窗按键修复）待真机复测；
-   dist 已含 aspect43 JPEG 缓存修复（issue #1）；LIRO 暂停；dist 已更新为含健康标记的 WIP 候选）。
-   以下为稳定版正文。
+发布状态：V2.20 为当前正式版，对应上游 v3.4 移植（WB_EXT / PTP RAW / aspect43 修复）；
+已发布产物与仍需真机验证的边界见 docs/PORT-V34-WIP.md（文件名保留历史）。
 
 A7R3A 拓展菜单
-版本：V2.10（2026-12-24，上游 v3.3 移植版）
+版本：V2.20（2026-12-29，上游 v3.4 移植版）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：纯 RAM 注入 · 未固化（不写 Flash，拔电池即完全恢复；不提供固化/常驻入口）
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-24（V2.10）
+日期：2026-12-29（V2.20）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+
+V2.20（2026-12-29，上游 v3.4 移植版）—— 白平衡增强 / USB RAW 直出 / aspect43 JPEG 修复
+  一、上游与移植
+  - 核心菜单与功能上游升级到 v3.4（tag v3.4，commit
+    64902c8747856ae42a625230e4c238352fc3fff5），GPL-3.0；保留 V2.10（上游 v3.3）
+    的菜单、双曝光、圆盘快捷菜单、示波器 V2 与 A7R3A 兼容修改。
+  - 合入上游 v3.4 的 WB_EXT 白平衡增强、USB 3.0 PTP RAW 直出（含 burst/hooks、
+    槽跟踪 DMA）、PC PTP RAW 配套 GUI 与原生 4:3 缓存修复；只移植相机端与随发布
+    提供的配套工具，不导入上游桌面源码或固化/Flash 安装器。
+  - 构建开关仍为 A7R3_FEAT_LIRO=0、A7R3_FEAT_WB_EXT=1、A7R3_FEAT_PTP_RAW=1。
+  二、白平衡增强与 USB RAW 状态
+  - WB_EXT 核心：A7R3A FL4 白平衡移植已注入，日志 SDK_WB_READY=1；用户此前确认
+    白平衡核心测试通过。LPF 阻尼档位尚未实现，wb_control 当前返回 lpf_applied=0，
+    菜单里的阻尼选项暂无效。
+  - USB RAW 相机端：v34-ptp1 注入实测 PASS；SDK_PTP_RAW=READY/ON、
+    BURST15_OK、HOOK_OK。A7R3A 适配 DMA 的 CamAif vtable 槽为 0x646AB6B8，
+    dmesg 确认 a7r3_dma armed=1。
+  - USB RAW 菜单不再置灰：libptp.so/libInfraUsbCmn.so 未加载时可先开启并记录
+    ON_PENDING_LIBS，切 PC Remote 加载两库后自动完成 DMA/hooks 激活；CONFIG.CFG
+    的 ptp_raw=1 同样可预恢复。扩展长曝与白平衡等 FL4 路径沿用当前内核模块。
+  - 手机 1.3.1 以 A7R3A PC Remote PID 0x0D9B 连接成功并读到 INFO、
+    SLOTS armed=1 write_seq=0；实际拍照→拉帧→手机预览与 PC GUI/CLI 实际传输
+    尚无成功记录，仍待真机验证。手机只保存 cRAW payload .bin，不封装 ARW/DNG。
+  三、原生 4:3 + JPEG 修复（issue #1）
+  - 根因：上游 e6e04c8 的 a7r3_aspect43.c 已进入 vendor，但旧
+    local/modules/a7r3_aspect43.c 一直被 build.ps1 复制到 build/src，覆盖了上游
+    修复；旧发布 addon 实际只有 invalidate_canvas_size_cache()。
+  - 修复：删除旧覆盖，在 tools/carry_map.json 固定从 A7R3A v3.10 固件库符号/
+    反汇编核对的偏移，让 CanvasSizeAcsr 尺寸表重建、MprCtrlStillMgr 缓存重建、
+    关闭 4:3 前回退 3:2 与 viewUnified2 刷新逻辑真正参与编译。
+  - 防回归：build.ps1 在符号检查后运行 tools/check_aspect43_fix.py，检查生成源码
+    中的 R3A 常量和最终 .so 中的 SDK_ASPECT43_CANVAS=/STILLMGR=/REVERT=/CUR_ASP=
+    标记。两次完整离线构建可复现同一 SHA-256；真实相机 JPEG 单独拍摄复测仍待完成。
+  四、配套手机端
+  - A7R3A Injector 2.0.1（包名 com.a7r3a.otg，versionCode 17）：单 Activity
+    可折叠侧栏 + 底部 注入/监视/传输/设置 四页；设置可从 V2 update/manifest.json
+    更新 addon/FL4/DMA，支持可选 RAM LUT、经 SAF 写相机 SD 的 LUT/WAV、最新 RAW
+    帧本地 ARW2 预览与删除确认弹窗上键修复。
+  - 2.0.1 仅更新内置 addon 为 426be539…（2,275,400 B），APK 1,486,030 B，
+    SHA-256 29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966，
+    沿用相同 debug 签名证书。APK 2.0.0 也可通过 Git 更新获得同一 addon。
+  - 手机端 UI、Git 更新、SAF 写入、RAM LUT、RAW 拉帧/预览与 aspect43 修复均仍待
+    真机验证；离线 APK/资源/签名/清单检查通过。
+  五、产物（完整校验见 dist/SHA256SUMS.txt 与 V2.20 Release）
+  - addon_lut.so 2,275,400 B，SHA-256
+    426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6
+  - a7r3_fl4_r3a.ko 50,192 B，SHA-256
+    1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e
+  - a7r3_dma.ko 10,512 B，SHA-256
+    263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d
+  - A7R3_PTP_Raw_GUI.exe 32,146,513 B，SHA-256
+    d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238
+  六、已知限制与暂停项
+  - USB RAW 实际拉帧/实时监看/手机预览与 PC 传输尚未成功验证；延迟激活、删除
+    确认弹窗按键修复与相册/手机链路仍待真机复测。
+  - LIRO / 拍摄结果预览按用户要求暂停，未编入当前构建；其它 v3.4 增量未逐项验收。
+  - 仅适配 ILCE-7RM3A fw 1.00 / build 37161_01.2021032401。
+  七、固化与 Flash 风险
+  - 本版不提供固化/常驻入口。上游 v3.4 的 persistent-entry/Flash 安装器会写
+    /etc/A7R3PRE.SO、/etc/ld.so.preload，并清零 /dev/nflasha5 前 64 字节以关闭
+    WBI 休眠快照。该路线面向 A7R3 v3.10，A7R3A 未经验证，破坏启动链可能导致
+    相机无法开机/变砖。本仓库不导入、不编译、不打包该路线；请只使用纯 RAM 注入。
 
 V2.10（2026-12-24，上游 v3.3 移植版）—— 双重曝光 / 圆盘快捷菜单 / 示波器 V2 / 摇杆中央快捷键
   一、上游与移植

@@ -1,18 +1,17 @@
-# A7R3A 拓展菜单 V2.10（上游 v3.3 移植版）
+# A7R3A 拓展菜单 V2.20（上游 v3.4 移植版）
 
-> **⚠️ 当前 main 的 v3.4 移植为 WIP，非正式发布版。** 上游 v3.4 的 WB 增强 /
-> PTP RAW 等正在移植：WB 核心已测通但 LPF 阻尼尚未实现；PTP RAW 相机端已加载
-> (`armed=1`)、手机 1.3.1 已能连接并读到槽信息；手机 2.0.0 已重构为可折叠侧栏 + 底部四页
-> （注入/监视/传输/设置），支持从本仓库 `update/manifest.json` 更新 addon/FL4/DMA、
-> 可选 RAM LUT 与相机 SD 的 LUT/WAV 写入，以及原最新 RAW 帧预览与删除弹窗修复
-> （离线验证通过，真机 UI/更新/资源/拉帧仍待复测）；LIRO 暂停。
+> **V2.20（2026-12-29，上游 v3.4 移植版）**：在 V2.10 基线上合入上游 v3.4 的
+> 白平衡增强与 USB 3.0 PTP RAW 直出，并修复原生 4:3 + JPEG 单独拍摄误报空间不足。
+> WB 核心与 USB RAW 注入链路已通过相机端实机验证；WB LPF 阻尼档位尚未实现，
+> 手机端实际 RAW 拉帧/预览仍待真机复测，LIRO 暂停，其它 v3.4 增量未逐项验证。
 > **原生 4:3 + JPEG 单独拍摄修复（issue #1）**：当前 `dist/addon_lut.so` 已实际编入上游
 > v3.4 `e6e04c8` 的 CanvasSizeAcsr/MprCtrlStillMgr 缓存重建与关闭 4:3 时回退 3:2 逻辑；
 > 旧的 A7R3A `local/modules/a7r3_aspect43.c` 覆盖已移除，R3A 偏移纳入 `tools/carry_map.json`。
 > **`USB RAW直出` 不再置灰**：可在 `libptp.so`/`libInfraUsbCmn.so` 未加载时先开启
 > （`SDK_PTP_RAW=ON_PENDING_LIBS`），切到 PC Remote 加载两库后自动完成 DMA/hooks 激活。
-> 未完成项和候选产物哈希见 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)。
-> 下列 V2.10 内容属于稳定基线，不代表本分支全部已验证。
+> 发布说明见 [Release V2.20](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)，
+> 详细边界见 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)（文件名保留历史）。
+> 以下保留 V2.10 基线功能表和历史验证记录，不代表每个 v3.4 增量都已验收。
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
 > 其它机型偏移不同，注入器会拒绝注入。  
@@ -21,14 +20,14 @@
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
 
-> **V2.10（2026-12-24，上游 v3.3 移植版）**：核心菜单与功能上游升级到 v3.3
+> **V2.10 历史版本（2026-12-24，上游 v3.3 移植版）**：核心菜单与功能上游升级到 v3.3
 > （commit `8edba593eebd1e2dd37880c0605f53574af8b410`）。合入机内 JPEG 双重曝光、
 > 圆盘快捷菜单、包围对焦侧栏等相机端功能；A7R3A 上禁用通用浮窗的 VDF pre-flip
 > 路径以修复进出菜单整机卡顿，并让波形浮窗在菜单关闭后延迟 400ms 重建底图，
 > 修复呼出轮盘时的旧菜单残留。圆盘菜单快捷键新增“长按多选择器中央”。
 > 详细移植、验证范围与已知限制见 [docs/PORT-V33.md](docs/PORT-V33.md)。
 
-> **固化 / Flash 风险声明**：本版**不导入、不编译、不打包、不运行**上游 v3.3 的
+> **固化 / Flash 风险声明**：本版**不导入、不编译、不打包、不运行**上游 v3.4 的
 > persistent-entry / Flash 安装路线。该上游路线会写 `/etc/A7R3PRE.SO` 与
 > `/etc/ld.so.preload`，并清零 `/dev/nflasha5` 前 64 字节以关闭 WBI 休眠快照；它面向
 > A7R3 v3.10，**A7R3A 未经验证，写坏启动链可能导致相机无法开机或变砖**。请只使用
@@ -39,8 +38,8 @@
 本独立版建立在以下两个上游项目之上，特此明确署名：
 
 1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
-   `v3.3`，commit `8edba593eebd1e2dd37880c0605f53574af8b410`（2026-12-23），GPL-3.0。\
-   `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单等模块；本版只移植相机端功能，未导入上游桌面端和固化/Flash 安装器。
+   `v3.4`（tag `v3.4`，commit `64902c8747856ae42a625230e4c238352fc3fff5`），GPL-3.0。\
+   `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单，以及 v3.4 新增的白平衡增强（WB_EXT）与 USB 3.0 PTP RAW 直出模块；本版只移植相机端功能，未导入上游桌面端和固化/Flash 安装器。
 2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
    本版沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
@@ -51,7 +50,21 @@
 
 ## 一、这版包含什么
 
-菜单为 **MENU → 第 7 个大类**，按上游 v3.3 提供 4 个主页与原生二级菜单，并配套 R3A FL4 内核模块。下表保留 V2.00 已验证功能并补充 V2.10 项；V2.10 本轮实机范围见下文。
+菜单为 **MENU → 第 7 个大类**。V2.20 在 V2.10（上游 v3.3）基线上合入上游 v3.4 的
+WB_EXT 与 PTP RAW，保留 v3.3 的 4 个主页与原生二级菜单，并配套 R3A FL4 内核模块。
+
+### V2.20 上游 v3.4 增量与验证状态
+
+| 项目 | 状态/说明 |
+|---|---|
+| 白平衡增强（WB_EXT） | ✅ 相机端 WB 核心已验证（`SDK_WB_READY=1`）；⚠ LPF 阻尼档位尚未实现，菜单选项暂无效 |
+| USB RAW 直出（PTP RAW） | ✅ 相机端注入链路已验证：`READY/ON`、`BURST15_OK`、`HOOK_OK`，DMA `armed=1`；⚠ 手机/PC 实际拉帧与预览尚未验收 |
+| USB RAW 延迟激活 | 📦 PTP 库未加载时也可先开启，切到 PC Remote 后自动完成 DMA/hooks 激活；该交互仍待真机验收 |
+| 原生 4:3 + JPEG 单独拍摄修复（issue #1） | 📦 已实际编入 `426be539…`，源码与二进制校验通过；真实相机复测待完成 |
+| LIRO / 拍摄结果预览 | ⚠ 按用户要求暂停，`A7R3_FEAT_LIRO=0`，未编入发布 addon |
+
+> 下表保留 V2.00/V2.10 的功能基线，不代表每个 v3.4 增量都已完成实机验收；
+> V2.20 的已知边界见下文和 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)。
 
 | 页 | 项目 | 状态/说明 |
 |---|---|---|
@@ -88,6 +101,9 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 
 ### 已知限制与使用注意
 
+- **WB 增强**：白平衡核心已测通，但 LPF 阻尼档位未实现；`wb_control` 接收 `lpf_mode` 后仍返回 `lpf_applied=0`，该选项暂时没有效果。
+- **USB RAW 直出**：相机端注入与 hook 已加载，手机 1.3.1 能读取 `INFO`/`SLOTS armed=1`；实际拍照后拉帧、实时监看和手机预览尚未成功验证，PC GUI/CLI 也没有成功传输记录。
+- **原生 4:3 + JPEG 单独拍摄**：当前 addon 已编入上游 `e6e04c8` 的 CanvasSizeAcsr/MprCtrlStillMgr 缓存重建和关闭 4:3 时回退 3:2；尚未在真实 A7R3A 上复测 JPEG 单独拍摄。
 - **曝光补偿长按**：选择“长按按键调曝光补偿”后，长按所选按键并转动前后波轮或正面转盘即可调 EV，**无需先打开“屏蔽物理曝光波轮”**；“屏蔽物理曝光波轮”仍可独立开启。
 - **扩展长曝**：相机需关闭静音拍摄/电子前帘静音拍摄，并设为单张驱动模式；否则可能表现为原生 BULB 行为。
 - **双显 / DISP**：注入器仍只生成并注入 V1 双显载荷（从相机的 `viewStlrec.uxc` 或用户自备副本只读生成，**不入库、不随发布包分发**，生成失败时该行置灰）；上游 v3.3 的 V2 双显载荷与 DISP 直方图移位未适配 A7R3A。`disp_state` 的直方图位置重试在 4 次匹配失败后停止并记录 `SDK_HIST_NO_MATCH`，该移位增强不可用。
@@ -99,7 +115,7 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 - **触摸追踪 / ttrack**：上游 v3.3 的 `a7r3_ttrack` 内核模块、touch-track 用户态与实验性 probe 不参与本版构建，本版不提供触摸追踪增强。
 - **固化 / Flash**：本版不包含上游 persistent-entry/Flash 安装器，不支持固化；详见本页顶部风险声明。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
-- **手机注入器**：配套 Android 端已更新为 **A7R3A Injector Mobile** v1.2.1（包名 `com.a7r3a.otg`，APK `A7R3A-Injector-Mobile-1.2.1.apk`），内置带 `872fa75` LUT 选择器修复的 V2.10 `addon_lut.so`（SHA-256 `bb20713737e405889226ba123e6afe384b5d3d1ba94ffc42440cd48fe950f2be`）、FL4 内核模块与 loader；Windows 一键注入仍是本仓库的桌面路线。
+- **手机注入器**：最新配套 Android 端为 **A7R3A Injector 2.0.1**（包名 `com.a7r3a.otg`，versionCode 17；APK `A7R3A-Injector-Mobile-2.0.1.apk`，1,486,030 B，SHA-256 `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`），内置 V2.20 的 aspect43 修复 addon `426be539…`、FL4、DMA 与 loader；Windows 一键注入仍是本仓库的桌面路线。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
 > 相机 dmesg 中偶见的 `Unhandled prefetch abort: breakpoint debug exception ...` 是原厂启动过程本身就存在的日志；历史各版本日志中都能看到，与本项目注入无关。
@@ -153,9 +169,9 @@ python -m ziglang version
 
 `build.ps1` 会先运行 `tools/rebase_latest.py` 与 `tools/port_patches_latest.py`，
 覆盖 `local/`、同步本地 `fl4_abi.h`、用 Zig 编译 freestanding ARM `.so`，最后
-执行 `so_doctor.py` 和 `undef_check.py`。没有相机 sysroot 固件库时会按
-freestanding 方式链接，要求强未定义符号为 0；`sysroot/README.md` 说明了
-可选链接环境。
+执行 `so_doctor.py`、`undef_check.py` 和 aspect43 回归检查
+`tools/check_aspect43_fix.py`。没有相机 sysroot 固件库时会按 freestanding 方式
+链接，要求强未定义符号为 0；`sysroot/README.md` 说明了可选链接环境。
 
 字模（仅在修改中文文案时需要）由 OFL-1.1 的 Source Han Sans SC 生成：
 
@@ -166,26 +182,27 @@ python tools\gen_radial_menu_font.py --font-bold <SourceHanSansSC-Bold.otf> --fo
 python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.10 产物
+### V2.20 产物
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` | 1,864,996 B | `fa48f32c95f0c178217257794f0f19d61a2d321f28389e32b20babc9c43e2364` |
-| `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 45,128 B | `7ead79680e5427f6ed3624ba96b6eac2771d5c182edafb9aa5c980e53e931888` |
+| `dist/addon_lut.so` | 2,275,400 B | `426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6` |
+| `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 50,192 B | `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e` |
+| `dist/a7r3_dma.ko` / `prebuilt/a7r3_dma.ko` | 10,512 B | `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d` |
+| `dist/A7R3_PTP_Raw_GUI.exe` | 32,146,513 B | `d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238` |
 
 `dist/SHA256SUMS.txt` 记录了 `dist/` 中正式文件的完整校验值。构建要求：
 `addon_lut.so` 强未定义符号 0（弱引用 3 个允许可空）；内核模块为 ARM ET_REL，
 `e_flags=0x05000200`。
 
-配套手机端 **A7R3A Injector Mobile v1.2.1** APK（`A7R3A-Injector-Mobile-1.2.1.apk`，
-1,009,187 B，SHA-256 `085c65dda80415af0a26ae0dba8f9d4e5566c206bff29a660f60c1fb2218fbcf`）
-内置带 `872fa75` LUT 选择器修复的 V2.10 `addon_lut.so`
-（1,865,200 B，SHA-256 `bb20713737e405889226ba123e6afe384b5d3d1ba94ffc42440cd48fe950f2be`）、
-FL4 内核模块与 loader；不是 V2.10 发布时的原始 `dist/addon_lut.so`。
+配套手机端 **A7R3A Injector 2.0.1** APK（`A7R3A-Injector-Mobile-2.0.1.apk`，
+1,486,030 B，SHA-256 `29a809dfe17b226429d58c0288d1f06324c46fff4ab8ac4c2d08e004573d9966`）
+内置 V2.20 的 aspect43 修复 addon `426be539…`、FL4、DMA 与 loader；在 V2.20 Release
+附件中提供。手机端 2.0.0 也可通过 Git 更新获取同一 addon，无需重装。
 
 ### Android 注入包更新（Git 下发）
 
-手机端 **A7R3A Injector 2.0.0** 可从本仓库读取
+手机端 **A7R3A Injector 2.0.0 / 2.0.1** 可从本仓库读取
 [`update/manifest.json`](update/manifest.json)，只更新 `dist/addon_lut.so`、
 `dist/a7r3_fl4_r3a.ko` 与 `prebuilt/a7r3_dma.ko`，无需为菜单更新重发 APK。
 加载器 `a7r3_ramload` 不在此 manifest 中，始终由 APK 内置。
@@ -208,7 +225,8 @@ git push origin main
 ## 四、历史、许可与来源
 
 - V1.80 及更早的更新记录：[VERSION.txt](VERSION.txt)、[docs/CHANGELOG.md](docs/CHANGELOG.md)；
-  V2.10（上游 v3.3 移植）的移植与验证记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
+  V2.20（上游 v3.4 移植）的移植、发布与待验证边界：[docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)；
+  V2.10（上游 v3.3 移植）的历史记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
   V2.00 的移植过程与设计记录：[docs/PORT-V200.md](docs/PORT-V200.md)。
 - **两个上游项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
 - 整体许可 **GPL-3.0-only**；组件清单、旧 MIT 声明、字体 OFL 与第三方 LUT 说明：
