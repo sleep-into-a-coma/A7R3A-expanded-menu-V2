@@ -1,0 +1,52 @@
+# Android 注入包更新协议
+
+Android App **A7R3A Injector 2.0.0+** 可从本仓库的 `update/manifest.json`
+读取菜单注入包。普通菜单/内核更新不再需要重新构建 APK。
+
+## 固定读取顺序
+
+1. `https://raw.githubusercontent.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/main/update/manifest.json`
+2. `https://cdn.jsdelivr.net/gh/sleep-into-a-coma/A7R3A-expanded-menu-V2@main/update/manifest.json`
+
+载荷文件的路径由 manifest 固定列出，App 另外用路径白名单校验：
+
+| key | 仓库路径 | 目标 |
+|---|---|---|
+| `addon` | `dist/addon_lut.so` | 菜单 addon |
+| `kernel` | `dist/a7r3_fl4_r3a.ko` | WB FL4 |
+| `dma` | `prebuilt/a7r3_dma.ko` | A7R3A DMA |
+
+**加载器 `a7r3_ramload` 不在此 manifest 内**，始终由 APK 自己内置并校验，
+因此 Git 更新不能替换可执行的 loader 或双显生成器。
+
+## 生成与发布
+
+只要 payload 本身已更新并推送，维护者只需刷新 manifest：
+
+```powershell
+python tools\update_manifest.py --update-id 20261230-abcdef0
+python tools\update_manifest.py --check
+git add update/manifest.json
+git commit -m "update: publish menu payload <id>"
+git push origin main
+```
+
+- `update_id` 为 `[A-Za-z0-9._-]{3,80}`，用于 App 私有载荷目录。
+- `payload_commit` 记录产出该 payload 的源提交（默认当前 HEAD）。
+- 若菜单版本字符串变化，生成时加 `--menu-version Vx.y`（默认 `V3.4`）。
+- `min_app_version_code` 必须不大于兼容的 Android App versionCode；2.0.0 为 16。
+- 每次更新必须使用新的 `update_id`；manifest 会固定三个文件的大小与 SHA-256。
+- jsDelivr 可能滞后于 GitHub raw；App 会先试 GitHub raw，再回退 jsDelivr。
+
+## App 侧校验与边界
+
+- HTTPS 固定为上述 Git 源，不接受 manifest 给出的任意下载地址。
+- manifest schema、字段、路径白名单、大小上限、SHA-256 全部校验。
+- 三个文件下载到 App 私有暂存目录并再次校验，随后检查 ARM ELF 类型，才原子切换。
+- 更新失败不会覆盖当前有效载荷；设置页可恢复 APK 内置载荷。
+- 这保证了传输与载荷完整性，但**没有独立于仓库的发布签名公钥**；信任根仍是该 GitHub 仓库。
+  GitHub 账号/仓库被攻破且 `main` 被改写时，App 无法靠离线公钥区分。
+- 更新只影响以后发起的注入；已注入的相机 RAM 不会由 App 改写。
+
+历史 manifest 说明：2026-12-29 的首个 manifest 对应 App 2.0.0 内置的同一套
+`1c1eeb23…` addon、`1723b6bb…` FL4、`263e6b77…` DMA；首次检查会显示“已是最新”。
