@@ -35,6 +35,7 @@ BINARY_MARKERS = (
     b"SDK_ASPECT43_STILLMGR=",
     b"SDK_ASPECT43_REVERT=",
     b"SDK_ASPECT43_CUR_ASP=",
+    b"SDK_ASPECT43_NOOP=",
 )
 
 
@@ -56,6 +57,10 @@ def main() -> int:
             fail("generated source lacks %s()" % function)
     if "invalidate_canvas_size_cache(" in text:
         fail("generated source still contains stale invalidate-only path")
+    if "if (g_aspect43_enabled == want)" not in text:
+        fail("generated source lacks the aspect43 already-in-state no-op guard")
+    if 'SDK_ASPECT43_NOOP=' not in text:
+        fail("generated source lacks the aspect43 no-op log marker")
     for name, expected in EXPECTED_CONSTANTS.items():
         if "#define " + name not in text:
             fail("missing generated constant " + name)

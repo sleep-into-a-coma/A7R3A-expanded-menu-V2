@@ -1,18 +1,82 @@
-发布状态：V2.20 为当前正式版，对应上游 v3.4 移植（WB_EXT / PTP RAW / aspect43 修复）；
-已发布产物与仍需真机验证的边界见 docs/PORT-V34-WIP.md（文件名保留历史）。
-同一 Release 另提供默认不安装的高风险可选固化包，见 docs/PERSIST-OPTIONAL.md。
+发布状态：V2.21 为当前正式版，仍为上游 v3.4 移植版（在 V2.20 基础上修复 FL4 健康门竞态与
+aspect43 启动崩溃，并实现 WB LPF 阻尼）；已发布产物与验证边界见 docs/PORT-V34-WIP.md
+（文件名保留历史）。同一 Release 另提供默认不安装的高风险可选固化包，见
+docs/PERSIST-OPTIONAL.md。
 
 A7R3A 拓展菜单
-版本：V2.20（2026-12-29，上游 v3.4 移植版）
+版本：V2.21（2026-12-29，上游 v3.4 移植版）
 项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
 性质：默认纯 RAM 注入（不写 Flash，拔电池即完全恢复）；另有单独的高风险可选固化包
 适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-29（V2.20）
+日期：2026-12-29（V2.21）
 独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
 作者：A7R3A port contributors
 许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
 
-V2.20（2026-12-29，上游 v3.4 移植版）—— 白平衡增强 / USB RAW 直出 / aspect43 JPEG 修复
+V2.21（2026-12-29，上游 v3.4 移植版）—— LPF 阻尼 / FL4 健康门竞态修复 / aspect43 启动守卫
+  一、版本定位与真机结果
+  - V2.21 仍为上游 v3.4 移植版，在 V2.20 的 addon 426be539… 与 FL4 1723b6bb… 基础上
+    修复两处真机启动问题，并把 WB LPF 阻尼档位编入 FL4。构建开关不变：
+    A7R3_FEAT_LIRO=0、A7R3_FEAT_WB_EXT=1、A7R3_FEAT_PTP_RAW=1。
+  - 2026-12-29 在本机 ILCE-7RM3A（fw 1.00）完成固化真冷启动，使用 addon 97c1bb31…
+    （2,275,612 B）与 FL4 6b6c7564…（50,944 B），SD 状态落盘为
+    STATE.BIN=OK slot=B seq=3，manifest digest f9dc683a1ee9bafb…。
+  - 启动日志：ARMED_RC=0、FL4_STEP=8、FL4_RC=0、FL4_AUX=1、TMPFS_RC=0；addon.log 有
+    SDK_LUT_ABI=0x2、SDK_WB_READY=0x1、SDK_ASPECT43_NOOP=0、SDK_CFG_LOAD=0x57、
+    SDK_INSTALL_COMPLETE，无 SDK_FAULT；同时记录 SDK_PTP_RAW=BURST15_OK、LIBS_READY、
+    SDK_KMOD_DMA=LOADED、HOOK_OK。用户真机复测通过。
+  二、两个根因与修复
+  - FL4 健康门竞态：WB 扩展启用后菜单每 500 ms 查询 FL4，会与 loader 在 grace 后的
+    ABI/STAT 健康重探争写锁，旧 FL4 返回 EBUSY 可使启动以 ARMED_RC=13 结束并留下
+    STATE=TRYING。新 FL4 让 ABI 探针直接返回常量、STAT 探针在锁忙时跳过本次诊断并
+    返回成功，其它控制保留写锁。
+  - aspect43 启动崩溃：旧 addon 在已有配置含 aspect43=0 时，开机应用配置阶段再次调用
+    a7r3_aspect43_set_enabled(0)，重复执行 refresh_mprctrl_still_mgr()，启动早期
+    SIGSEGV（ARMED_RC=12，SDK_FAULT=0xb）。修复为状态相同则 no-op 并记录
+    SDK_ASPECT43_NOOP=…；tools/check_aspect43_fix.py 增加源码守卫与二进制 NOOP 标记检查。
+  - 边界：本次真机日志只有 SDK_ASPECT43_NOOP=0，没有真正开启/关闭 4:3 的 SET=1 记录；
+    aspect43 的 4:3 运行时重建/3:2 回退路径仍未单独真机验证，JPEG 单独拍摄修复未单独复测。
+  三、WB LPF 阻尼
+  - FL4 钩子侧实现 LPF 阻尼 FAST/SLOW/VERY_SLOW/FREEZE，并通过状态接口反馈已应用档位；
+    关闭/STOCK 时复位，LOCK 冻结。LPF 功能已由用户真机复测通过；日志无法证明具体档位的
+    视觉差异，故不补写未记录的档位实测数值。
+  四、配套手机端
+  - A7R3A Injector 2.0.2（包名 com.a7r3a.otg，versionCode 18）：单 Activity 可折叠侧栏
+    + 底部 注入/监视/传输/设置 四页；设置可从 V2 update/manifest.json 更新
+    addon/FL4/DMA，支持可选 RAM LUT、经 SAF 写相机 SD 的 LUT/WAV、最新 RAW 帧本地
+    ARW2 预览与删除确认弹窗上键修复。
+  - 2.0.2 内置 addon 97c1bb31… 与 FL4 6b6c7564…（DMA、loader 不变），APK 1,486,030 B，
+    SHA-256 f9a84ad4e085cbdf3bb54fdea3d45fd1c45f06710e0a95423327f764e681670d，
+    沿用 2.0.1 的 debug 签名证书。2.0.0 及以上也可通过 Git 更新获得同一载荷。
+  - 手机端 UI、Git 更新、SAF 写入、RAM LUT、RAW 实际拉帧/预览未在本次固化测试中重新验收。
+  五、产物（完整校验见 dist/SHA256SUMS.txt 与 V2.21 Release）
+  - addon_lut.so 2,275,612 B，SHA-256
+    97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7
+  - a7r3_fl4_r3a.ko 50,944 B，SHA-256
+    6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32
+  - a7r3_dma.ko 10,512 B，SHA-256
+    263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d（不变）
+  - A7R3_PTP_Raw_GUI.exe 32,146,513 B，SHA-256
+    d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238（不变）
+  - 可选固化 ZIP：A7R3A-Persist-V2.21-Optional.zip 15,850,716 B，SHA-256
+    c1c9c781de0191cb89e55b5349e743cdc22b90503334cdfa78b6a52b40558f42。
+  六、已知限制与暂停项
+  - USB RAW 相机端激活日志已到 BURST15_OK/HOOK_OK；实际拍照后拉帧、实时监看、
+    手机预览与 PC 传输仍无成功验收记录。
+  - LIRO / 拍摄结果预览按用户要求暂停，未编入当前构建；其它 v3.4 增量未逐项验收。
+  - 仅适配 ILCE-7RM3A fw 1.00 / build 37161_01.2021032401。
+  七、可选固化（高风险、默认不安装）
+  - 默认一键注入与手机 APK 仍只做纯 RAM 注入。V2.21 Release 另附独立的
+    A7R3A-Persist-V2.21-Optional.zip（PC only）；只有用户主动解压并运行
+    “一键固化.cmd”才会把 ABI 2 持久 loader 写入相机内部 Flash。
+  - V2.21 的 97c1bb31… + 6b6c7564… 组合已按前述流程真冷启动通过；2026-12-28 的
+    d89bde13… 成功记录保留为历史。loader 仍为 ABI 2 变体，未改动。
+  - 固化会写 /etc/A7R3PRE.SO 与 /etc/ld.so.preload；干净相机的 WBI 快照需另行明确
+    授权，用官方 image_drop 接口处理。写错、兼容性失败、固件不匹配或中途断电可能
+    导致相机无法开机/变砖，严重时需服务模式或维修。完整警告、备份、停用与卸载步骤
+    见 V2.21 的 docs/PERSIST-OPTIONAL.md 及固化包内 docs/ONE-CLICK-PERSIST.md。
+
+V2.20（2026-12-29，上游 v3.4 移植版）—— 白平衡增强 / USB RAW 直出 / aspect43 JPEG 修复（历史发布记录，已被 V2.21 取代）
   一、上游与移植
   - 核心菜单与功能上游升级到 v3.4（tag v3.4，commit
     64902c8747856ae42a625230e4c238352fc3fff5），GPL-3.0；保留 V2.10（上游 v3.3）

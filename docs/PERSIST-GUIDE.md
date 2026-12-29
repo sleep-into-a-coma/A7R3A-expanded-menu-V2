@@ -1,9 +1,9 @@
-# A7R3A 可选固化指南（V2.20 / PC）
+# A7R3A 可选固化指南（V2.21 / PC）
 
 > 适用：**Sony ILCE-7RM3A（A7R3A），fw 1.00 / build `37161_01.2021032401`**  
 > 环境：Windows 10/11 64 位、Python 3.8+、管理员权限  
-> 配套菜单：**V2.20（上游 v3.4 移植版）**，可选固化包 `A7R3A-Persist-V2.20-Optional.zip`  
-> 最后更新：2026-12-29
+> 配套菜单：**V2.21（上游 v3.4 移植版）**，可选固化包 `A7R3A-Persist-V2.21-Optional.zip`  
+> 最后更新：2026-12-29（V2.21 真机冷启动验收完成）
 
 ## 0. 先看结论
 
@@ -15,83 +15,112 @@
 > 自动备份不能保证恢复所有故障。
 >
 > **如果你不接受这种风险，请不要继续执行任何固化命令。**
-> 直接用 V2.20 主 ZIP 的 `一键注入.cmd`，或 Android APK 2.0.1；两者都只做纯 RAM 注入，
+> 直接用 V2.21 主 ZIP 的 `一键注入.cmd`，或 Android APK 2.0.2；两者都只做纯 RAM 注入，
 > 不写 Flash，拔电池即恢复。
 
 | 你的需求 | 应使用 |
 |---|---|
 | 偶尔使用拓展菜单，愿意每次开机后重新注入 | **默认纯 RAM 一键注入**，不要固化 |
 | 希望每次冷启动自动出现拓展菜单，并已备份、能接受变砖风险 | 本指南的 PC 可选固化包 |
-| 只有手机、没有 Windows 电脑 | 只用 Android APK 2.0.1；**手机端不支持固化** |
+| 只有手机、没有 Windows 电脑 | 只用 Android APK 2.0.2；**手机端不支持固化** |
 | 相机不是 A7R3A，或固件不是 fw 1.00 | **停止**，不要使用本指南 |
 
-## 1. 先分清：已实测成功的是什么
+> 本指南的风险顺序、确认步骤与回滚原则参考了上游
+> [`feat-r3a固化` 的 ONE-CLICK-PERSIST.md](https://github.com/1219864497a-tech/A7R3A-expanded-menu/blob/feat-r3a%E5%9B%BA%E5%8C%96/docs/ONE-CLICK-PERSIST.md)。
+> 但上游默认包是 **ABI 3**；本指南、V2 菜单与持久包是 **ABI 2**。上游的产物版本、
+> 校验值、loader 行为与固件检查不能直接套用到本包，两套二进制不能混用。
 
-这段很重要，避免把历史成功误认为当前每个文件都已经验收。
+## 1. 已验证的范围与当前 V2.21 组合
+
+这段很重要，避免把历史成功或单项功能误解为所有功能都已验收。
 
 ### 已经实测成功的记录
 
-- 2026-12-28 在本机 ILCE-7RM3A 上完成过一次固化，并做了真冷启动验证。
-- 真冷启动后第 7 类“拓展菜单”出现；SD 状态为 `STATE.BIN=OK slot=A seq=1`。
-- 相机侧日志确认：`ARMED_RC=0`、`SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、
-  `SDK_WB_READY=0x1`。
-- **这次真机验证使用的插件是 `d89bde13…`，大小 2,265,592 B。**
+- **2026-12-28（历史）**：在本机 ILCE-7RM3A 上用较早的 `d89bde13…` 插件（2,265,592 B）
+  完成固化并真冷启动；第 7 类“拓展菜单”出现，`STATE.BIN=OK slot=A seq=1`，
+  `ARMED_RC=0`、`SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`。
+- **2026-12-29（当前 V2.21 组合，最新）**：用 addon `97c1bb31…`（2,275,612 B）+ FL4
+  `6b6c7564…`（50,944 B）完成真冷启动；SD 状态为 `STATE.BIN=OK slot=B seq=3`，
+  `ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、`FL4_AUX=1`、`TMPFS_RC=0`；
+  `addon.log` 有 `SDK_LUT_ABI=0x2`、`SDK_WB_READY=0x1`、`SDK_ASPECT43_NOOP=0`、
+  `SDK_CFG_LOAD=0x57`、`SDK_INSTALL_COMPLETE`、`SDK_PTP_RAW=BURST15_OK`、`LIBS_READY`、
+  `SDK_KMOD_DMA=LOADED`、`HOOK_OK`，无 `SDK_FAULT`。用户真机复测通过。完整日志证据见
+  固化包 `docs\REAL-DEVICE-RESULT-20261229.md`。
+- 本次 G: 槽 A 始终保留 2026-12-28 的 d89 + `1723b6bb…` 组合；B 槽先以新 FL4 + 旧 addon
+  `426be539…` 写 `seq=2` 发生启动崩溃，最终以 `seq=3` 写入完整 V2.21 组合后成功。失败现场
+  备份在制作机（含 `STATE.TRYING.ARMED13.bak`、`STATE.TRYING.FAULT12.bak`），不随发布包分发。
 
-### 当前 V2.20 包的状态
+### 当前 V2.21 可选包
 
-- 当前可选包内固定的插件是 V2.20 发布 addon
-  **`426be5390eefa211dda1ddf140c38dd84eae491570cca53600b10a3fe43ae8c6`**
-  （2,275,400 B），与 V2.20 `dist/addon_lut.so` 相同。
-- FL4 `1723b6bb…`、A7R3A DMA `263e6b77…`、ABI 2 loader 变体 `ffaabdd…`
-  与历史验证时保持同一套；包内 `SD_CARD` 槽 A 已按新 addon 重新生成。
-- **当前 V2.20 插件的固化组合尚未在真实相机上重新固化/冷启动验收。**
-  它只通过了离线校验，不是“已经真机验证”。历史成功证明的是固化方案和较早构建。
-- 本次打包没有写入任何真实相机、真实 SD 卡，也没有运行真实相机备份工具。
+- addon **`97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7`**
+  （2,275,612 B）：在 V2.20 `426be539…` 上加入 aspect43 启动守卫
+  （`local/modules/a7r3_aspect43.c`，状态一致时 no-op 并记录 `SDK_ASPECT43_NOOP=`）。
+- FL4 **`6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32`**
+  （50,944 B，两次独立构建一致）：
+  1. **WB LPF 阻尼实现**：在 A7R3A 的 WB aim 钩子内用 Q8 定点滤波实现
+     FAST / SLOW / VERY_SLOW / FREEZE；关闭阻尼或回到 STOCK 时复位，LOCK 路径保持冻结，
+     `QUERY` 返回实际的 `lpf_applied`。不依赖尚未定位的 A7R3 固件 LPF 系数表。
+  2. **健康门竞态修复**：`FD_ABI (0x7E5F)` 直接返回不可变常量 ABI 2；`FD_STAT (0x7E59)`
+     在写锁忙时跳过本次诊断并返回 0，不再让 loader 的健康重探得到 `EBUSY`。其它 FL4
+     控制仍使用原写锁，loader 与 `/etc` 均未改动。
+- DMA `263e6b77…`（10,512 B）与 ABI 2 loader 变体 `ffaabdd…`（225,952 B）保持不变；
+  SD 槽 A 母本已按 V2.21 addon/FL4 重新生成，清单见 `SD_CARD-SHA256SUMS.txt`。
 
-已完成的离线验证：86 项持久化/SD 布局/安全测试、独立解压后的同套测试、
-`--dry-run`、归档 CRC 与载荷 SHA-256 核对。它们不能替代真机冷启动。
+### 本次没有宣称的边界
+
+- 本次真机日志只有 `SDK_ASPECT43_NOOP=0`，**没有真正开启/关闭 4:3 的 `SET=1` 记录**；
+  aspect43 的 4:3 运行时重建/3:2 回退与 JPEG 单独拍摄修复尚未单独真机复测。
+- LPF 阻尼已由用户真机复测通过，但日志不记录各档位的视觉差异，不能据此补写具体档位数值。
+- PTP RAW 日志到 `BURST15_OK`/`HOOK_OK`，实际拍照后拉帧、手机预览与 PC 传输仍无成功验收记录。
+- 手机 2.0.2 的 UI、Git 更新、SAF 资源写入、RAM LUT 与拍照→拉帧→显示本轮未重新真机验收。
+- V2.21 包已完成 86 项持久化/SD 布局/安全测试、独立解压后的同套测试、`--dry-run`、
+  归档 CRC 与载荷 SHA-256 核对。这些不能替代后续功能验收。
 
 ## 2. 获取、版本与校验
 
 ### 文件位置
 
-从 [V2.20 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)
+从 [V2.21 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.21)
 单独下载以下两个文件：
 
-- `A7R3A-Persist-V2.20-Optional.zip`
-- `A7R3A-Persist-V2.20-Optional-SHA256SUMS.txt`
+- `A7R3A-Persist-V2.21-Optional.zip`
+- `A7R3A-Persist-V2.21-Optional-SHA256SUMS.txt`
 
 文件信息：
 
 | 项 | 值 |
 |---|---|
-| 可选固化 ZIP 大小 | 15,842,146 B |
-| 可选固化 ZIP SHA-256 | `56025460b4fe8e91de40a806231136c9b4fb0b38215a4836e4ad6e42c30caa02` |
-| 内置菜单 addon | `426be5390eefa211dda1ddf140c38dd84e491570cca53600b10a3fe43ae8c6`（2,275,400 B） |
-| 内置 WB FL4 | `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e`（50,192 B） |
+| 可选固化 ZIP 大小 | 15,850,716 B |
+| 可选固化 ZIP SHA-256 | `c1c9c781de0191cb89e55b5349e743cdc22b90503334cdfa78b6a52b40558f42` |
+| 内置菜单 addon | `97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7`（2,275,612 B） |
+| 内置 WB FL4 | `6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32`（50,944 B） |
 | 内置 A7R3A DMA | `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`（10,512 B） |
 | ABI 2 loader 变体 | `ffaabddac0bdc663e4a326c7e6858d3e461fdc38242db5355517840500ea8741`（225,952 B） |
 
 > FL4 与 DMA 的完整校验值以包内 `prebuilt\oneclick-v2-a7r3a-20261228\SHA256SUMS.txt`、
 > `SD_CARD-SHA256SUMS.txt` 和 `V2-BUNDLE-SHA256SUMS.txt` 为准。
-> 目录名中的 `20261228` 是历史命名，当前内容已更新为 V2.20 产物。
+> 目录名中的 `20261228` 是历史命名，当前内容已更新为 V2.21 产物（addon `97c1bb31…`、
+> FL4 `6b6c7564…`）。
 
 ### 校验下载
 
 在下载目录打开 PowerShell，执行：
 
 ```powershell
-Get-FileHash .\A7R3A-Persist-V2.20-Optional.zip -Algorithm SHA256
-Get-Content .\A7R3A-Persist-V2.20-Optional-SHA256SUMS.txt
+Get-FileHash .\A7R3A-Persist-V2.21-Optional.zip -Algorithm SHA256
+Get-Content .\A7R3A-Persist-V2.21-Optional-SHA256SUMS.txt
 ```
 
 PowerShell 输出的哈希应与校验文件及上表的
-`56025460b4fe8e91de40a806231136c9b4fb0b38215a4836e4ad6e42c30caa02` 完全一致
+`c1c9c781de0191cb89e55b5349e743cdc22b90503334cdfa78b6a52b40558f42` 完全一致
 （大小写不敏感）。**不一致就不要解压运行。**
 
 ### 不要混用的包
 
 - 本包固定要求 V2 的 **ABI 2** loader/FL4；上游默认 ABI 3 固化包不能与本包混用。
+- 上游 [参考指南](https://github.com/1219864497a-tech/A7R3A-expanded-menu/blob/feat-r3a%E5%9B%BA%E5%8C%96/docs/ONE-CLICK-PERSIST.md)
+  与上游默认包的 ABI 3 产物只可用于理解流程和风险顺序，不能把其中的版本号、产物哈希或
+  loader 判定套用到本包，更不能把两边的槽文件混装。
 - 不要使用 A7R3（不带 A）的偏移、内核模块或固化工具。
 - 不要把本包的 `SD_CARD` 文件配给其它 loader，也不要用其它一键固化包升级本包。
 - 可选包是 PC-only；手机 APK 不会调用它，也没有写 Flash 的入口。
@@ -177,6 +206,9 @@ python -u host\win_usb_driver.py restore
    即将写入 `/etc/A7R3PRE.SO` 和 `/etc/ld.so.preload`，写错/断电仍可能变砖。
    只有输入大写 **`YES`** 才会改 Flash。脚本用 `.NEW` 临时文件校验后改名，并保留旧版
    `/etc/A7R3PRE.PREV` 供后续恢复。
+   写入前也会检查 `/etc` 剩余空间；A7R3A 的 BusyBox 没有 `df` applet，脚本会自动跳过
+   数值预检，**这不是失败**。真正的保护是 `.NEW` 写入校验通过后才改名，空间不足或校验失败
+   时活动 loader 尚未被替换。
 
 8. **看到“一键固化成功”后准备冷启动**  
    按屏幕提示操作：关闭相机 → 拔 USB 线 → 拔电池至少 10 秒再装回（必须真正断电冷启动，
@@ -194,11 +226,37 @@ python -u host\win_usb_driver.py restore
 > 脚本重复运行有幂等/防冲突逻辑，但**不要**为了“试试看”在同一个开机周期反复刷写或
 > 更换 ABI 包。每次升级后都按完整冷启动流程确认，保留旧槽和备份。
 
+### 4.1 一键脚本判定速查
+
+**SD 卡 `A7R3EXT\PERSIST`**
+
+| 现场 | 一键脚本动作 | 说明 |
+|---|---|---|
+| 空布局 | 写槽 A `seq=1` | 需要输入 `YES` |
+| 已是本包同一载荷 | `ready`，跳过写入 | 连 DMA 也不会重复写 |
+| `STATE=OK`，载荷不同 | 保留活动槽与 `STATE.BIN`，新包写另一槽更高 `seq` | 旧槽是回滚保险 |
+| 另一槽有同包、更高 `seq`、尚未冷启动验证 | 识别为待验证，不重复写 | 等待冷启动 |
+| 另一槽有待验证但与本次包不同的内容 | 拒绝 | 不覆盖未验证槽 |
+| 有有效旧槽但没有 `STATE`，且内容不同 | 拒绝 | 见 6.3 的受控恢复流程 |
+| `STATE=TRYING`、`STATE` 损坏、清单/载荷损坏 | 拒绝 | 不要用 `--force` 绕过 |
+| 存在 `DISABLE` | 视为用户要重新启用，仅删除该标记 | 这是写 SD 的动作 |
+
+**相机 `/etc`**
+
+| 现场 | 一键脚本动作 | 是否写 Flash |
+|---|---|---|
+| loader 是本包版本且 `ld.so.preload` 正确 | 已安装，结束 | 否 |
+| 两个文件都缺失 | 首次安装：备份后写入 | 是 |
+| 已知旧版 loader 且 preload 指向保留路径 | 升级：旧版另存 `.PREV` 后替换 | 是 |
+| loader 正确但 preload 缺失/为空 | 只修复 preload | 是 |
+| preload 指向保留路径但 loader 缺失 | 重传并修复 loader | 是 |
+| preload 含未知内容，或关键文件不是普通文件 | 拒绝 | 否 |
+
 ## 5. 冷启动后怎么确认成功
 
 ### 5.1 菜单验证
 
-`MENU` 第 7 个大类出现“拓展菜单”即成功；进入确认能看到 V2.20 的功能页面即可。
+`MENU` 第 7 个大类出现“拓展菜单”即成功；进入确认能看到 V2.21 的功能页面即可。
 请同时检查前一小节提到的 `STATE.BIN=OK`（下面）。
 
 ### 5.2 SD 状态验证
@@ -211,10 +269,12 @@ python -B persist\persist_sd_layout.py show --sd X:\A7R3EXT\PERSIST
 
 把 `X:` 换成实际卡符。成功冷启动后应看到有效槽和 `OK` 状态；首次安装时通常为
 `slot=A, seq=1`，从旧版升级时新的非活动槽需要一次成功冷启动验证后才会转正。
+2026-12-29 在已有旧槽 A 的 G: 上升级到 B `seq=3`，成功冷启动后状态为
+`OK slot=B seq=3`。
 
 ### 5.3 相机只读日志（可选）
 
-历史成功日志包含以下标记：
+成功日志包含以下标记（2026-12-29 V2.21 现场已核对）：
 
 ```text
 ARMED_RC=0
@@ -223,8 +283,34 @@ SDK_WB_READY=0x1
 SDK_INSTALL_COMPLETE
 ```
 
-这些是历史 `d89bde13…` 构建的证据，不是当前 V2.20 `426be539…` 组合已经实测的证明。
-如果当前组合未出现菜单，按下一节停止并排查；不要靠反复删文件重试。
+进一步应同时看到：
+
+- `ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`；`FL4_AUX=1` 表示 FL4 已出现在模块列表。
+- `/tmp_bt/addon.log` 中有 `SDK_LUT_ABI=0x2`、`SDK_WB_READY=0x1`、`SDK_INSTALL_COMPLETE`，
+  且无 `SDK_FAULT`；若配置含 `aspect43=0`，V2.21 还应出现 `SDK_ASPECT43_NOOP=0`。
+- 相机写入的 SD `STATE.BIN` 指向本次冷启动选中的槽，状态为 `OK`。
+
+2026-12-29 实测还记录了 `SDK_CFG_LOAD=0x57`、`SDK_PTP_RAW=BURST15_OK`、`LIBS_READY`、
+`SDK_KMOD_DMA=LOADED`、`HOOK_OK`。如果未出现菜单或日志不符合上面的条件，按下一节停止并
+排查；不要靠反复删文件重试。
+
+### 5.4 结果码速查
+
+`/tmp_bt/a7r3_persist_smoke_result.txt` 的 `ARMED_RC=` 是 ABI 2 持久 loader 的启动结果码：
+
+| ARMED_RC | 含义 | 处理 |
+|---:|---|---|
+| 0 | 启动与健康检查通过 | 检查菜单和 `STATE=OK` |
+| 1 | `DISABLE` 旁路，未加载插件/FL4 | 删除 `DISABLE` 后冷启动 |
+| 5 | 没有可用槽（未找到有效清单/载荷） | 检查选卡和槽文件，见 6.2 |
+| 6 | 上次启动留下 `STATE=TRYING`，本次拒绝重试 | **不是新的加载失败**；按 6.3 处理 |
+| 10 / 11 / 12 | 分别在 FL4、插件 dlopen、grace 阶段失败 | 保留日志，不要删槽重试 |
+| 13 | grace 后的健康检查失败（FAIL_HEALTH） | 2026-12-29 旧 FL4 失败现场见 6.3；V2.21 已修复 |
+| 16 | `/tmp_bt` tmpfs 准备失败 | 保留现场，不要继续写 |
+
+`FL4_STEP=8` 表示 FL4 的 SHA、`init_module`、模块列表、ABI 与 STAT 初始探针全部通过。
+例如 2026-12-29 早期失败现场同时有 `FL4_STEP=8`、健康日志、`ARMED_RC=13`，说明失败发生在
+FL4 加载完成之后、健康检查再次探 FL4/读日志的环节，而不是“FL4 没加载”。
 
 ## 6. 没出现菜单 / 常见问题
 
@@ -272,12 +358,81 @@ python -u host\oneclick_persist_a7r3a.py --sd G:\ --yes
 
 `--sd` 与 `--all-sd` 互斥；`--yes` 只适合已读懂说明并确认目标的高级用户。
 
+**活动卡不等于配置卡**：测试机上 loader 最终选择 G:，但菜单读取的
+`F:\A7R3EXT\CONFIG.CFG` 中启用了 `wb.mode=1`、`wb.takeover=1`、`wb.lock=2`、
+`wb.damp=0`；启动日志中的 `SDK_CFG_LOAD=0x56` 与配置已被应用相符。也就是说，
+**只看 loader 选中的卡的 `PERSIST` 目录没有 `CONFIG.CFG`，不能推断 WB 扩展未启用。**
+排查 6.3 的健康门问题或 WB 行为时，要同时检查相机当前可见的每一张 SD 卡上的
+`A7R3EXT\CONFIG.CFG`。
+
 ### 6.3 `STATE.BIN` 停在 `TRYING` 或槽验证失败
 
-- 不要继续写新槽或删除现有文件；先保留整个 `A7R3EXT\PERSIST` 目录。
-- 在 SD 的 `A7R3EXT\PERSIST\` 建空文件 `DISABLE`，让下次冷启动先进入原厂流程，
-  再按包内 `docs\ONE-CLICK-PERSIST.md` 的只读诊断与恢复步骤处理。
-- 失败槽可能是更高序号；盲目 `recover --force` 可能覆盖旧健康记录。没有明确证据前不要做。
+**先停手**，不要连续拔电池硬试、不要格式化 SD、不要删除槽清单或手工删 `STATE.BIN`，
+也不要 `recover --force`。`TRYING` 表示上次启动在写入 `OK` 前结束；下一次启动 loader
+会按策略拒绝加载（`ARMED_RC=6`），不会自动重试同一版本。此时相机可以按原厂方式启动，
+只是不会自动加载扩展菜单。想先稳定进入原厂流程，可在 `A7R3EXT\PERSIST\` 放空文件
+`DISABLE` 再冷启动；这会中止自动加载，但不会修复槽或 `STATE`。
+
+**第 1 步：保存现场与备份。** 正常关机后，把整张 SD 的
+`X:\A7R3EXT\PERSIST`（包括 `STATE.BIN`、A/B 两个槽的全部文件）复制到电脑上的独立备份位置；
+同时保留解压包里的 `build\oneclick-backup-*`。读取并保存 `/tmp_bt/a7r3_persist_smoke_result.txt`、
+`/tmp_bt/addon.log` 和槽状态后，再继续。不要把日志或 `STATE.BIN` 覆盖掉。
+
+**第 2 步：判断是否为已知启动问题。** 2026-12-29 先后出现过两种失败：
+
+- **FL4 健康门竞态（旧 FL4 `1723b6bb…`）**：loader 完整无误（225,952 B，MD5
+  `01a4f0f9a40ba598547613be3d0a957f`），`ARMED_RC=13`（FAIL_HEALTH）、`FL4_STEP=8`、
+  `FL4_RC=0`、`FL4_AUX=1`、`TMPFS_RC=0`；`addon.log` 有 `SDK_LUT_ABI=0x2` 和
+  `SDK_INSTALL_COMPLETE`，没有 `SDK_FAULT`；另一张卡上的 `CONFIG.CFG` 启用了 WB 扩展，
+  菜单每 500 ms 查询 FL4，旧 FL4 的写钩子遇到并发写直接返回 `EBUSY`，loader 随后的健康
+  重探因此失败。V2.21 FL4 `6b6c7564…` 让 ABI 探针直接返回常量、STAT 探针在锁忙时返回成功
+  （跳过本次诊断），并在 WB 钩子内实现 LPF 阻尼。
+- **aspect43 启动崩溃（旧 addon `426be539…`）**：配置含 `aspect43=0` 时，启动应用配置阶段
+  重复执行关闭路径，`SDK_FAULT=0xb`（SIGSEGV）、`ARMED_RC=12`（FAIL_GRACE），失败在
+  健康门之前。V2.21 addon `97c1bb31…` 在目标状态与当前一致时直接返回并记录
+  `SDK_ASPECT43_NOOP=…`。
+
+两种现象都说明 loader 与固件没有损坏；V2.21 可选包已同时包含两项修复。请使用完整
+V2.21 包，不要自行混用其它 FL4 或 ABI 3 文件；旧 V2.20 包仍带上述风险。
+
+**第 3 步：先写入更高序号的修复槽，再执行 `recover`。** 只有在拿到同一份已校验、
+ABI 2 的 V2.21（或更新）修复包后，才按下列受控流程处理。以下示例假设失败槽是 A `seq=1`、修复包来自
+新解压目录 `D:\A7R3A-Persist-new`；若失败槽不同，必须写另一槽并使用严格更高的 `seq`：
+
+```powershell
+$sd = 'X:\A7R3EXT\PERSIST'
+Copy-Item -Recurse $sd "E:\A7R3A-Backup\PERSIST-$(Get-Date -Format yyyyMMdd-HHmmss)"
+python -B persist\persist_sd_layout.py show --sd $sd
+Copy-Item "$sd\STATE.BIN" "$sd\STATE.TRYING.bak" -ErrorAction SilentlyContinue
+
+# 只写另一槽，不要把新载荷覆盖到失败的 A 槽
+python -B persist\persist_sd_layout.py install --sd $sd --slot B --seq 2 `
+  --plugin 'D:\A7R3A-Persist-new\prebuilt\oneclick-v2-a7r3a-20261228\addon_lut.so' `
+  --fl4    'D:\A7R3A-Persist-new\prebuilt\oneclick-v2-a7r3a-20261228\a7r3_fl4_r3a.ko'
+python -B persist\persist_sd_layout.py show --sd $sd
+python -B persist\persist_sd_layout.py recover --sd $sd
+```
+
+- 成功写入 B 后，`show` 应显示 A 旧槽未变、B 新槽有效且 `seq` 更高，`STATE` 暂时仍是
+  `TRYING slot=A`。`install` 不会改 A 槽或 `STATE.BIN`；B 槽为空时不要加 `--force`。
+- 只有在 B 已成为最高有效槽后，`recover` 才会删除 `STATE.BIN`，并报告 clean-boot winner
+  是 B。**如果 `recover` 拒绝（原失败的 A 仍是最高有效槽），这是正确的保护；不要加
+  `--force`，也不要手工删除 `STATE.BIN`**，应先把有效、更高序号的修复槽准备好。
+- 不要试图用一键脚本替代这一特殊恢复：一键脚本对 `TRYING` 会直接拒绝；即使手工删了
+  `STATE`，只保留旧 A 槽且新包不同，它也会因“有效旧槽无 STATE 且载荷不同”而拒绝。
+  正常 `STATE=OK` 时的 A/B 更新才使用一键流程；本流程是操作手册 5.1 的受控扩展。
+- 2026-12-29 已在真实 G: 上分两步完成受控流程：先以 B 槽 `seq=2` 写入 `426be539…` 菜单与
+  `6b6c7564…` FL4，原 A 槽和 `STATE.BIN` 在写入后逐字节未变，随后 `recover` 才删除
+  `STATE.BIN`。该 B `seq=2` 因旧 addon 的 aspect43 启动崩溃失败后，保留该现场并以
+  **B `seq=3`** 写入带守卫 addon `97c1bb31…` + FL4 `6b6c7564…`；再次 `recover` 后冷启动成功。
+  G: 保留 `STATE.TRYING.ARMED13.bak` 与 `STATE.TRYING.FAULT12.bak`。完整备份在操作前已核对。
+  **一次失败的槽不能原地覆盖为同序号；必须继续写更高 `seq` 或换另一槽。**
+
+**第 4 步：冷启动验收。** 关机、拔 USB、拔电池至少 10 秒，再按第 5 节检查。成功标准是
+`ARMED_RC=0`、`STATE.BIN=OK` 指向修复槽、日志有 ABI 2 与 `SDK_INSTALL_COMPLETE`、无
+`SDK_FAULT`；若配置含 `aspect43=0`，还应有 `SDK_ASPECT43_NOOP=0`。V2.21 本次为
+`STATE.BIN=OK slot=B seq=3`，已验收通过。若仍失败，保留新槽、旧槽和全部日志，不要继续
+删状态或换文件硬试。
 
 ### 6.4 USB 驱动/退出码异常
 
@@ -291,6 +446,13 @@ python -u host\oneclick_persist_a7r3a.py --sd G:\ --yes
 - 如果相机停在 `0x0336` 服务模式且无驱动绑定，不要反复重试；按包内指南执行还原，必要时
   拔 USB、关机、拔电池 10 秒后开机回到正常大容量存储（A7R3A 的 USB MSC 设备 ID 为
   `054C:0D99`，PC Remote 模式为 `054C:0D9B`；以系统实际显示为准）。
+- 首次在全新的 Windows 上运行时，若 `pnputil` 安装随包临时驱动报证书错误
+  `0x800B0109`（`2148204809`），按包内说明先用随包 Zadig 2.8 手动执行一次
+  Replace Driver，让系统信任随包驱动证书，再回到一键流程；不要改用来源不明的驱动。
+- 若提示“驱动已绑定，但 libusb 打不开 … Access denied”，可能是同一进程里残留的旧
+  libusb 上下文缓存。关闭脚本、还原驱动后用全新进程重试，不要在同一进程里反复重装。
+- 等待 Service Mode 时若相机枚举成 `054C:0994`，这是休眠/充电 HID 节点，不是相机损坏；
+  应终止等待、还原驱动、拔 USB，关机重新上电后再试。
 - 若显示“未知 preload/关键文件非普通文件/挂载异常”，这是脚本的 fail-closed 保护，
   **不要**手工删除 `/etc/ld.so.preload` 或强行改名绕过。
 
@@ -348,7 +510,10 @@ python -u host\oneclick_persist_a7r3a.py --uninstall
   或验证失败后急着覆盖。
 - 当前脚本采用 A/B 槽：已有活动槽时会把新包写到另一槽，旧槽和 `STATE.BIN` 先保留作为
   回滚保险；新槽由下一次冷启动验证。
-- 不要复制其它 ABI/其它版本的文件来“修复”槽；不要盲目删除清单。具体恢复以包内指南为准。
+- 不要复制其它 ABI/其它版本的文件来“修复”槽；不要盲目删除清单。`recover --force` 不是
+  修复手段，尤其不能在原 `TRYING` 槽仍是最高有效槽时使用。具体恢复以 6.3 和包内指南为准。
+- 若需要回滚到旧版本，loader 与 SD 槽必须配套恢复（或使用 `--uninstall` 回到原厂启动），
+  不能只恢复其中一边；恢复前仍先做完整备份。
 
 ## 8. 以后怎样升级
 
@@ -356,11 +521,14 @@ python -u host\oneclick_persist_a7r3a.py --uninstall
    你想要的 V2 ABI 2 组合。不要把本包替换成上游 ABI 3 包。
 2. 保持相机供电，解压到新目录，完整阅读新包 README/指南。
 3. 重复第 4 节流程：SD 使用另一槽和更高 seq，保留活动槽与 `STATE.BIN`；相机 `/etc`
-   写前再次备份。
+   写前再次备份。若新包沿用同一个 ABI 2 loader，脚本检测到同版后不会写 `/etc`，只更新 SD；
+   只有 loader 升级或修复时才会真正再写 Flash。
 4. 冷启动验证成功后，loader 才会把新槽记为 `OK`。如果新槽失败，保留旧槽和现场。
 
-**本次当前 V2.20 `426be539…` 组合尚未真机测试**；升级也不是“已验收”的自动保证，
-请自己保留可恢复的旧槽、loader 备份和供电条件。
+**当前 V2.21 包是 `97c1bb31…` + `6b6c7564…`**，该组合已在 2026-12-29 完成真冷启动验收；
+2026-12-28 的 `d89bde13…` 及 V2.20 的 `426be539…` + `1723b6bb…` 均为历史组合。升级不是
+“以后每个版本自动保证”的替代品；请保留可恢复的旧槽、loader 备份和供电条件，核对新包
+哈希与验证记录后再更新，并继续遵守 A/B 槽与 `STATE=TRYING` 的恢复规则。
 
 ## 9. 高级参数速查
 
@@ -402,19 +570,25 @@ python -u host\oneclick_persist_a7r3a.py --uninstall
 - [ ] 已核对可选 ZIP 的 SHA-256，且在本地解压目录运行。
 - [ ] 相机是 A7R3A fw 1.00，供电稳定，USB 直连。
 - [ ] 已阅读并理解 `AGREE`/`YES` 的警告，已保留 `build\oneclick-backup-*`。
-- [ ] 已理解当前 V2.20 `426be539…` 固化组合尚未真机验证；历史成功仅针对
-  `d89bde13…`。
+- [ ] 已核对 V2.21 包为 addon `97c1bb31…` + FL4 `6b6c7564…`，并理解该组合已通过
+  2026-12-29 真冷启动；历史 `d89bde13…` 与 V2.20 组合不等于当前包。
+- [ ] 已理解 aspect43 的 4:3 运行时切换/JPEG 单独拍摄、PTP RAW 实际拉帧/预览与手机端
+  多层功能仍未在本次验收中宣称通过。
 - [ ] 已知道怎样用 `DISABLE` 临时停用、用 `--restore-prev`/`--uninstall` 回滚，
-  以及失败时不要反复断电/删槽。
+  以及失败时不要反复断电/删槽；`TRYING` 时知道要先备份、用更高序号修复槽，再由
+  `recover` 在安全条件下清除状态，不自行加 `--force`。
 
 ## 12. 参考
 
-- [V2.20 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.20)
-- [V2.20 README](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/README.md)
+- [V2.21 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.21)
+- [V2.21 README](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/README.md)
 - [风险与验证摘要 PERSIST-OPTIONAL.md](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/docs/PERSIST-OPTIONAL.md)
-- [V2.20 移植与验证边界](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/docs/PORT-V34-WIP.md)
-- 包内详细指南：`docs\ONE-CLICK-PERSIST.md`；历史实机证据：
-  `docs\REAL-DEVICE-RESULT-20261228.md`；许可与来源：`README.md`、`LICENSE-V2.md`、
+- [V2.21 移植与验证边界](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/docs/PORT-V34-WIP.md)
+- [上游固化参考（`feat-r3a固化`，ABI 3；仅流程参考）](https://github.com/1219864497a-tech/A7R3A-expanded-menu/blob/feat-r3a%E5%9B%BA%E5%8C%96/docs/ONE-CLICK-PERSIST.md)
+- 包内详细指南：`docs\ONE-CLICK-PERSIST.md`；实机操作与恢复手册：
+  `docs\A7R3A-PERSIST-OPERATIONS.md`；历史实机证据：
+  `docs\REAL-DEVICE-RESULT-20261228.md`；当前实机证据：
+  `docs\REAL-DEVICE-RESULT-20261229.md`；许可与来源：`README.md`、`LICENSE-V2.md`、
   `NOTICE-V2.md`、`V2-BUNDLE-SHA256SUMS.txt`。
 
 > 本指南只是操作说明，不构成对相机不损坏、数据不丢失或特定固件兼容性的保证。

@@ -2167,6 +2167,7 @@ static long aspect43_control(unsigned long cmd)
 #define A7R3A_WB_AIM_VA      0x63AF9424u
 #define A7R3A_WB_STRBPRE_VA  0x63D8E9CAu
 
+extern void a7r3_wb_lpf_reset(void);
 extern void a7r3_wb_aim_entry(void);
 extern void a7r3_wb_strbpre_entry(void);
 extern volatile A7r3WbConfig a7r3_wb_cfg;
@@ -2182,6 +2183,7 @@ extern volatile uint16_t a7r3_wb_obs_strb_b;
 extern volatile uint8_t  a7r3_wb_obs_strb_amb;
 
 static volatile int wb_hooks_state = -1;
+static int wb_lpf_applied;
 static unsigned char wb_aim_patch[14];
 static unsigned char wb_strbpre_patch[14];
 static int wb_patches_ready;
@@ -2286,7 +2288,7 @@ static long wb_control(const void *buf, unsigned long count)
         st.obs_strb_r = a7r3_wb_obs_strb_r;
         st.obs_strb_b = a7r3_wb_obs_strb_b;
         st.obs_strb_amb = a7r3_wb_obs_strb_amb;
-        st.lpf_applied = 0u;
+        st.lpf_applied = (uint8_t)wb_lpf_applied;
         st.reserved = 0u;
         if (buf != 0) {
             unsigned long (*fn_ctu)(void *, const void *, unsigned long) =
@@ -2303,6 +2305,8 @@ static long wb_control(const void *buf, unsigned long count)
             return -1L;
         a7r3_wb_cfg.flags = 0u;
         a7r3_wb_lock_latched = 0u;
+        wb_lpf_applied = 0;
+        a7r3_wb_lpf_reset();
         return (long)wb_set_hooked(0);
     }
     if (count == A7R3_WB_CMD_SET) {
@@ -2340,9 +2344,22 @@ static long wb_control(const void *buf, unsigned long count)
         a7r3_wb_cfg.flags = cfg.flags;
         if (!(cfg.flags & A7R3_WB_FLAG_LOCK))
             a7r3_wb_lock_latched = 0u;
-        /* LPF damping is not wired on A7R3A yet; core WB remains active. */
-        if (!(cfg.flags & A7R3_WB_FLAG_ENABLE) && wb_probe_live() == 1)
+        /* Damping is applied by the verified A7R3A WB aim hook rather than by
+         * patching an A7R3-only firmware coefficient table. */
+        if ((cfg.flags & A7R3_WB_FLAG_LPF_SET) &&
+            cfg.lpf_mode >= A7R3_WB_LPF_FAST &&
+            cfg.lpf_mode <= A7R3_WB_LPF_FREEZE &&
+            (cfg.flags & A7R3_WB_FLAG_ENABLE)) {
+            wb_lpf_applied = 1;
+        } else {
+            wb_lpf_applied = 0;
+            a7r3_wb_lpf_reset();
+        }
+        if (!(cfg.flags & A7R3_WB_FLAG_ENABLE) && wb_probe_live() == 1) {
+            wb_lpf_applied = 0;
+            a7r3_wb_lpf_reset();
             (void)wb_set_hooked(0);
+        }
         return 0L;
     }
     return -22L;
@@ -2470,6 +2487,24 @@ static long control(unsigned int fd, const void *buf, unsigned long count)
 long fl4_write_hook(unsigned int fd, const void *buf, unsigned long count)
 {
     long result;
+
+    /* The persistent loader verifies health by issuing one zero-length write
+     * to FD_ABI and one to FD_STAT.  The menu's WB extension polls FL4 every
+     * 500 ms; try_lock_writer() is deliberately non-blocking, so a probe that
+     * lands during a menu write used to return -EBUSY.  The loader treats
+     * that as a failed boot and leaves STATE=TRYING.  ABI is an immutable
+     * constant and STAT is diagnostic, so neither probe may fail because of
+     * writer contention. */
+    if (fd == A7R3_LUT_FD_ABI)
+        return (long)A7R3_FL4_ABI_VERSION;
+    if (fd == A7R3_LUT_FD_STAT) {
+        if (!try_lock_writer())
+            return 0L; /* busy: skip one diagnostic dump, do not fail health */
+        result = control(fd, buf, count);
+        dmb_ish();
+        load_busy = 0u;
+        return result;
+    }
 
     if (fd < A7R3_LUT_FD_SEL ||
         (fd > A7R3_LUT_FD_STAPLE && fd != A7R3_LUT_FD_ABI &&

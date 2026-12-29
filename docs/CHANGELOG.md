@@ -5,7 +5,54 @@
 
 ---
 
-## 2026-12-29：V2.20 Release 追加 PC 可选固化包（高风险，默认不安装）
+## V2.21（2026-12-29，上游 v3.4 移植版）
+
+**LPF 阻尼完成；修复 FL4 健康门竞态与 aspect43 启动崩溃；固化真冷启动与手机 APK 2.0.2**
+
+- **版本定位**：仍为上游 v3.4 移植版（tag `v3.4`，commit
+  `64902c8747856ae42a625230e4c238352fc3fff5`），在 V2.20 基础上修复两处真机启动问题并
+  完成 WB LPF 阻尼；构建开关仍为 `A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
+  `A7R3_FEAT_PTP_RAW=1`。不回退或改写上游版本声明。
+- **真机结果（2026-12-29，ILCE-7RM3A fw 1.00）**：addon `97c1bb31…` + FL4 `6b6c7564…`
+  完成固化真冷启动，`STATE.BIN=OK slot=B seq=3`、`ARMED_RC=0`、`FL4_STEP=8`、`FL4_RC=0`、
+  `FL4_AUX=1`、`TMPFS_RC=0`；`addon.log` 有 `SDK_LUT_ABI=0x2`、`SDK_WB_READY=0x1`、
+  `SDK_ASPECT43_NOOP=0`、`SDK_CFG_LOAD=0x57`、`SDK_INSTALL_COMPLETE`、
+  `SDK_PTP_RAW=BURST15_OK`、`LIBS_READY`、`SDK_KMOD_DMA=LOADED`、`HOOK_OK`，无
+  `SDK_FAULT`。用户真机复测通过。
+- **FL4 健康门竞态修复**：旧 FL4 `1723b6bb…` 在 WB 扩展启用、菜单每 500 ms 查询 FL4 时，
+  可能与 loader grace 后的 ABI/STAT 健康重探争写锁并返回 `EBUSY`，使本次启动以
+  `ARMED_RC=13`（FAIL_HEALTH）结束并留下 `STATE=TRYING`。新 FL4 让 ABI 探针直接返回不可变
+  常量、STAT 探针在锁忙时跳过本次诊断并返回成功，其它控制仍使用写锁。
+- **aspect43 启动守卫**：旧 addon `426be539…` 在已有配置含 `aspect43=0` 时，启动应用配置
+  阶段重复调用关闭路径 `refresh_mprctrl_still_mgr()`，在 still-data 表就绪前 SIGSEGV
+  （`ARMED_RC=12`、`SDK_FAULT=0xb`、PC `0x4049714`）。`local/modules/a7r3_aspect43.c` 加入
+  目标状态与当前一致时 no-op 的守卫并记录 `SDK_ASPECT43_NOOP=…`；
+  `tools/check_aspect43_fix.py` 增加守卫源码与二进制 NOOP 标记检查。
+- **WB LPF 阻尼**：FL4 钩子侧实现 FAST/SLOW/VERY_SLOW/FREEZE，关闭/STOCK 时复位，
+  LOCK 冻结；`wb_lpf_applied` 反馈已应用档位。用户真机复测通过；日志无法证明各档位的
+  视觉差异，本记录不补写未记录的档位实测数值。
+- **发布产物**：addon `dist/addon_lut.so` 2,275,612 B，SHA-256
+  `97c1bb313af6ff8774ef59bdf0fa7cc29cad1f781ed057129c5e21783b9179b7`；
+  FL4 `dist/a7r3_fl4_r3a.ko` 与 `prebuilt/a7r3_fl4_r3a.ko` 50,944 B，SHA-256
+  `6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32`；
+  DMA `263e6b77…`、PC GUI `d62602a7…` 与 ABI 2 loader 不变。`dist/SHA256SUMS.txt`
+  已同步（`pc_ptp_raw.py`/`arw_dng.py` 仍按 LF blob 记录）。
+- **手机 APK 2.0.2**：versionCode 18，内置 addon `97c1bb31…` 与 FL4 `6b6c7564…`，
+  APK `..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.2.apk`，1,486,030 B，SHA-256
+  `f9a84ad4e085cbdf3bb54fdea3d45fd1c45f06710e0a95423327f764e681670d`，沿用同一 debug
+  签名。`update/manifest.json` 更新为 `20261229-v221-97c1bb31`；手机 2.0.0 及以上可在
+  设置中通过 Git 更新取得同一载荷。
+- **可选固化包**：`A7R3A-Persist-V2.21-Optional.zip` 15,850,716 B，SHA-256
+  `c1c9c781de0191cb89e55b5349e743cdc22b90503334cdfa78b6a52b40558f42`；包内
+  addon `97c1bb31…` + FL4 `6b6c7564…` 已通过 2026-12-29 真冷启动，风险与默认不安装的
+  定位不变。2026-12-28 的 `d89bde13…` 成功记录保留为历史。
+- **验证边界**：本次真机日志只有 `SDK_ASPECT43_NOOP=0`，没有真正开启/关闭 4:3 的 `SET=1`
+  记录；aspect43 的 4:3 运行时重建/3:2 回退与 JPEG 单独拍摄修复尚未单独真机复测；
+  PTP RAW 实际帧读取、手机预览与 PC 传输仍无成功验收记录；手机 2.0.2 的 UI、Git 更新、
+  SAF 资源写入、RAM LUT 与拍照→拉帧→显示本轮未重新真机验收；LIRO 暂停；其它 v3.4
+  增量未逐项验证。
+
+## 2026-12-29：V2.20 Release 追加 PC 可选固化包（高风险，默认不安装；V2.21 已接替）
 
 **满足“把已实测成功的固化方案作为可选项提供”的要求；默认一键注入与手机 APK 仍为纯 RAM**
 
@@ -41,7 +88,7 @@
   冷启动验收、WBI/双卡排查、临时停用、卸载回滚与高级参数；README、可选包说明和 Release
   都会指向它。该指南不改变任何二进制或当前真机验证边界。
 
-## V2.20（2026-12-29，上游 v3.4 移植版正式发布）
+## V2.20（2026-12-29，上游 v3.4 移植版正式发布；已被 V2.21 接替）
 
 **WB 增强 / USB RAW 直出 / 原生 4:3 + JPEG 修复；配套手机 APK 2.0.1**
 

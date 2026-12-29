@@ -155,7 +155,7 @@ typedef struct {
     uint16_t obs_strb_r;
     uint16_t obs_strb_b;
     uint8_t  obs_strb_amb;
-    uint8_t  lpf_applied;
+    uint8_t  lpf_applied;  /* 1 if A7R3A hook-side WB damping is active */
     uint16_t reserved;
 } A7r3WbStatus;
 

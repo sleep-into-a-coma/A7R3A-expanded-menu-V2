@@ -16,6 +16,23 @@ volatile uint16_t a7r3_wb_obs_strb_r;
 volatile uint16_t a7r3_wb_obs_strb_b;
 volatile uint8_t  a7r3_wb_obs_strb_amb;
 
+/* A7R3A WB damping state.  The R3 FL4 module patches a firmware LPF
+ * coefficient table, but that table location is not shared by the A7R3A
+ * image.  Apply the same visible FAST/SLOW/VERY_SLOW/FREEZE behaviour at the
+ * verified WB aim hook instead: filter the target pair in Q8 and also snap the
+ * firmware's smoothed pair, so the original LPF sees a zero delta.  The LOCK
+ * path below already uses the same zero-delta snap. */
+static volatile uint32_t a7r3_wb_lpf_r_q8;
+static volatile uint32_t a7r3_wb_lpf_b_q8;
+static volatile uint8_t  a7r3_wb_lpf_mode_cache;
+
+void a7r3_wb_lpf_reset(void)
+{
+    a7r3_wb_lpf_mode_cache = A7R3_WB_LPF_STOCK;
+    a7r3_wb_lpf_r_q8 = 0u;
+    a7r3_wb_lpf_b_q8 = 0u;
+}
+
 static uint32_t clamp_gain(uint32_t g)
 {
     if (g < A7R3_WB_GAIN_MIN)
@@ -44,6 +61,7 @@ static uint32_t scale_q10(uint32_t val, uint32_t q10)
 uint32_t a7r3_wb_aim_c(uint32_t r_gain, uint32_t b_gain, uint32_t *smoothed_rb)
 {
     uint32_t fl = a7r3_wb_cfg.flags;
+    uint8_t lpf_mode = a7r3_wb_cfg.lpf_mode;
     uint32_t out_r = r_gain & 0xffffu;
     uint32_t out_b = b_gain & 0xffffu;
 
@@ -94,8 +112,8 @@ uint32_t a7r3_wb_aim_c(uint32_t r_gain, uint32_t b_gain, uint32_t *smoothed_rb)
          * dynamic BIAS (wp_assist / zone / clamp) on top of the latch. */
         out_r = a7r3_wb_lock_r;
         out_b = a7r3_wb_lock_b;
-        /* Also snap [r5+0x58] (B low, R high) so 0x63ae9f2c LPF sees zero delta
-         * and cannot ramp early burst frames. */
+        /* Also snap [r5+0x58] (B low, R high) so the A7R3A LPF at 0x63AF8E80
+         * sees zero delta and cannot ramp early burst frames. */
         if (smoothed_rb)
             *smoothed_rb = (out_r << 16) | out_b;
     } else {
@@ -108,6 +126,57 @@ uint32_t a7r3_wb_aim_c(uint32_t r_gain, uint32_t b_gain, uint32_t *smoothed_rb)
 
     out_r = clamp_gain(out_r);
     out_b = clamp_gain(out_b);
+
+    if ((fl & A7R3_WB_FLAG_ENABLE) &&
+        (fl & A7R3_WB_FLAG_LPF_SET) &&
+        lpf_mode >= A7R3_WB_LPF_FAST && lpf_mode <= A7R3_WB_LPF_FREEZE &&
+        !(fl & A7R3_WB_FLAG_LOCK)) {
+        uint32_t prev_r = out_r;
+        uint32_t prev_b = out_b;
+        uint32_t target_r_q8 = out_r << 8;
+        uint32_t target_b_q8 = out_b << 8;
+        int32_t dr, db;
+
+        if (smoothed_rb) {
+            uint32_t packed = *smoothed_rb;
+            uint32_t pb = packed & 0xffffu;
+            uint32_t pr = (packed >> 16) & 0xffffu;
+            if (pr >= A7R3_WB_GAIN_MIN && pr <= A7R3_WB_GAIN_MAX &&
+                pb >= A7R3_WB_GAIN_MIN && pb <= A7R3_WB_GAIN_MAX) {
+                prev_r = pr;
+                prev_b = pb;
+            }
+        }
+        if (a7r3_wb_lpf_mode_cache != lpf_mode) {
+            a7r3_wb_lpf_r_q8 = prev_r << 8;
+            a7r3_wb_lpf_b_q8 = prev_b << 8;
+            a7r3_wb_lpf_mode_cache = lpf_mode;
+        }
+
+        if (lpf_mode == A7R3_WB_LPF_FAST) {
+            a7r3_wb_lpf_r_q8 = target_r_q8;
+            a7r3_wb_lpf_b_q8 = target_b_q8;
+        } else if (lpf_mode == A7R3_WB_LPF_SLOW) {
+            dr = (int32_t)target_r_q8 - (int32_t)a7r3_wb_lpf_r_q8;
+            db = (int32_t)target_b_q8 - (int32_t)a7r3_wb_lpf_b_q8;
+            a7r3_wb_lpf_r_q8 = (uint32_t)((int32_t)a7r3_wb_lpf_r_q8 + dr / 4);
+            a7r3_wb_lpf_b_q8 = (uint32_t)((int32_t)a7r3_wb_lpf_b_q8 + db / 4);
+        } else if (lpf_mode == A7R3_WB_LPF_VERY_SLOW) {
+            dr = (int32_t)target_r_q8 - (int32_t)a7r3_wb_lpf_r_q8;
+            db = (int32_t)target_b_q8 - (int32_t)a7r3_wb_lpf_b_q8;
+            a7r3_wb_lpf_r_q8 = (uint32_t)((int32_t)a7r3_wb_lpf_r_q8 + dr / 12);
+            a7r3_wb_lpf_b_q8 = (uint32_t)((int32_t)a7r3_wb_lpf_b_q8 + db / 12);
+        }
+        /* A7R3_WB_LPF_FREEZE keeps the latched Q8 pair unchanged. */
+        out_r = (a7r3_wb_lpf_r_q8 + 128u) >> 8;
+        out_b = (a7r3_wb_lpf_b_q8 + 128u) >> 8;
+        out_r = clamp_gain(out_r);
+        out_b = clamp_gain(out_b);
+        if (smoothed_rb)
+            *smoothed_rb = (out_r << 16) | out_b;
+    } else if (a7r3_wb_lpf_mode_cache != A7R3_WB_LPF_STOCK) {
+        a7r3_wb_lpf_reset();
+    }
     return (out_b << 16) | out_r;
 }
 

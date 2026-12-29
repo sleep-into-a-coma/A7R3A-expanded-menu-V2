@@ -3,6 +3,11 @@
 Android App **A7R3A Injector 2.0.0+** 可从本仓库的 `update/manifest.json`
 读取菜单注入包。普通菜单/内核更新不再需要重新构建 APK。
 
+当前（V2.21）manifest 为 `20261229-v221-97c1bb31`：addon
+`97c1bb31…`（2,275,612 B）、FL4 `6b6c7564…`（50,944 B）、DMA `263e6b77…`
+（10,512 B）；`menu_version` 仍为上游版本字符串 `V3.4`。手机 2.0.2 内置同一组合，
+2.0.0 及以上可在设置中检查更新获取。
+
 ## 固定读取顺序
 
 1. `https://raw.githubusercontent.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/main/update/manifest.json`
@@ -54,5 +59,10 @@ git push origin main
 - `20261229-5015277`：App 2.0.0 首次发布时与内置载荷相同的基线。
 - `20261229-aspect43-426be539`：首个菜单修复更新（issue #1 / 上游 `e6e04c8`）。
   它把 addon 从 `1c1eeb23…` 更新为 `426be539…`（2,275,400 B），修正原生 4:3 +
-  JPEG 单独拍摄误报“存储卡空间不足”的缓存问题；FL4/DMA 未变。App 2.0.0 无需重装，
-  在设置中检查更新即可。App 2.0.1 已内置同一 addon，并继续把该 manifest 视为当前版本。
+   JPEG 单独拍摄误报“存储卡空间不足”的缓存问题；FL4/DMA 未变。App 2.0.0 无需重装，
+  在设置中检查更新即可。App 2.0.1 曾内置同一 addon。
+- `20261229-v221-97c1bb31`：V2.21 载荷更新。addon 增加 aspect43 启动守卫
+  （`97c1bb31…`），FL4 增加 WB LPF 阻尼与 ABI/STAT 健康探针竞态修复（`6b6c7564…`），
+  DMA 不变。该组合已通过 2026-12-29 真冷启动（`STATE=OK slot=B seq=3`、`ARMED_RC=0`、
+  `SDK_ASPECT43_NOOP=0`、`SDK_INSTALL_COMPLETE`、无 `SDK_FAULT`）。App 2.0.2 已内置
+  同一组合；更早的 App 通过 Git 更新即可取得，无需重装 APK。
