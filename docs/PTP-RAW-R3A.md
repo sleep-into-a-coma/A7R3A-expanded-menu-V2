@@ -2,9 +2,10 @@
 
 状态：相机端注入测试通过（`armed=1`）；PC 端/手机端实际 RAW 传输尚待验证。
 
-> **2026-12-28 当前 UI 状态**：`dist/addon_lut.so` 已恢复 USB RAW 可用，不再强制置灰；
-> 菜单沿用原有就绪判断（检测到 `libInfraUsbCmn.so`/`libptp.so` 后可用）。实际拉帧与
-> 手机端预览仍待真机实测；手机 APK 1.3.3 已同步 d89 addon 并加入手机本地 ARW2 预览。
+> **2026-12-28 当前 UI 状态**：`dist/addon_lut.so` 的 USB RAW 菜单不再置灰，PTP 库尚未加载时
+> 也可先开启（`ON_PENDING_LIBS`），切到 PC Remote 加载 `libInfraUsbCmn.so`/`libptp.so` 后由
+> `ptp_raw_tick` 自动完成 DMA/hooks 激活；`ptp_raw=1` 配置也可预恢复。实际拉帧与手机预览
+> 仍待真机实测；手机 APK 1.3.5 已含同一 addon、最新帧预览和删除弹窗上键修复。
 
 ## 当前候选
 
@@ -13,15 +14,18 @@
 - addon（1.3.2 旧内置；= v34-ptp1 + `/tmp_bt` DMA fallback，无健康标记）：
   `build\v34-ptp2\addon_lut.so`，2,266,664 B，SHA-256
   `2dc26eac556e7acb9644bd498a82d657af7aa1fd2c1916de11fcf9ef535598e4`。
-- addon（当前，dist 与手机 1.3.3 内置；非置灰 + 健康标记）：`dist\addon_lut.so`，2,265,592 B，
-  SHA-256 `d89bde138fed710248a346d5079439c8fb5d71a0bf0ed3be3971f2cc24ad99d2`。
+- addon（上一版实机固化验证）：`d89bde13…`，2,265,592 B，SHA-256
+  `d89bde138fed710248a346d5079439c8fb5d71a0bf0ed3be3971f2cc24ad99d2`。
+- addon（当前，dist 与手机 1.3.5 内置；USB RAW 不置灰/延迟激活 + 删除弹窗修复 + 健康标记）：
+  `dist\addon_lut.so`，2,267,608 B，SHA-256
+  `1c1eeb23e3aa2ac9e335b6ba242c7d9dfa2c04ceab695b31a0c0666be3fdfb3a`。
 - WB FL4：`prebuilt\a7r3_fl4_r3a.ko`，SHA-256
   `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e`。
 - DMA：`prebuilt\a7r3_dma.ko`（A7R3A 适配版，见下），10,512 B，SHA-256
   `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`。
 - PC GUI：`dist\A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产）。
-- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.3.apk`，1,189,483 B，
-  SHA-256 `2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`（见下）。
+- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.5.apk`，1,189,483 B，
+  SHA-256 `f498f3ee461ce52b97beb84b3e64c06b9cf08d1deac106caa4bf95830a46643a`（见下）。
 
 `build.ps1` 当前：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、`A7R3_FEAT_PTP_RAW=1`，
 模块列表含 `a7r3_ptp_raw.c`；旧的 `local/modules/a7r3_kmod.c` FL4 stub 覆盖已移除
@@ -153,28 +157,35 @@ Android 端的限制/待验证：
 - 使用 `UsbDeviceConnection.bulkTransfer` 每包 16 KiB 的分片 + 内部缓冲拼接；性能依手机 USB 栈而定。
 - 可能需要在手机上关闭「USB 调试」/系统自动绑定驱动，部分 ROM 可能拒绝 detach kernel driver。
 
-### Android 1.3.3：同步 d89 + 最新 RAW 帧手机预览
+### Android 1.3.5：USB RAW 延迟激活 + 最新 RAW 帧手机预览 + 删除弹窗修复
 
-`A7R3A-OTG-Injector` 1.3.3（versionCode 13，同 debug 签名）已打包：
+`A7R3A-OTG-Injector` 1.3.5（versionCode 15，同 debug 签名）已打包：
 
-- addon = d89（2,265,592 B，SHA-256 `d89bde13…4ad99d2`；非置灰 + 固化健康标记）
+- addon = `1c1eeb23e3aa2ac9e335b6ba242c7d9dfa2c04ceab695b31a0c0666be3fdfb3a`（2,267,608 B；
+  USB RAW 不置灰/延迟激活 + 相册删除弹窗上键修复 + 固化健康标记）
 - WB FL4 = 50,192 B `1723b6bb…e02e`，A7R3A DMA = 10,512 B `263e6b77…96e7d`，loader 不变
-- APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.3.apk`，1,189,483 B，
-  SHA-256 `2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`
+- APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.5.apk`，1,189,483 B，
+  SHA-256 `f498f3ee461ce52b97beb84b3e64c06b9cf08d1deac106caa4bf95830a46643a`
 - 新增 `Arw2Preview.java`：纯 Java 移植桌面 `arw_dng.py`，手机本地把 cRAW 解码为 1600×1064 预览
 - `RawActivity` 新增预览区；监听/拉取可生成预览；新增“实时监看最新帧（不逐帧存盘）”：
   轮询 SLOTS 只拉最新槽，解码/传输期间积压的旧帧会被跳过
+- USB RAW 菜单不再等两库加载后才可选；早期先开启记录 `ON_PENDING_LIBS`，切 PC Remote 后自动
+  `LIBS_READY`/`ON`。`a7r3_ptp_raw_set_enabled(1)` 与 `CONFIG.CFG` 的 `ptp_raw=1` 均可延迟激活
+- 相册删除确认弹窗：`pb_wave_key_cb` 在焦点模块报告原生弹窗抑制时不再截获上键；
+  `pb_wave_tick` 在弹窗期间隐藏波形与清晰度评分，修复第一次上键先显示波形/焦点/评分
 - 离线验证：Java 与 Python ARW2 解码逐值一致（随机 128×16 载荷 bayer 大端流 SHA-256 均为
   `7cea678b32acf202253136994635d8a8f5eba7790d2e03d624c010d2eada39b1`）；合成预览相关系数
   0.999969、平均绝对差 0.50/255；桌面 JVM 完整 42.56 MB 一帧约 340 ms
-- 真机拍照→拉帧→手机预览仍待复测（见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.3.md`）
+- 真机拍照→拉帧→手机预览、延迟激活与删除弹窗修复仍待复测
+  （见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.5.md`）
 
 该预览是相机**已拍摄帧**的本地解码显示，不是取景器式连续直播；手机仍只保存 `.bin`，不封装 ARW/DNG。
 
 ## 待办
 
-- 在 Windows 上用 GUI 或 Android 1.3.3 实测实际 RAW 传输（拍照后 watch / 实时监看 + 手机预览）。
+- 在 Windows 上用 GUI 或 Android 1.3.5 实测实际 RAW 传输（拍照后 watch / 实时监看 + 手机预览），
+  以及 USB RAW 先开启→切 PC Remote 自动激活、相册删除确认弹窗上键行为。
 - 手机实测通过后再更新 APK 文档/发布说明。
-- `dist/addon_lut.so`、`dist/a7r3_fl4_r3a.ko`、`dist/README.md`、SHA256SUMS 已在 `8e2098d`
-  同步为当前候选；手机实测通过后再更新最终发布状态。
+- `dist/addon_lut.so`、`dist/a7r3_fl4_r3a.ko`、`dist/README.md`、SHA256SUMS 已同步为当前
+  `1c1eeb23…` 候选；手机/相机实测通过后再更新最终发布状态。
 - WB 的 LPF 阻尼选项尚未实现；LIRO/拍摄结果预览探针仍按用户要求暂停。

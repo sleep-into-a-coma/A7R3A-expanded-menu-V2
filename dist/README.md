@@ -2,12 +2,13 @@
 
 > **⚠️ WIP：当前 `main` 的上游 v3.4 移植仍未发正式版。**
 > `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步到当前 WIP 候选：WB 核心、PTP RAW
-> 代码在包内且 **USB RAW 菜单已恢复可用、不再被强制置灰**，并含固化健康标记。
+> 代码在包内，**USB RAW 菜单不再置灰、可先开启并在 PC Remote 自动激活**；含固化健康标记
+> 与相册删除确认弹窗上键修复。
 > LIRO 暂停；WB LPF 阻尼未实现。完整状态见 `..\docs\PORT-V34-WIP.md`。
 
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
-| `addon_lut.so` | 菜单模块（v3.4 WIP；WB/PTP RAW 代码已编入，USB RAW 可用，含固化健康标记） | 2,265,592 B | `d89bde138fed7102` |
+| `addon_lut.so` | 菜单模块（v3.4 WIP；USB RAW 不置灰/延迟激活、含固化健康标记、删除弹窗上键修复） | 2,267,608 B | `1c1eeb23e3aa2ac9` |
 | `a7r3_fl4_r3a.ko` | WB FL4 内核模块（4:3 / 视频 / 长曝 / WB_EXT 等） | 50,192 B | `1723b6bb0b4433b6` |
 
 完整校验见 `SHA256SUMS.txt`。`dist\addon_lut.so` 与构建输出 `build\addon_lut.so`
@@ -28,21 +29,25 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 
 ## 配套手机端
 
-**A7R3A Injector Mobile 1.3.3**（包名 `com.a7r3a.otg`，versionCode 13）：
-`A7R3A-Injector-Mobile-1.3.3.apk`，1,189,483 B，SHA-256
-`2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`。
-APK 在 `..\A7R3A-OTG-Injector\dist\`，内置当前非置灰的 d89 `addon_lut.so`（WB + PTP RAW +
-固化健康标记）、WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader；「USB-C RAW 直传 / 实时监看（实验）」
-页新增手机本地 ARW2 最新帧预览和“实时监看最新帧（不逐帧存盘）”模式。旧版 1.3.2 内置
-v34-ptp2 候选；1.3.3 已同步为当前 d89。真机拉帧/预览仍待复测。
+**A7R3A Injector Mobile 1.3.5**（包名 `com.a7r3a.otg`，versionCode 15）：
+`A7R3A-Injector-Mobile-1.3.5.apk`，1,189,483 B，SHA-256
+`f498f3ee461ce52b97beb84b3e64c06b9cf08d1deac106caa4bf95830a46643a`。
+APK 在 `..\A7R3A-OTG-Injector\dist\`，内置当前 `1c1eeb23…` addon（USB RAW 延迟激活 +
+相册删除弹窗上键修复 + 固化健康标记）、WB FL4、A7R3A 适配 `a7r3_dma.ko` 与 loader；
+「USB-C RAW 直传 / 实时监看（实验）」页含手机本地 ARW2 最新帧预览和“实时监看最新帧
+（不逐帧存盘）”模式。真机拉帧/预览仍待复测。
 说明见 `..\docs\MOBILE-INJECT.md` 与 `..\docs\PTP-RAW-R3A.md`。
 
 ## 验证状态
 
 - `addon_lut.so` 强未定义符号 0（弱引用 3 个可空）；WB FL4 为 WIP `prebuilt/a7r3_fl4_r3a.ko` 的同字节副本。
-- **USB RAW 可用**：不再强制置灰；菜单沿用 `a7r3_ptp_raw_is_ready()` 检测
-  `libInfraUsbCmn.so`/`libptp.so`，`a7r3_ptp_raw_set_enabled()` 可正常开启/关闭并支持旧配置恢复。
-  实际 RAW 拉帧与手机端预览仍待实测。
+- **USB RAW 不置灰**：PTP 库未加载时菜单仍可操作并预先开启（`SDK_PTP_RAW=ON_PENDING_LIBS`）；
+  `a7r3_ptp_raw_tick()` 检测到 `libInfraUsbCmn.so`/`libptp.so` 后自动执行 DMA 与 hooks 安装
+  （`LIBS_READY`/`ON`/`HOOK_OK`）。`CONFIG.CFG` 的 `ptp_raw=1` 不再被就绪谓词跳过，
+  可在启动时恢复为待激活状态。实际 RAW 拉帧与手机端预览仍待真机实测。
+- **相册删除确认弹窗**：`pb_wave_key_cb` 在焦点模块报告原生弹窗抑制时不再截获 Up，
+  `pb_wave_tick` 同时隐藏波形/清晰度评分；修复第一次上键先弹出波形、焦点与评分的问题
+  （真机待复测）。
 - V2.10 本轮在 ILCE-7RM3A fw 1.00 上实测：扩展菜单进入/切换与选项设置；
   “长按多选择器中央”呼出轮盘、松开中央保持、推摇杆选择/松开执行；Fn 模式
   原逻辑实测正常（MENU/C1~C4 未逐项复测）；实时取景波形浮窗菜单进出无卡顿、

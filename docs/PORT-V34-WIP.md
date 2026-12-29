@@ -2,29 +2,31 @@
 
 > **这是 main 上的未完成移植，不是正式发布版。**
 > 稳定发布仍以 `main` 的 V2.10 为准。本分支目前只用于继续调试；
-> **「USB RAW直出」已恢复可用、不再被强制置灰**（实际拉帧仍需实测；手机 1.3.3 已加入
-> 最新帧预览，离线验证通过，真机路径仍待复测）。
+> **「USB RAW直出」不再置灰、支持先开启并在 PC Remote 自动激活**（实际拉帧仍需实测；
+> 手机 1.3.5 已加入最新帧预览与删除确认弹窗按键修复，离线验证通过，真机路径仍待复测）。
 > 本仓库自身仍只提供纯 RAM 注入，不包含固化安装器。
 
 ## 当前候选构建
 
 - 分支：`main`；构建开关：`A7R3_FEAT_LIRO=0`、`A7R3_FEAT_WB_EXT=1`、
   `A7R3_FEAT_PTP_RAW=1`。
-- 当前候选 addon：`dist/addon_lut.so`（非置灰 + 固化健康标记），2,265,592 B，SHA-256
-  `d89bde138fed710248a346d5079439c8fb5d71a0bf0ed3be3971f2cc24ad99d2`。
-  旧 `build/v34-ptp2` 候选（无健康标记）为 2,266,664 B、`2dc26eac…535598e4`；手机 APK 1.3.3
-  已改用当前 d89 构建。
+- 当前候选 addon：`dist/addon_lut.so`（USB RAW 不置灰/延迟激活 + 固化健康标记 + 相册删除
+  弹窗上键修复），2,267,608 B，SHA-256
+  `1c1eeb23e3aa2ac9e335b6ba242c7d9dfa2c04ceab695b31a0c0666be3fdfb3a`。
+  上一版实机固化用 `d89bde13…`（2,265,592 B）与更早的 `build/v34-ptp2`（2,266,664 B）
+  均为历史构建；手机 APK 1.3.5 已改用当前 `1c1eeb23…`。
 - WB FL4：`prebuilt/a7r3_fl4_r3a.ko`，50,192 B，SHA-256
   `1723b6bb0b4433b6cbcab86c62e08ed0c9d6be9254a78c7217a468f3dbffe02e`。
 - A7R3A 适配 DMA：`prebuilt/a7r3_dma.ko`，10,512 B，SHA-256
   `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`。
-- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.3.apk`，
+- 手机 APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-1.3.5.apk`，
   1,189,483 B，SHA-256
-  `2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`。
+  `f498f3ee461ce52b97beb84b3e64c06b9cf08d1deac106caa4bf95830a46643a`。
 - PC GUI：`dist/A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产；内置 USB PID 默认是
   R3 的 `0x0C33`，A7R3A 必须在界面的 USB PID 输入框改填 **`0x0D9B`**）。
 - `dist/addon_lut.so` 与 `dist/a7r3_fl4_r3a.ko` 已同步为当前 WIP 候选（WB FL4；USB RAW
-  恢复可用）；手机 APK 1.3.3 已内置同一 d89 构建并新增手机预览。详细状态见
+  不置灰/延迟激活）；手机 APK 1.3.5 已内置同一 `1c1eeb23…` 构建，并含最新帧预览与删除
+  弹窗上键修复。详细状态见
   `docs/PTP-RAW-R3A.md`、`docs/MOBILE-INJECT.md`。
 
 ## 已经做过 / 实测过的
@@ -54,10 +56,15 @@
     但**还没有用户复测通过的报告**。PC GUI/CLI 的实际 RAW 传输也没有成功记录。
 - **手机端只保存 `.bin`**：保存的是相机 cRAW payload（典型 42,560,000 B），
   尚未在手机上封装 `.ARW`/`.DNG`。`drain/fast_drain` 与 watch 性能未实测。
-- **手机 1.3.3 预览（离线验证，真机待测）**：`RawActivity` 新增 `Arw2Preview` 本地解码，
+- **手机 1.3.5 预览（离线验证，真机待测）**：`RawActivity` 新增 `Arw2Preview` 本地解码，
   可将最新 cRAW 显示为 1600×1064 预览；新增“实时监看最新帧（不逐帧存盘）”。Java 解码与桌面
-  Python 逐值一致、合成预览对比一致（详见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.3.md`）；
+  Python 逐值一致、合成预览对比一致（详见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.5.md`）；
   **尚未在真机上完成拍照→拉帧→显示验收**。
+- **相册删除确认弹窗按键修复（离线构建，真机待测）**：弹窗期间不再让第一次上键被示波器页
+  截获，并隐藏波形/清晰度评分。`pb_wave_key_cb`/`pb_wave_tick` 通过相册焦点模块的
+  原生弹窗抑制状态判断；实机删除流程仍待复测。
+- **USB RAW 延迟激活（离线构建，真机待测）**：`ptp_raw=1` 配置恢复与早期菜单开启改为
+  待激活，切 PC Remote 两库加载后由 tick 自动完成 DMA/hooks；尚未真机验收。
 - **LIRO / 拍摄结果预览**：按用户明确要求暂停。`LIRO=0` 未编入当前构建；
   `vendor/upstream-src/modules/a7r3_liro.c` 中仍留有未验证的内存快照探针代码，
   不要视为可用功能。
@@ -73,7 +80,7 @@
 
 ## 下一步
 
-1. 用手机 1.3.3 复测：连接 →“监听新 RAW 帧并保存 .bin”或“实时监看最新帧”→ 在相机上按一次快门；
+1. 用手机 1.3.5 复测：连接 →“监听新 RAW 帧并保存 .bin”或“实时监看最新帧”→ 在相机上按一次快门；
    检查 `write_seq`/`last_pa`、PULL 传递进度、`Pictures/A7R3A_RAW/shot_*.bin` 与手机最新帧预览。
 2. 若仍超时或 `write_seq` 保持 0，继续查相机端 `a7r3_ptp_raw` 的 PULL 处理 /
    `a7r3_dma` 槽跟踪与手机 `PtpRawSession` 的命令时序。

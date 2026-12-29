@@ -2,10 +2,10 @@
 
 > **⚠️ 当前 main 的 v3.4 移植为 WIP，非正式发布版。** 上游 v3.4 的 WB 增强 /
 > PTP RAW 等正在移植：WB 核心已测通但 LPF 阻尼尚未实现；PTP RAW 相机端已加载
-> (`armed=1`)、手机 1.3.1 已能连接并读到槽信息；手机 1.3.3 已加入手机端最新 RAW 帧 ARW2
-> 预览（离线验证通过，真机拍照→拉帧→预览仍待复测）；LIRO 暂停。
-> **`USB RAW直出` 已恢复可用，不再被强制置灰**：菜单沿用原有库就绪判断（检测到
-> `libInfraUsbCmn.so`/`libptp.so` 后可用），在 PC Remote 模式下可开启。
+> (`armed=1`)、手机 1.3.1 已能连接并读到槽信息；手机 1.3.5 已加入最新 RAW 帧 ARW2 预览、
+> USB RAW 延迟激活与相册删除确认弹窗按键修复（离线验证通过，真机拍照→拉帧→预览仍待复测）；LIRO 暂停。
+> **`USB RAW直出` 不再置灰**：可在 `libptp.so`/`libInfraUsbCmn.so` 未加载时先开启
+> （`SDK_PTP_RAW=ON_PENDING_LIBS`），切到 PC Remote 加载两库后自动完成 DMA/hooks 激活。
 > 未完成项和候选产物哈希见 [docs/PORT-V34-WIP.md](docs/PORT-V34-WIP.md)。
 > 下列 V2.10 内容属于稳定基线，不代表本分支全部已验证。
 

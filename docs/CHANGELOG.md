@@ -5,22 +5,30 @@
 
 ---
 
-## 2026-12-28：恢复 USB RAW 可用 + 固化健康标记（WIP）
+## 2026-12-28～29：USB RAW 复活/延迟激活 + 手机 1.3.5 + 删除弹窗修复（WIP）
 
 - **撤销临时置灰**：当天的 `A7R3_PTP_RAW_UI_GRAYED` 临时停用改动已撤销，`USB RAW直出`
-  恢复可用，不再强制置灰或拒绝 `a7r3_ptp_raw_set_enabled(1)`；菜单沿用原有就绪判断
-  （检测到 `libInfraUsbCmn.so`/`libptp.so` 后可用），旧 `CONFIG.CFG` 也可正常恢复。
-  PTP RAW 主体代码与配置逻辑回到改动前版本。
+  恢复可用，不再强制置灰或拒绝 `a7r3_ptp_raw_set_enabled(1)`；旧 `CONFIG.CFG` 可正常恢复。
+  随后的延迟激活修改进一步取消了显示就绪态对菜单的限制。
+- **USB RAW 不再因库未加载而置灰（延迟激活）**：`a7r3_ptp_raw_set_enabled(1)` 在两库未加载时
+  先记录 `SDK_PTP_RAW=ON_PENDING_LIBS`；`a7r3_ptp_raw_tick()` 每 500ms 检查，两库出现后自动
+  加载 DMA 并安装 burst/hooks（`SDK_PTP_RAW=LIBS_READY`、`ON`、`HOOK_OK`）。`a7r3_config.c`
+  的 `ptp_raw` 项去掉就绪谓词，`CONFIG.CFG` 的 `ptp_raw=1` 可在启动时恢复为待激活状态，
+  切到 PC Remote 后自动生效。
+- **相册删除确认弹窗修复**：`a7r3_pb_wave.c` 的 `pb_wave_key_cb()` 在焦点模块报告原生弹窗
+  抑制时不再截获上键去打开示波器页，而是把上键交给确认弹窗；`a7r3_pb_wave_tick()` 同时隐藏
+  波形与清晰度评分。修复删除照片确认时第一次上键先显示波形、焦点和评分的问题。
 - **固化适配标记**：`local/a7r3a_entry.c` 在原生菜单安装成功分支追加
   `SDK_INSTALL_COMPLETE`，供 A7R3A 持久化 loader 的健康门识别；纯 RAM 注入行为不变。
-- `dist/addon_lut.so` 恢复为已实机验证的非置灰构建（2,265,592 B，SHA-256
-  `d89bde138fed710248a346d5079439c8fb5d71a0bf0ed3be3971f2cc24ad99d2`，含健康标记）；
+- `dist/addon_lut.so` 更新为含延迟激活与相册删除弹窗修复的候选（2,267,608 B，SHA-256
+  `1c1eeb23e3aa2ac9e335b6ba242c7d9dfa2c04ceab695b31a0c0666be3fdfb3a`，含健康标记）；
   `dist/a7r3_fl4_r3a.ko` 保持 WB WIP 候选；`dist/SHA256SUMS.txt`、`dist/README.md` 同更。
-- **手机端 1.3.3（同 debug 签名）**：内置 addon 同步为 d89；`RawActivity` 新增最新 RAW 帧的
+- **手机端 1.3.5（同 debug 签名）**：内置 `1c1eeb23…` addon；`RawActivity` 含最新 RAW 帧的
   手机本地 ARW2 预览（1600×1064）和“实时监看最新帧”模式（只拉最新槽、不逐帧存盘）。
-  APK `A7R3A-Injector-Mobile-1.3.3.apk` 1,189,483 B，SHA-256
-  `2fc2032be3d45320ae6360e984556313546d5ea7a296c6445d63559043a36e85`。解码与手机预览链路
-  已离线验证（详见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.3.md`）；真机拍照→拉帧→预览仍待复测。
+  APK `A7R3A-Injector-Mobile-1.3.5.apk` 1,189,483 B，SHA-256
+  `f498f3ee461ce52b97beb84b3e64c06b9cf08d1deac106caa4bf95830a46643a`。解码与手机预览链路
+  已离线验证（详见 `..\A7R3A-OTG-Injector\docs\USB-RAW-1.3.5.md`）；真机拍照→拉帧→预览、
+  延迟激活与删除弹窗修复仍待复测。
 - 已实机确认（外部 A7R3A 固化适配）：真冷启动后 V2 菜单出现、`ARMED_RC=0`、
   `SDK_LUT_ABI=0x2`、`SDK_INSTALL_COMPLETE`、`SDK_WB_READY=0x1`，日志
   `SDK_PTP_RAW=NOT_READY`；该项当时未启用，PTP RAW 实际拉帧仍待实测。
