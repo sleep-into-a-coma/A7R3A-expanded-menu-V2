@@ -80,6 +80,42 @@ def main() -> int:
         if module not in build:
             raise SystemExit(f"carry check failed: {module} is not compiled")
 
+    # Compiling a new module is not enough: the A7R3A entry point must really
+    # install it before native_tab7_install(), otherwise its menu rows stay
+    # gray because the readiness flags never become true.
+    entry = (ROOT / "local" / "a7r3a_entry.c").read_text(encoding="utf-8", errors="replace")
+    for install in (
+        "a7r3_gyro_log_install", "a7r3_laea5_install", "a7r3_pixel_bin_install",
+        "a7r3_ftp_sync_install", "a7r3_vis_trig_install",
+    ):
+        if f"{install}();" not in entry:
+            raise SystemExit(f"carry check failed: {install} is not called by the A7R3A entry")
+
+    # The two upstream v3.6.1 kernel-side additions have A7R3A-specific
+    # addresses.  Keep them from silently reverting to R3 constants.
+    b14 = (ROOT / "kmod" / "fl4" / "a7r3_bulb14_data.h").read_text(
+        encoding="utf-8", errors="replace")
+    for marker in ("0x6391A3A2u", "0x6391A3AFu", "0x638E2351u",
+                   "0x64747874u", "0x64744680u"):
+        if marker not in b14:
+            raise SystemExit(f"carry check failed: A7R3A BULB14 data lacks {marker}")
+    fl4 = (ROOT / "kmod" / "fl4" / "fl4.c").read_text(encoding="utf-8", errors="replace")
+    if "build_movwt_jump(bulb14_patch" not in fl4:
+        raise SystemExit("carry check failed: BULB14 does not use the A7R3A ARM jump builder")
+    if "a7r3_bulb14_build_patch" in fl4:
+        raise SystemExit("carry check failed: BULB14 uses upstream's Thumb-bit helper")
+
+    laea5 = (ROOT / "kmod" / "laea5" / "a7r3_laea5_af.c").read_text(
+        encoding="utf-8", errors="replace")
+    for marker in ("0x6389ba2cu", "0x6389ba58u", "0x63f10df9u", "0x64670421u",
+                   "0x646738b9u", "0x638973fdu", "0x63d184dfu"):
+        if marker not in laea5:
+            raise SystemExit(f"carry check failed: LA-EA5 source lacks {marker}")
+    for forbidden in ("0x6388cfbcu", "0x6388cfe8u", "0x63efcda0u",
+                      "0x64659029u", "0x6388898du", "0x63d06673u"):
+        if forbidden in laea5:
+            raise SystemExit(f"carry check failed: LA-EA5 source still uses R3 {forbidden}")
+
     # All V2.22fix Tab7 procedure IDs and config keys must survive the port.
     old_menu_ids = {
         "PROC_ID_EXT_EV_SHIELD",

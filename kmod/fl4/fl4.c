@@ -31,6 +31,7 @@
 #include "fl4_data.h"
 #include "a7r3_staple_data.h"
 #include "a7r3_aspect43_data.h"
+#include "a7r3_bulb14_data.h"
 
 /* ------------------------------------------------------------------ */
 /* A7R3A av-cam.bin (base 0x635C6000) hook addresses                  */
@@ -1176,120 +1177,113 @@ static long catalog_control(unsigned long command, uint32_t digest)
 /* ------------------------------------------------------------------ */
 /* Verified against the A7R3A fw1.00 av-cam image: the 96 bytes at this
  * address are byte-identical to the A7R3 v3.10 block upstream patches. */
-#define BULB14_VA      0x6391A56Eu
-#define BULB14_LEN     96u
+/* ---- BULB14 scheme A (upstream v3.6.1 state rules, A7R3A addresses) ----
+ *
+ * The upstream v3.6.1 implementation hooks the pre-checksum site at
+ * 0x6391A3A2 and remaps 12-bit BULB IDs to native paired 14-bit IDs before
+ * the stock checks.  The old 96-byte tail is still cleaned up automatically
+ * if a previous FL4 session left it patched.
+ *
+ * The entry is ARM (fl4_stubs.S), so build the 12-byte jump with the local
+ * ARM-targeting build_movwt_jump(); do not use upstream's Thumb-bit-setting
+ * helper on this module.
+ */
+extern void fl4_bulb14_entry(void);
 
-static const unsigned char bulb14_orig[BULB14_LEN] = {
-    0x2a, 0xd0, 0x90, 0xf8, 0x78, 0x30, 0x13, 0xf0,
-    0x40, 0x0f, 0x29, 0xd0, 0x24, 0xe0, 0x04, 0xf5,
-    0xc6, 0x43, 0xd3, 0xf8, 0x90, 0x30, 0x1b, 0xbb,
-    0xd4, 0xf8, 0xf4, 0x34, 0x4e, 0x2b, 0x0a, 0xd0,
-    0x04, 0xdc, 0x0b, 0x2b, 0x05, 0xd0, 0x35, 0x2b,
-    0x1a, 0xd1, 0x06, 0xe0, 0x4f, 0x2b, 0x17, 0xd1,
-    0x05, 0xe0, 0x37, 0x23, 0x04, 0xe0, 0x50, 0x23,
-    0x02, 0xe0, 0x38, 0x23, 0x00, 0xe0, 0x51, 0x23,
-    0xc4, 0xf8, 0xf4, 0x34, 0xd4, 0xf8, 0xf4, 0x04,
-    0xc7, 0xf7, 0xcb, 0xfe, 0x01, 0x23, 0xc4, 0xf8,
-    0xac, 0x39, 0xc4, 0xf8, 0x6c, 0x07, 0x70, 0xbd,
-    0x94, 0xf8, 0xf6, 0x37, 0x00, 0x2b, 0xd6, 0xd0,
-};
+static volatile int bulb14_state = -1; /* -1 unknown, 0 off, 1 on */
+static unsigned char bulb14_patch[A7R3_BULB14_HOOK_LEN];
+volatile uint32_t a7r3_bulb14_enabled;
 
-static const unsigned char bulb14_patch[BULB14_LEN] = {
-    0x05, 0xd0, 0x90, 0xf8, 0x78, 0x30, 0x13, 0xf0,
-    0x40, 0x0f, 0x29, 0xd0, 0x00, 0xbf, 0x04, 0xf5,
-    0xc6, 0x43, 0xd3, 0xf8, 0x90, 0x30, 0xfb, 0xb9,
-    0xd4, 0xf8, 0xf4, 0x34, 0x4e, 0x2b, 0x0a, 0xd0,
-    0x04, 0xdc, 0x0b, 0x2b, 0x05, 0xd0, 0x35, 0x2b,
-    0x1a, 0xd1, 0x06, 0xe0, 0x4f, 0x2b, 0x17, 0xd1,
-    0x05, 0xe0, 0x37, 0x23, 0x04, 0xe0, 0x50, 0x23,
-    0x02, 0xe0, 0x38, 0x23, 0x00, 0xe0, 0x51, 0x23,
-    0xc4, 0xf8, 0xf4, 0x34, 0xd4, 0xf8, 0xf4, 0x04,
-    0xc7, 0xf7, 0xcb, 0xfe, 0x01, 0x23, 0xc4, 0xf8,
-    0xac, 0x39, 0xc4, 0xf8, 0x6c, 0x07, 0x70, 0xbd,
-    0xd4, 0xf8, 0xb8, 0x31, 0x00, 0x2b, 0xdb, 0xd0,
-};
-
-/* The six halfwords that differ between the two blocks. */
-static const struct {
-    unsigned short off;
-    unsigned short on;
-    unsigned short off_val;
-} bulb14_words[6] = {
-    {  0u, 0xd005u, 0xd02au },
-    { 12u, 0xbf00u, 0xe024u },
-    { 22u, 0xb9fbu, 0xbb1bu },
-    { 88u, 0xf8d4u, 0xf894u },
-    { 90u, 0x31b8u, 0x37f6u },
-    { 94u, 0xd0dbu, 0xd0d6u },
-};
-
-static volatile int bulb14_state;    /* -1 unknown, 0 off, 1 on */
-static volatile int bulb14_seen;     /* bit0: ORIG seen, bit1: PATCH seen */
-
-static void bulb14_note_state(void)
+static int bulb14_probe_live(void)
 {
-    const unsigned char *live = (const unsigned char *)BULB14_VA;
-    int seen = 0;
+    const unsigned char *live =
+        (const unsigned char *)(uintptr_t)A7R3_BULB14_HOOK_VA;
 
-    if (bytes_equal(live, bulb14_orig, BULB14_LEN))
-        seen |= 1;
-    if (bytes_equal(live, bulb14_patch, BULB14_LEN))
-        seen |= 2;
-    bulb14_seen = seen;
-    if (seen == 1)
-        bulb14_state = 0;
-    else if (seen == 2)
-        bulb14_state = 1;
-    else
-        bulb14_state = -1;
+    if (bytes_equal(live, A7R3_BULB14_ORIG12, A7R3_BULB14_HOOK_LEN))
+        return 0;
+    if (bytes_equal(live, bulb14_patch, A7R3_BULB14_HOOK_LEN))
+        return 1;
+    return -1;
 }
 
-static void bulb14_write_words(int on)
+static int bulb14_write12(const unsigned char *src)
 {
-    unsigned int i;
-    for (i = 0; i < 6u; i++) {
-        unsigned short v = on ? bulb14_words[i].on : bulb14_words[i].off_val;
-        safe_write((void *)(BULB14_VA + bulb14_words[i].off), &v, 2u);
-    }
-    flush_line(BULB14_VA);
-    flush_line(BULB14_VA + BULB14_LEN - 1u);
-    __asm__ volatile("dsb" ::: "memory");
+    int rc = safe_write((void *)(uintptr_t)A7R3_BULB14_HOOK_VA,
+                        src, A7R3_BULB14_HOOK_LEN);
+    a7r3_bulb14_flush_hook_caches();
+    return rc;
 }
-
-struct bulb14_job { int on; };
 
 static int do_bulb14_switch(void *arg)
 {
-    struct bulb14_job *job = (struct bulb14_job *)arg;
-    const unsigned char *want = job->on ? bulb14_patch : bulb14_orig;
+    int want_on = *(const int *)arg;
+    const unsigned char *live =
+        (const unsigned char *)(uintptr_t)A7R3_BULB14_HOOK_VA;
+    const unsigned char *tail =
+        (const unsigned char *)(uintptr_t)A7R3_BULB14_VA;
+    const unsigned char *target =
+        want_on ? bulb14_patch : A7R3_BULB14_ORIG12;
+    int cur, rc;
 
-    if (bytes_equal((const unsigned char *)BULB14_VA, want, BULB14_LEN))
-        return 0;
-    /* Only ever move between the two known states. */
-    if (!bytes_equal((const unsigned char *)BULB14_VA,
-                     job->on ? bulb14_orig : bulb14_patch, BULB14_LEN))
+    /* Leave no doubt if a legacy 96-byte session is still live. */
+    if (a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_PATCH, A7R3_BULB14_LEN)) {
+        a7r3_bulb14_write_legacy_tail(0);
+        a7r3_bulb14_flush_legacy_caches();
+        if (!a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_ORIG, A7R3_BULB14_LEN))
+            return -5;
+    }
+
+    cur = bulb14_probe_live();
+    if (cur < 0)
         return -22;
-    bulb14_write_words(job->on);
-    if (!bytes_equal((const unsigned char *)BULB14_VA, want, BULB14_LEN))
+    if (cur == want_on)
+        return 0;
+
+    rc = bulb14_write12(target);
+    if (rc != 0 || !bytes_equal(live, target, A7R3_BULB14_HOOK_LEN)) {
+        (void)bulb14_write12(cur ? bulb14_patch : A7R3_BULB14_ORIG12);
         return -5;
+    }
     return 0;
 }
 
 static int bulb14_apply(int on)
 {
-    struct bulb14_job job;
+    int want_on = on ? 1 : 0;
+    uint32_t prev_enabled = a7r3_bulb14_enabled;
     int rc;
 
-    if ((BULB14_VA & 1u) != 0u)
+    if ((A7R3_BULB14_HOOK_VA & 1u) != 0u ||
+        ((uintptr_t)&fl4_bulb14_entry & 1u) != 0u)
         return -22;
-    job.on = on ? 1 : 0;
-    rc = stop_machine(do_bulb14_switch, &job, 0);
-    if (rc == 0) {
-        on_each_cpu(invalidate_instructions, 0, 1);
-        bulb14_state = job.on;
-        printk("a7r3_fl4: bulb14 %s\n", job.on ? "on" : "off");
+
+    /* Set before stop_machine so the freshly installed hook observes the
+     * requested state as soon as other CPUs resume. */
+    a7r3_bulb14_enabled = (uint32_t)want_on;
+    rc = stop_machine(do_bulb14_switch, &want_on, 0);
+    if (rc != 0) {
+        a7r3_bulb14_enabled = prev_enabled;
+        return rc;
     }
-    return rc;
+    on_each_cpu(invalidate_instructions, 0, 1);
+    bulb14_state = bulb14_probe_live();
+    if (bulb14_state != want_on) {
+        a7r3_bulb14_enabled = prev_enabled;
+        return -5;
+    }
+    printk("a7r3_fl4: bulb14 %s (schemeA @%08x)\n",
+           want_on ? "on" : "off", (unsigned int)A7R3_BULB14_HOOK_VA);
+    return 0;
+}
+
+static void bulb14_note_state(void)
+{
+    bulb14_state = bulb14_probe_live();
+}
+
+void fl4_bulb14_hook_c(uint32_t th)
+{
+    a7r3_bulb14_remap_id(th, (int)a7r3_bulb14_enabled);
 }
 
 /* ------------------------------------------------------------------ */
@@ -2582,6 +2576,8 @@ int init_module(void)
     publish(0u, 15u);
 
     setup_sites();
+    /* BULB14 scheme A targets this module's ARM trampoline (no Thumb bit). */
+    build_movwt_jump(bulb14_patch, (uint32_t)(uintptr_t)&fl4_bulb14_entry, 0);
     video_prepare_patches();
     wb_prepare_patches();
     /* The 4:3 BackupRead trampoline is installed later, only when the user

@@ -1,8 +1,8 @@
 # 上游 v3.6.1 正式移植记录（A7R3A / V2.23-dev）
 
 日期：2026-12-30  
-状态：**正在移植，未作真机验收，不是正式 Release**。本轮只修改本地源码与构建产物，
-没有写入相机 Flash，也没有改 SD 固化槽或 `STATE.BIN`。
+状态：**移植候选已构建，已写入 G 卡 B 槽 `seq=11`，等待冷启动真机验收，不是正式 Release**。
+没有写入相机 Flash；A 槽 `seq=9`（V2.22fix）与旧 `STATE.BIN` 保留，`dist/` 未更新。
 
 ## 1. 基线、范围与原则
 
@@ -77,7 +77,7 @@ i18n 表）、显示校准 v2.1、回放双指缩放、手势/菜单触摸更新
 | Gyroflow v2.0 | `a7r3_gyro_log.c` 已实际编译并启动 | viewUnified2 API 改用运行时符号解析；签名与 A7R3A PLT/函数核对通过；物理地址沿用已验证的 A7R3A 共享 LV/DRAM 映射 | 传感器物理地址与录制文件需真机核对 |
 | 视觉自动抓拍 | `a7r3_vis_trig.c` 已实际编译并启动 | LV 映射 0x240C5000/半分辨率偏移与 V2 现有模块一致；四个 viewUnified2 调用经 `rt_map` 解析 | 取景亮度、静止判断和自动快门需真机核对 |
 | 10MP 像素合并 | `a7r3_pixel_bin.c` 已实际编译并启动 | `MakeRawInfoArea` 的 12 字节 prologue 在 A7R3A `libObj.so` 唯一定位到 `0x00CA7624` | 需拍摄 RAW 验证尺寸/相位/关闭恢复 |
-| LA-EA5 增强 | `a7r3_laea5.c` 已实际编译；**未移植/构建配套内核** | 未把 R3 v3.10 的绝对地址照搬；R3 v3.6.1 仓库本身也未附带 `a7r3_laea5_af.ko` | **当前无 `A7R3EXT\LAEA5_AF.KO`，按键只会尝试加载失败，不宣称可用** |
+| LA-EA5 增强 | `a7r3_laea5.c` 已实际编译并接入启动入口；A7R3A 内核 `a7r3_laea5_af_r3a.ko` 已构建 | 22 个代码/数据 patch 点的原字节全部与本机 `av-cam.bin` 逐项核对；CMD3D/CMD5A、发送函数、回调、BodyCap、能力表及 Camera::Lens/LC 均改用 A7R3A 地址 | 内核 ELF/模块元数据与源码检查通过；**尚无 LA-EA5 硬件实测**。内核已放到 G 卡 `A7R3EXT\LAEA5_AF.KO` |
 
 ### 4.3 回放缩放的已知边界
 
@@ -94,29 +94,66 @@ i18n 表）、显示校准 v2.1、回放双指缩放、手势/菜单触摸更新
 
 ### 4.4 内核侧
 
-- 当前仍使用 V2.22fix 已验证的 A7R3A FL4 `6b6c7564…` 与 DMA `263e6b77…`。
-- 上游 v3.6.1 的 FL4 内核侧 BULB14 方案 A 变更尚未移植到本机 A7R3A FL4；
-  v3.4→v3.6.1 用户态 `a7r3_bulb14.c` 接口未变，因此现有 A7R3A BULB14 功能不被破坏，
-  但这不是完整的内核侧升级。
-- LA-EA5 的 R3 专用补丁（绝对地址、BodyCap、0x5A 能力表等）没有未经映射地强塞进 A7R3A。
-  未提供 A7R3A 配套内核前，不把它记为已完成移植。
+- **FL4 / BULB14 方案 A**：新增 `kmod/fl4/a7r3_bulb14_data.h`，使用 A7R3A 的入口
+  `0x6391A3A2`、续跳 `0x6391A3AF`、校验调用 `0x638E2351` 与运行期指针槽
+  `0x64747874/0x64744680`。旧的 96 字节尾部补丁（`0x6391A56E`）在开启/关闭时自动清理，
+  用户态 BULB14 ABI 未变。入口使用本地已验证的 ARM 跳板（`build_movwt_jump`），
+  没有沿用上游把 ARM 入口强行置 Thumb 位的生成方式。
+- **LA-EA5**：新增 `kmod/laea5/a7r3_laea5_af.c`、`meta_laea5_af.S`、`build_zig.ps1`。
+  使用 A7R3A `CMD3D/CMD5A`、`SEND_CMD_FN`、`CMD_CB_VA`、`CAPS_4D49E`、BodyCap
+  `0x63F10DF9` 及 Camera::Lens/LC 映射；未带入 R3 绝对地址。
+- **内核产物**：
+  - `build/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko`：**51,924 B**，
+    SHA-256 `cbe29e146a8ed87a32e7fd63fb306a7df4502952111bd185ca2b29762ea6a9f1`；
+  - `build/a7r3_laea5_af_r3a.ko` / `prebuilt/a7r3_laea5_af_r3a.ko`：**5,040 B**，
+    SHA-256 `542d351da92eb1e98c1d77aa4c836746697c0e23e862070d4300025283aacfe8`；
+  - 两个模块均为 ARM `ET_REL`、`e_flags=0x05000200`、`.gnu.linkonce.this_module`
+    为 `0x13c`，LA-EA5 强未定义符号仅 `printk`/`stop_machine`。
+- DMA 仍为 V2.22fix 的 A7R3A `263e6b77…`，`dist/` 中的正式 FL4 仍是
+  `6b6c7564…`。
 
 ## 5. 离线构建与检查
 
-- 工具链构建成功：`build/addon_lut.so`，**2,978,060 B**，强未定义符号 **0**。
-- v3.6.1 五个模块都在构建源列表内；没有 `A7R3_FEAT_*=0`。
+- 工具链构建成功：`build/addon_lut.so`，**2,978,060 B**，强未定义符号 **0**，
+  冻结部署件 SHA-256 `d23ad4f3a76039397f176ffb34841ea7cfc423e77ae6028cc52c51a3da7b7c94`。
+- v3.6.1 五个模块都在构建源列表内并被 `local/a7r3a_entry.c` 真正调用 install；
+  没有 `A7R3_FEAT_*=0`。
+- FL4 与 LA-EA5 内核均已单独构建并通过 ELF/重定位/未定义符号检查；FL4 新入口已在
+  反汇编中确认是 ARM，补丁目标未置 Thumb 位。
+- 置灰/就绪静态核对：`a7r3_pixel_bin_is_ready()` 依赖的 A7R3A `libObj.so`
+  `0x00CA7624` 处 12 字节 prologue 已从本机库提取并逐字节匹配；gyro/visual-trigger
+  安装成功即置 ready，LA-EA5 install 后 `is_ready()` 返回已安装状态，FTP 就绪依赖
+  `libInfraFsys.so`（生成源中已使用 A7R3A 沿用偏移），BULB14 ready 依赖新 FL4 的
+  `0x6391A3A2` 原 12 字节检查（已与本机 av-cam 核对）。**冷启动后的运行期日志仍待读取。**
 - `tools/check_aspect43_fix.py` 通过。
 - `tools/check_liro_fix.py` 通过。
-- 新增 `tools/check_v361_carry.py`：检查旧版功能修复、PTP/EV 置灰修复、新模块编译与
-  A7R3A 缩放/像素合并地址。
+- 扩展 `tools/check_v361_carry.py`：检查旧版功能修复、PTP/EV 置灰修复、新模块编译与
+  A7R3A 缩放/像素合并地址、五个新模块的 install 调用、BULB14 方案 A / LA-EA5 的
+  A7R3A 内核地址以及禁止回退到 R3 常量。
 - 新增 `tools/gen_i18n.py` 与 `tools/i18n/` 运行时中英文目录；生成表与 JSON 目录
   `--check` 一致。
 - 构建还会检查 `tools/rebase_latest.py` 的补丁和上述回归脚本。
 
 ## 6. 尚未完成 / 下一步
 
-1. 真机验证新构建（建议先只跑 A 槽/旧回的 B 槽冷启动方案，先不改 FL4 二进制）。
+1. **冷启动验收（当前等待）**：拔 USB、拔电池至少 10 秒后重新上电，读取 `STATE.BIN`
+   与新日志；目标为 `STATE=OK slot=B seq=11`、无 `SDK_FAULT`。
 2. 逐项验证：旧菜单与旧功能的开启/关闭/恢复；PTP RAW 预开启；EV 长按；
    运行时中英文；FTP、Gyroflow、视觉抓拍、10MP、直接缩放。
-3. 决定是否继续移植 LA-EA5 内核与 BULB14 方案 A 到 A7R3A FL4/独立 KO。
+3. 内核侧硬件验证：BULB14 方案 A 长曝拍摄（并与旧尾部方案对比）；LA-EA5 需要
+   LA-EA5 转接环 + A 口螺丝刀镜头实测；Gyroflow 的物理地址仍需上机核对。
 4. 上述通过前不更新 `dist/` 正式载荷、不发布 Release，也不写相机 Flash。
+
+## 7. 2026-12-30 G 卡 B 槽固化注入记录
+
+- 写前只读状态：A `seq=9`（V2.22fix，plugin 2,434,076 B / FL4 50,944 B），
+  B `seq=10`（上次被否决的实验候选，plugin 2,686,408 B / FL4 50,944 B），
+  `STATE=OK slot=B seq=10`，无 `DISABLE`。
+- 写前备份：`E:\A7R3A\persist-backups\pre-v361-inject-20261230-194258\A7R3EXT`
+  已逐文件 SHA-256 校验（15 个文件，0 不一致）。
+- 写入：B 槽 `seq=11`，manifest digest `e7db832a1970ad64`；插件 2,978,060 B、
+  FL4 51,924 B。A 槽和 `STATE.BIN` 未改动；`G:\A7R3EXT\LAEA5_AF.KO` 写入
+  5,040 B。三份写入文件均已从卡上回读 SHA-256 一致，并执行
+  `Write-VolumeCache -DriveLetter G`。
+- 写后状态：`STATE` 仍为 `OK slot=B seq=10`（安装器不改状态，下一次冷启动才会
+  选择更高的 B `seq=11`）。等待冷启动后更新最终 `STATE` 与日志结论。

@@ -1,9 +1,11 @@
 # A7R3A 拓展菜单 V2.22fix（上游 v3.4 移植版）
 
-> **开发分支状态（port/upstream-v361）**：正在把上游 v3.6.1 移植到 A7R3A，
+> **开发分支状态（port/upstream-v361）**：上游 v3.6.1 的 A7R3A 移植已完成源码与内核构建，
 > 版本页暂显 `V2.23-dev`。该分支已恢复 V2.22fix 的全部旧菜单/旧配置键与关键 A7R3A 修复，
-> 并实际编译 v3.6.1 的五个新模块；详细对照、A7R3A 地址重定位及仍需真机验证的项目见
-> [docs/UPSTREAM-V361-PORT.md](docs/UPSTREAM-V361-PORT.md)。**这不是正式发布，尚未写入相机槽位。**
+> 五个新模块均实际编译并接入启动入口；A7R3A 的 BULB14 方案 A 与 LA-EA5 内核也已生成。
+> 详细对照、A7R3A 地址重定位及仍需真机验证的项目见
+> [docs/UPSTREAM-V361-PORT.md](docs/UPSTREAM-V361-PORT.md)。**这不是正式发布：候选已写入
+> G 卡 B 槽 `seq=11`（A 槽 V2.22fix `seq=9` 保留），等待冷启动真机验收；`dist/` 仍为 V2.22fix。**
 
 > **V2.22fix（2026-12-30，当前正式版）**：在 V2.21 基础上恢复 A7R3A LIRO
 > “插灯曝光模拟”（`A7R3_FEAT_LIRO=1`，R3A converter table），并修复关闭功能时由设置菜单
@@ -220,12 +222,16 @@ python -m ziglang version
 
 # 2) FL4 内核模块（Zig 版，无需 ARM GCC）
 .\kmod\fl4\build_zig.ps1 -Out .\prebuilt\a7r3_fl4_r3a.ko
+
+# 3) LA-EA5 按需加载内核模块（Zig 版）
+.\kmod\laea5\build_zig.ps1 -Out .\prebuilt\a7r3_laea5_af_r3a.ko
 ```
 
 `build.ps1` 会先运行 `tools/rebase_latest.py` 与 `tools/port_patches_latest.py`，
 覆盖 `local/`、同步本地 `fl4_abi.h`、用 Zig 编译 freestanding ARM `.so`，最后
 执行 `so_doctor.py`、`undef_check.py`、aspect43 回归检查
-`tools/check_aspect43_fix.py` 与 LIRO 回归检查 `tools/check_liro_fix.py`。没有相机 sysroot 固件库时会按 freestanding 方式
+`tools/check_aspect43_fix.py`、LIRO 回归检查 `tools/check_liro_fix.py` 与 v3.6.1 移植对照
+`tools/check_v361_carry.py`。没有相机 sysroot 固件库时会按 freestanding 方式
 链接，要求强未定义符号为 0；`sysroot/README.md` 说明了可选链接环境。
 
 字模（仅在修改中文文案时需要）由 OFL-1.1 的 Source Han Sans SC 生成：
@@ -237,12 +243,24 @@ python tools\gen_radial_menu_font.py --font-bold <SourceHanSansSC-Bold.otf> --fo
 python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.22fix 产物
+### 上游 v3.6.1 开发候选产物（port/upstream-v361）
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` / `build/addon_lut.so` | 2,434,076 B | `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39` |
-| `dist/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 50,944 B | `6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32` |
+| `build/addon_lut.so` | 2,978,060 B | `d23ad4f3a76039397f176ffb34841ea7cfc423e77ae6028cc52c51a3da7b7c94` |
+| `build/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 51,924 B | `cbe29e146a8ed87a32e7fd63fb306a7df4502952111bd185ca2b29762ea6a9f1` |
+| `build/a7r3_laea5_af_r3a.ko` / `prebuilt/a7r3_laea5_af_r3a.ko` | 5,040 B | `542d351da92eb1e98c1d77aa4c836746697c0e23e862070d4300025283aacfe8` |
+
+LA-EA5 内核模块需单独放到卡上 `A7R3EXT\LAEA5_AF.KO`；addon 初始化时不会自动装载它，
+只在 LA-EA5 菜单项开启时按需加载。本次 G 卡部署已写入该文件。`dist/` 与
+`update/manifest.json` 尚未切换到开发候选。
+
+### V2.22fix 产物（仍保存在 `dist/`，未切换到开发候选）
+
+| 文件 | 大小 | SHA-256 |
+|---|---:|---|
+| `dist/addon_lut.so` | 2,434,076 B | `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39` |
+| `dist/a7r3_fl4_r3a.ko` | 50,944 B | `6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32` |
 | `dist/a7r3_dma.ko` / `prebuilt/a7r3_dma.ko` | 10,512 B | `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d` |
 | `dist/A7R3_PTP_Raw_GUI.exe` | 32,146,513 B | `d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238` |
 
