@@ -117,7 +117,7 @@ def main() -> int:
         encoding="utf-8", errors="replace")
     fl4 = (ROOT / "kmod" / "fl4" / "fl4.c").read_text(encoding="utf-8", errors="replace")
     for marker in ("0x6465cb2du", "0x6467bf0bu", "0x6467bf0du", "0x6467bf0au",
-                   "0x64370e92u", "0x6474a3a8u", "0x6474d93cu",
+                   "0x64370e94u", "0x6474a3a8u", "0x6474d93cu",
                    "0x640ffea0u", "0x641045c0u", "0x6435c944u", "0x6463687bu",
                    "0x64680822u", "0x64680864u", "0x64351f98u"):
         if marker not in raw:

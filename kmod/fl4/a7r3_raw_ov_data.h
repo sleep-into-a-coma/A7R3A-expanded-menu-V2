@@ -7,7 +7,9 @@
  *   - the five data bytes and all thirteen code/literal anchors match the
  *     A7R3A image exactly;
  *   - the MXCM descriptor tail is the set of seven PC-relative pointers
- *     assembled by the A7R3A constructor at 0x6396b374.
+ *     assembled by the A7R3A constructor at 0x6396b374.  Thumb ADD(register)
+ *     reads PC as instruction address + 4 (bit 0 clear, NOT 4-byte aligned);
+ *     the descriptor therefore starts at 0x64370e94, not 0x64370e92.
  *   - the eleven run-time guards were mapped through the A7R3A 168-entry
  *     global object table and the uniformly shifted BSS region.
  *
@@ -20,7 +22,7 @@
 #include "fl4_abi.h"
 
 #define A7R3_RAW_OV_COUNT          5u
-#define A7R3_RAW_OV_DESC_VA        0x64370e92u /* A7R3A MXCM descriptor, built at run time */
+#define A7R3_RAW_OV_DESC_VA        0x64370e94u /* A7R3A MXCM descriptor, built at run time */
 #define A7R3_RAW_OV_DESC_TAIL_LEN  31u
 #define A7R3_RAW_OV_MXCM_IDX       4u
 
@@ -43,9 +45,9 @@ static const A7r3RawOvByte A7R3_RAW_OV_BYTES[A7R3_RAW_OV_COUNT] = {
  * descriptor that is not built yet (all zero) would look like "MXCM off". */
 static const uint8_t A7R3_RAW_OV_DESC_TAIL[A7R3_RAW_OV_DESC_TAIL_LEN] = {
     0x02, 0x02, 0x00,
-    0x7f, 0x9f, 0xf2, 0x63, 0xa5, 0x9f, 0xf2, 0x63,
-    0x93, 0x9f, 0xf2, 0x63, 0xba, 0x8b, 0xe3, 0x63,
-    0x6c, 0x8a, 0xe3, 0x63, 0xda, 0x8c, 0xe3, 0x63,
+    0x7f, 0x9f, 0xf2, 0x63, 0xa7, 0x9f, 0xf2, 0x63,
+    0x93, 0x9f, 0xf2, 0x63, 0xbc, 0x8b, 0xe3, 0x63,
+    0x6c, 0x8a, 0xe3, 0x63, 0xdc, 0x8c, 0xe3, 0x63,
     0x8c, 0x8b, 0xe3, 0x63
 };
 
@@ -104,7 +106,7 @@ static const A7r3RawOvAnchor A7R3_RAW_OV_ANCHORS[] = {
     { 0x6399a9a2u, 16u, "RAWOV_MXCM_SELECT", {
         0x4f, 0x4c, 0x55, 0x71, 0x7c, 0x44, 0x94, 0x60,
         0x4e, 0x4b, 0x24, 0x78, 0x7b, 0x44, 0x54, 0x70 } },
-    /* -> descriptor 0x64370e92 */
+    /* -> descriptor 0x64370e94 */
     { 0x6399aae0u, 4u, "RAWOV_MXCM_SELECT_LIT", {
         0xea, 0x64, 0x9d, 0x00 } },
     /* builds the descriptor */
@@ -114,7 +116,7 @@ static const A7r3RawOvAnchor A7R3_RAW_OV_ANCHORS[] = {
     /* calls the constructor */
     { 0x6399b004u, 8u, "RAWOV_MXCM_INIT", {
         0x04, 0x48, 0x78, 0x44, 0xd0, 0xf7, 0xb4, 0xf9 } },
-    /* -> descriptor 0x64370e92 */
+    /* -> descriptor 0x64370e94 */
     { 0x6399b018u, 4u, "RAWOV_MXCM_INIT_LIT", {
         0x8a, 0x5e, 0x9d, 0x00 } },
 };

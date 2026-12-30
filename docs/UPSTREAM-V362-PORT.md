@@ -1,7 +1,8 @@
 # 上游 v3.6.2 移植记录（A7R3A / V2.24-dev）
 
 日期：2026-12-30  
-状态：**源码、addon 与 FL4 已构建并写入 G 卡 A 槽 `seq=13`；冷启动与 RAW 旁路真机验收待执行。**
+状态：**源码、addon 与 FL4 已构建并写入 G 卡 A 槽 `seq=15`；已冷启动，RAW 菜单可用，
+并完成一次“全部 RAW 旁路”实拍。PGA 旁路已由 RAW 像素数据独立验证，其余四项待专项 A/B。**
 没有写入相机 Flash；A 槽以前的 `seq=9` 已被新槽覆盖，B 槽 `seq=11`（已验证的 v3.6.1
 候选）保留作为回退。`dist/` 与正式 Release 仍是 V2.22fix，未切换。
 
@@ -44,11 +45,15 @@
 | `0x02` | Lim28 空间钳位（吃星滤镜） | `0x6467bf0b` | `0x00` | `0x01` |
 | `0x04` | SHD 镜头阴影 | `0x6467bf0d` | `0x00` | `0x01` |
 | `0x08` | LGA 左右半幅增益 | `0x6467bf0a` | `0x00` | `0x01` |
-| `0x10` | MXCM PDAF 串扰 | `0x64370e92` | `0x14` | `0x00` |
+| `0x10` | MXCM PDAF 串扰 | `0x64370e94` | `0x14` | `0x00` |
 
-- A7R3A MXCM 描述符同样在运行期构造，地址 `0x64370e92`。描述符字节 1..31 必须匹配
+- A7R3A MXCM 描述符同样在运行期构造，地址 `0x64370e94`。描述符字节 1..31 必须匹配
   A7R3A 构造函数在 `0x6396b374` 写入的尾部：
-  `02 02 00 7f 9f f2 63 a5 9f f2 63 93 9f f2 63 ba 8b e3 63 6c 8a e3 63 da 8c e3 63 8c 8b e3 63`。
+  `02 02 00 7f 9f f2 63 a7 9f f2 63 93 9f f2 63 bc 8b e3 63 6c 8a e3 63 dc 8c e3 63 8c 8b e3 63`。
+- 描述符地址由 `0x6399a9a6` / `0x6399b006` 的 Thumb `add rX, pc` 计算。Thumb ADD(register)
+  读取的 PC 是当前指令地址 + 4（bit 0 清零，**不按 4 字节对齐**），所以实际起点是
+  `0x64370e94`，不是按 4 对齐误算出的 `0x64370e92`；两者相差 2 字节。描述符尾部七个
+  PC 相对指针也按此规则重算（其中三个指针值改变，见 §6 的现场诊断）。
 - `kmod/fl4/a7r3_raw_ov_data.h` 是 A7R3A 独立地址表；它不包含 R3 的 RAW 地址。
 - 上游使用 FD `0x7E66`；A7R3A 本地 ABI 在 v3.4 已将 `0x7E66` 分配给 WB，因此本移植
   将 RAW 控制字分配到下一个空闲 fd **`0x7E67`**，其余命令/错误码/位定义与上游一致。
@@ -126,34 +131,63 @@
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
 | `build/addon_lut.so` | 3,006,712 B | `5a0f1a699e6a14eeacf45bcfb240e0c20faa6a4a615736d9e79fe19907c2d5b0` |
-| `build/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 55,952 B | `a1867c1e58c84102204694452d2c3c15a39174505ad92224cc95ef0ace962dfa` |
+| `build/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 56,724 B | `124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a` |
 | `prebuilt/a7r3_laea5_af_r3a.ko` | 5,040 B | `542d351da92eb1e98c1d77aa4c836746697c0e23e862070d4300025283aacfe8` |
 
 - addon：强未定义符号 0，弱引用 5；`check_aspect43_fix.py`、`check_liro_fix.py`、
   更新后的 `tools/check_v361_carry.py` 全部通过。
-- FL4：`ET_REL`、`EM_ARM`、`e_flags=0x05000200`，`.text=27,016 B`、`.bss=336,096 B`；
+- FL4：`ET_REL`、`EM_ARM`、`e_flags=0x05000200`，`.text=27,352 B`、`.bss=336,112 B`；
   RAW 相关 `raw_ov_control` / `do_raw_ov_transition` 等符号存在；无新增强未定义内核符号
   （仅有既有的 `printk` / `kallsyms_lookup_name` / `stop_machine` / `on_each_cpu`）。
+- FL4 保留只读 `rawov_diag` 诊断：仅在 `mask/known/描述符头部/尾部匹配` 签名变化时打印一行
+  内核日志，不改变状态判断；这是定位 §6 根因的证据，也便于后续复验。
 - 离线验证：17 个锚点、4 个 GOT 目标、5 个数据字节（MXCM 在构造前为 0，运行期原厂为
   `0x14`）、31 字节描述符尾、11 个守卫地址均已写入并在 A7R3A `av-cam.bin` 上复核。
 - LA-EA5 内核未变，仍是已构建的 5,040 B 版本。
 
-## 6. SD 写入记录与验收待办
+## 6. 根因修正、SD 写入与实拍验收
 
-- 写前备份：`E:\A7R3A\persist-backups\pre-v362-inject-20261230-203402\A7R3EXT`；
+### 6.1 A 槽 `seq=13` 的首次候选：RAW 菜单置灰
+
+- 冷启动后 `STATE=OK slot=A seq=13`，但菜单置灰；addon 日志为
+  `SDK_RAW_OV_READY=0x0`、`SDK_RAW_OV_ERR=0x54`（`-84`，状态未知），内核日志为
+  `raw_ov=-84 check=0`。`check=0` 说明 11 个守卫全部通过，版本/锚点/模块加载均正常。
+- A 槽 `seq=14` 加入只读诊断后，启动日志给出：
+  `rawov_diag mask=00 known=0f vals=00,00,00,00,00 desc0=02140000 tail_bad=1`。
+  五个数据字节中前四个全为原厂 0 且已知，MXCM 位未知；在 `0x64370e92` 读到
+  `00 00 14 02`，证明真正的描述符从 +2 字节的 `0x64370e94` 开始。
+- **根因**：Thumb `add rX, pc` 的 PC 为当前指令地址 + 4（bit 0 清零），不按 4 字节对齐。
+  首次移植错误地按 4 对齐，导致 MXCM 描述符地址及尾部七个 PC 相对指针中三个算错 2 字节。
+  修正后：
+  - descriptor VA `0x64370e92 → 0x64370e94`；
+  - 尾部指针 `0x63f29fa5 → 0x63f29fa7`、`0x63e38bba → 0x63e38bbc`、
+    `0x63e38cda → 0x63e38cdc`；其余四个指针不变。
+  这不涉及放宽任何安全检查。
+
+### 6.2 最终候选与 SD 写入
+
+- 写前备份：`E:\A7R3A\persist-backups\pre-rawov-fix-20261230-211648\A7R3EXT`；
   16 个文件逐一 SHA-256 校验一致。
-- 写入过程中发现根 `build/a7r3_fl4_r3a.ko` 仍是旧的 v3.6.1 51,924 B 模块；在**未冷启动**
-  状态下同步新 FL4 后，将 A 槽重写为 `seq=13`（第一次写入的 A 槽 `seq=12` 被覆盖）。
-  最终内容：
-  - A 槽：`seq=13`，plugin 3,006,712 B，FL4 55,952 B，manifest digest
-    `fbf3a9cb1a329501`；
-  - B 槽：`seq=11`，plugin 2,978,060 B，FL4 51,924 B，未改动；
-  - `STATE.BIN` 仍为 `OK slot=B seq=11`，SHA-256
-    `f800dc284959328409eddc0f19c7ce334ed7ca0ff059743680cff862dd523b13`，未写 `DISABLE`；
-  - 已执行 `Write-VolumeCache -DriveLetter G`。
-- 待用户执行：断开 USB、关机、拔电池≥10 秒、装回开机后重新连接 USB，随后以只读日志读取
-  验证 `STATE=OK slot=A seq=13`、`SDK_PORT_UPSTREAM=v3.6.2`、
-  `SDK_EXT_VER=V2.24-dev`、`SDK_RAW_OV_READY=0x10000`，并检查 kernel/FL4 的
-  `raw_ov` / `check` 诊断与 RAW 菜单开关日志（`SDK_RAW_OV_SET=...`）。
-- 真机功能验收：分别切换五项 RAW 旁路并拍摄 RAW，重点确认没有把相机卡死、无
-  `SDK_FAULT`/`RT_MISS`，再比较旁路前后 RAW 像素与关闭恢复。现有 B 槽保留回退路径。
+- 最终 A 槽：`seq=15`，plugin 3,006,712 B（SHA-256 `5a0f1a69…`），FL4 56,724 B
+  （SHA-256 `124ede28…`），manifest digest `edcfeaf64aa74830`。
+- B 槽 `seq=11` 未改动；写入后 `STATE.BIN` 仍为 `OK slot=A seq=14`，冷启动后已变为
+  `OK slot=A seq=15`；未写 `DISABLE`，已执行 `Write-VolumeCache -DriveLetter G`。
+
+### 6.3 RAW 像素级验收（2026-12-30，A 槽 `seq=15`）
+
+- 用户开启“全部 RAW 旁路”后拍摄的 RAW 位于另一张卡：
+  `F:\DCIM\100MSDCF\_DSC0269.ARW`（85,562,368 B，21:19:32）。此前我看 G 卡没有新文件
+  就推断没有拍 RAW 是错误的；相机使用的是 F 卡。
+- 文件元数据：`ILCE-7RM3A`、fw `v1.00`、1/40 s、ISO 100、8000×5320、14-bit 未压缩；
+  有效区域 7952×5304，raw 样本以 16-bit 容器存储。
+- 对照文件 `_DSC0265`～`_DSC0268`（修复前，菜单仍置灰；同为 1/40 s、ISO 100）在有效
+  区域中 raw 值 `552` 的计数均为 **0**，且直方图呈现 133/128 增益造成的周期性空档
+  （例如 1004、1031、1057、1084、1110…以及 552、579、605…）。
+- `_DSC0269.ARW` 中 raw 值 `552` 的计数为 **13,700**；在 1000..14999 区间仅剩 **1** 个
+  空桶（13655），周期性空档消失。这是 PGA（133/128 增益）旁路已实际作用于成片 RAW 的
+  直接像素证据，不是界面状态推断。
+- 抽查时 0265～0268 与 0269 并不同场景（0269 为桌面物体），因此未用整幅亮度差异来证明
+  SHD/LGA；Lim28 的强效果需要约 4 秒以上曝光，MXCM 需要针对 PDAF 邻域的专项比较。
+  同一“全部 RAW 旁路”操作通过 FL4 的一次 `APPLY 0x1F` 写入五项并在回读不符时整体回滚，
+  但其余四项仍待后续专项 A/B 验收。
+- 现有 B 槽 `seq=11` 继续作为回退路径；本轮未写相机 Flash，关机即恢复原厂 RAW 处理。

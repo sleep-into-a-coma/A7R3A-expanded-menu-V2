@@ -2468,6 +2468,52 @@ static uint32_t raw_ov_failing_guards(uint32_t bits)
     return bad;
 }
 
+/* Read-only diagnostic for the A7R3A port.  It prints only when the observed
+ * signature changes, so a long-running menu poll does not flood the kernel log.
+ * It does not alter raw_ov_state()'s safety decisions. */
+static void raw_ov_diag_log(uint32_t mask, uint32_t known)
+{
+    static uint32_t last_sig;
+    static uint32_t last_head;
+    static uint32_t last_bad;
+    static int seen;
+    uint8_t vals[A7R3_RAW_OV_COUNT];
+    uint8_t desc[4];
+    uint8_t tail[A7R3_RAW_OV_DESC_TAIL_LEN];
+    uint32_t head = 0xffffffffu;
+    uint32_t bad = 0xffffffffu;
+    uint32_t sig, i;
+
+    for (i = 0; i < A7R3_RAW_OV_COUNT; i++) {
+        if (raw_ov_read(A7R3_RAW_OV_BYTES[i].va, &vals[i], 1u) != 0)
+            vals[i] = 0xffu;
+    }
+    if (raw_ov_read(A7R3_RAW_OV_DESC_VA, desc, sizeof(desc)) == 0) {
+        head = (uint32_t)desc[0] | ((uint32_t)desc[1] << 8) |
+               ((uint32_t)desc[2] << 16) | ((uint32_t)desc[3] << 24);
+    }
+    if (raw_ov_read(A7R3_RAW_OV_DESC_VA + 1u, tail, sizeof(tail)) == 0) {
+        bad = 0u;
+        for (i = 0; i < sizeof(tail); i++) {
+            if (tail[i] != A7R3_RAW_OV_DESC_TAIL[i]) {
+                bad = i + 1u;
+                break;
+            }
+        }
+    }
+
+    sig = mask | (known << 8);
+    if (seen && sig == last_sig && head == last_head && bad == last_bad)
+        return;
+    seen = 1;
+    last_sig = sig;
+    last_head = head;
+    last_bad = bad;
+    printk("a7r3_fl4: rawov_diag mask=%02x known=%02x vals=%02x,%02x,%02x,%02x,%02x desc0=%08x tail_bad=%u\n",
+           mask, known, vals[0], vals[1], vals[2], vals[3], vals[4],
+           head, bad);
+}
+
 static uint8_t raw_ov_value(uint32_t idx, uint32_t mask)
 {
     return (mask & (1u << idx)) ? A7R3_RAW_OV_BYTES[idx].off : A7R3_RAW_OV_BYTES[idx].stock;
@@ -2536,6 +2582,7 @@ static long raw_ov_control(unsigned long cmd)
         ret = raw_ov_state(&mask, &known);
         if (ret != 0)
             return (long)ret;
+        raw_ov_diag_log(mask, known);
         if (cmd == A7R3_RAW_OV_CMD_CHECK)
             return (long)raw_ov_failing_guards(A7R3_RAW_OV_MASK_ALL);
         return (known == A7R3_RAW_OV_MASK_ALL) ? (long)mask : -84L;
