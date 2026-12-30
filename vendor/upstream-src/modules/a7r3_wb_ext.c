@@ -8,6 +8,8 @@
 #include "a7r3_sys.h"
 #include "a7r3_fb.h"
 #include "a7r3_draw.h"
+#include "a7r3_draw_latin4.h"
+#include "a7r3_i18n.h"
 #include "a7r3_pb_focus.h"
 #include "a7r3_menu_touch.h"
 #include "a7r3_lut_view.h"
@@ -179,6 +181,7 @@ static int          g_ovl_sy = 180;
 static unsigned     g_ovl_last_ms;
 static unsigned     g_ovl_flash_until;
 static int          g_ovl_flash_ok;
+static int          g_ovl_flash_rc;
 static volatile int g_tp_grab;
 static volatile int g_tp_dragging;
 static volatile int g_tp_hold_fired;
@@ -973,6 +976,7 @@ static int wb_ovl_can_show(void)
     if (a7r3_radial_menu_is_open() || a7r3_radial_menu_is_cfg_open() ||
         a7r3_menu_touch_menu_open() ||
         a7r3_menu_touch_fn_open() || a7r3_menu_touch_wb_open() ||
+        a7r3_menu_touch_fn_belt_open() ||
         a7r3_lut_view_is_open() || a7r3_display_cal_is_view_open() ||
         a7r3_dexp_browser_is_open())
         return 0;
@@ -1111,7 +1115,9 @@ static void wb_ovl_render(unsigned now)
     uint16_t hdr_bg    = A7R3_RGBA4444(0x1, 0x1, 0x1, 0xd);
     uint16_t txt_col   = A7R3_RGBA4444(0xf, 0xf, 0xf, 0xf);
     uint16_t dim_col   = A7R3_RGBA4444(0x9, 0x9, 0x9, 0xb);
-    const struct wb_glyph *hdr_g = &WB_G_BX_HOLD;
+    int use_en = (a7r3_i18n_get_lang() == (unsigned)A7R3_LANG_EN);
+    const struct wb_glyph  *hdr_g = &WB_G_BX_HOLD;
+    enum a7r3_msg_id hdr_id = MSG_WB_BX_HOLD;
 
     for (i = 0; i < WB_OVL_W * WB_OVL_H; i++)
         g_wb_img[i] = 0u;
@@ -1120,9 +1126,12 @@ static void wb_ovl_render(unsigned now)
         frame_col = g_ovl_flash_ok ? A7R3_RGBA4444(0x3, 0xf, 0x6, 0xf)
                                    : A7R3_RGBA4444(0xf, 0x3, 0x3, 0xf);
         hdr_g = g_ovl_flash_ok ? &WB_G_BX_OK : &WB_G_BX_DARK;
+        hdr_id = g_ovl_flash_ok ? MSG_WB_BX_OK
+                                : ((g_ovl_flash_rc == -2) ? MSG_WB_BX_DARK : MSG_WB_BX_ERR);
     } else if (g_tp_dragging) {
         frame_col = A7R3_RGBA4444(0x3, 0xd, 0xf, 0xf);
         hdr_g = &WB_G_BX_MOVE;
+        hdr_id = MSG_WB_BX_MOVE;
     } else if (g_tp_grab && !g_tp_hold_fired) {
         unsigned el = (unsigned)(now - g_tp_down_ms);
         if (el > WB_HOLD_START_MS) {
@@ -1132,6 +1141,7 @@ static void wb_ovl_render(unsigned now)
             frame_col = A7R3_RGBA4444(0xf, 0x7, 0x1, 0xf);
         }
         hdr_g = &WB_G_BX_HOLD;
+        hdr_id = MSG_WB_BX_HOLD;
     }
 
     /* Header pill (rounded corners) */
@@ -1156,8 +1166,13 @@ static void wb_ovl_render(unsigned now)
             g_wb_img[(WB_OVL_HDR_H - 1) * WB_OVL_W + x] = dim_col;
     }
 
-    wb_draw_glyph_box((WB_OVL_W - (int)hdr_g->w) / 2,
-                      (WB_OVL_HDR_H - (int)hdr_g->h) / 2, hdr_g, txt_col);
+    if (use_en)
+        a7r3_l4_draw_centered_s(g_wb_img, WB_OVL_W, WB_OVL_W, WB_OVL_H,
+                                WB_OVL_W / 2, WB_OVL_HDR_H / 2,
+                                &g_a7r3_l4_ui_11s, a7r3_tr(hdr_id), txt_col);
+    else
+        wb_draw_glyph_box((WB_OVL_W - (int)hdr_g->w) / 2,
+                          (WB_OVL_HDR_H - (int)hdr_g->h) / 2, hdr_g, txt_col);
 
     /* Transparent 128x128 sampling reticle: 1px thin border + 2px corner brackets + center + */
     for (i = 0; i < WB_OVL_BOX_SZ; i++) {
@@ -1349,6 +1364,21 @@ static void wb_panel_render(void)
     static const struct wb_glyph *const k_val_damp[5] = {
         &WB_G_D_STK, &WB_G_D_FST, &WB_G_D_SLW, &WB_G_D_VSL, &WB_G_D_FRZ
     };
+    static const enum a7r3_msg_id k_lbl_p1_id[6] = {
+        MSG_WB_MODE, MSG_WB_KELVIN, MSG_WB_TINT, MSG_WB_LOCK, MSG_WB_DAMP, MSG_WB_BOX
+    };
+    static const enum a7r3_msg_id k_lbl_p2_id[6] = {
+        MSG_WB_WP, MSG_WB_WARM, MSG_WB_MID_GM, MSG_WB_COOL, MSG_WB_CLAMP, MSG_WB_SAMPLE
+    };
+    static const enum a7r3_msg_id k_val_mode_id[5] = {
+        MSG_WB_M_OFF, MSG_WB_M_MON, MSG_WB_M_KLVN, MSG_WB_M_RAW, MSG_WB_M_BIAS
+    };
+    static const enum a7r3_msg_id k_val_lock_id[5] = {
+        MSG_WB_L_OFF, MSG_WB_L_S1, MSG_WB_L_S2, MSG_WB_L_REC, MSG_WB_L_ON
+    };
+    static const enum a7r3_msg_id k_val_damp_id[5] = {
+        MSG_WB_D_STK, MSG_WB_D_FST, MSG_WB_D_SLW, MSG_WB_D_VSL, MSG_WB_D_FRZ
+    };
     const int W = WB_PANEL_W, H = WB_PANEL_H;
     const uint16_t c_bg     = A7R3_RGBA4444(1, 1, 2, 0xf);
     const uint16_t c_hdr    = A7R3_RGBA4444(2, 2, 3, 0xf);
@@ -1359,7 +1389,8 @@ static void wb_panel_render(void)
     const uint16_t c_ok     = A7R3_RGBA4444(0x3, 0xf, 0x6, 0xf);
     const uint16_t c_txt    = A7R3_RGBA4444(0xf, 0xf, 0xf, 0xf);
     const uint16_t c_dim    = A7R3_RGBA4444(9, 9, 0xa, 0xf);
-    const struct wb_glyph *pg = g_view_page ? &WB_G_P2 : &WB_G_P1;
+    int use_en = (a7r3_i18n_get_lang() == (unsigned)A7R3_LANG_EN);
+    const struct wb_glyph  *pg = g_view_page ? &WB_G_P2 : &WB_G_P1;
     int r;
 
     a7r3_draw_fill_rect_s(g_panel_img, W, W, H, 0, 0, W, H, c_bg);
@@ -1369,7 +1400,12 @@ static void wb_panel_render(void)
     a7r3_draw_fill_rect_s(g_panel_img, W, W, H, W - 1, 0, 1, H, c_border);
     a7r3_draw_fill_rect_s(g_panel_img, W, W, H, 0, WB_PANEL_HDR_H, W, 1, c_border);
 
-    wb_draw_glyph_p(12, (WB_PANEL_HDR_H - (int)WB_G_TITLE.h) / 2, &WB_G_TITLE, c_txt);
+    if (use_en)
+        a7r3_l4_draw_s(g_panel_img, W, W, H, 12,
+                       (WB_PANEL_HDR_H + (int)g_a7r3_l4_title_15b.cap_height) / 2,
+                       &g_a7r3_l4_title_15b, a7r3_tr(MSG_WB_TITLE), c_txt);
+    else
+        wb_draw_glyph_p(12, (WB_PANEL_HDR_H - (int)WB_G_TITLE.h) / 2, &WB_G_TITLE, c_txt);
     /* Page toggle pill at header right */
     a7r3_draw_fill_rect_s(g_panel_img, W, W, H, W - 44, 7, 36, 20, A7R3_RGBA4444(3, 3, 4, 0xf));
     a7r3_draw_fill_rect_s(g_panel_img, W, W, H, W - 44, 26, 36, 1, c_accent);
@@ -1384,7 +1420,10 @@ static void wb_panel_render(void)
         int ymid = ry + WB_PANEL_ROW_H / 2;
         int sel = (r == g_view_focus);
         const struct wb_glyph *lg = g_view_page ? k_lbl_p2[r] : k_lbl_p1[r];
-        const struct wb_glyph *vg = NULL;
+        enum a7r3_msg_id lid = g_view_page ? k_lbl_p2_id[r] : k_lbl_p1_id[r];
+        const struct wb_glyph  *vg = NULL;
+        int has_vid = 0;
+        enum a7r3_msg_id vid = MSG_WB_OFF;
         char val[16];
         unsigned p = 0u;
         int hi_ok = 0;
@@ -1393,31 +1432,50 @@ static void wb_panel_render(void)
         if (sel)
             a7r3_draw_fill_rect_s(g_panel_img, W, W, H, 8, ry, 3, WB_PANEL_ROW_H, c_accent);
 
-        wb_draw_glyph_p(18, ymid - (int)lg->h / 2 - ((!g_view_page && (r == WBR_KELVIN || r == WBR_TINT)) ? 4 : 0),
-                        lg, sel ? c_txt : c_dim);
+        if (use_en) {
+            int row_cy = ymid - ((!g_view_page && (r == WBR_KELVIN || r == WBR_TINT)) ? 4 : 0);
+            a7r3_l4_draw_s(g_panel_img, W, W, H, 18,
+                           row_cy + (int)g_a7r3_l4_body_13r.cap_height / 2,
+                           &g_a7r3_l4_body_13r, a7r3_tr(lid), sel ? c_txt : c_dim);
+        } else {
+            wb_draw_glyph_p(18, ymid - (int)lg->h / 2 - ((!g_view_page && (r == WBR_KELVIN || r == WBR_TINT)) ? 4 : 0),
+                            lg, sel ? c_txt : c_dim);
+        }
 
         val[0] = '\0';
         if (!g_view_page) {
             switch (r) {
-            case WBR_MODE:   vg = k_val_mode[(g_mode >= 0 && g_mode < 5) ? g_mode : 0]; hi_ok = (g_mode != 0); break;
+            case WBR_MODE: {
+                int idx = (g_mode >= 0 && g_mode < 5) ? g_mode : 0;
+                vg = k_val_mode[idx]; vid = k_val_mode_id[idx]; has_vid = 1; hi_ok = (g_mode != 0); break;
+            }
             case WBR_KELVIN: p = fmt_i32(val, sizeof(val), p, g_kelvin); p = fmt_str(val, sizeof(val), p, "K"); break;
             case WBR_TINT:   if (g_tint > 0) p = fmt_str(val, sizeof(val), p, "+"); p = fmt_i32(val, sizeof(val), p, g_tint); break;
-            case WBR_LOCK:   vg = k_val_lock[(g_lock_mode >= 0 && g_lock_mode < 5) ? g_lock_mode : 0]; hi_ok = (g_lock_mode != 0); break;
-            case WBR_DAMP:   vg = k_val_damp[(g_damping >= 0 && g_damping < 5) ? g_damping : 0]; hi_ok = (g_damping != 0); break;
-            case WBR_BOX:    vg = g_ovl_on ? &WB_G_ON : &WB_G_OFF; hi_ok = g_ovl_on; break;
+            case WBR_LOCK: {
+                int idx = (g_lock_mode >= 0 && g_lock_mode < 5) ? g_lock_mode : 0;
+                vg = k_val_lock[idx]; vid = k_val_lock_id[idx]; has_vid = 1; hi_ok = (g_lock_mode != 0); break;
+            }
+            case WBR_DAMP: {
+                int idx = (g_damping >= 0 && g_damping < 5) ? g_damping : 0;
+                vg = k_val_damp[idx]; vid = k_val_damp_id[idx]; has_vid = 1; hi_ok = (g_damping != 0); break;
+            }
+            case WBR_BOX:    vg = g_ovl_on ? &WB_G_ON : &WB_G_OFF; vid = g_ovl_on ? MSG_WB_ON : MSG_WB_OFF; has_vid = 1; hi_ok = g_ovl_on; break;
             default: break;
             }
         } else {
             switch (r) {
             case WBR2_WP:
-                if (g_wp_assist == 0) vg = &WB_G_OFF;
+                if (g_wp_assist == 0) { vg = &WB_G_OFF; vid = MSG_WB_OFF; has_vid = 1; }
                 else { p = fmt_str(val, sizeof(val), p, g_wp_assist == 2 ? "40%" : "20%"); hi_ok = 1; }
                 break;
             case WBR2_WARM:   if (g_zone_warm > 0) p = fmt_str(val, sizeof(val), p, "+"); p = fmt_i32(val, sizeof(val), p, g_zone_warm); p = fmt_str(val, sizeof(val), p, "%"); break;
             case WBR2_MID_GM: if (g_zone_mid_gm > 0) p = fmt_str(val, sizeof(val), p, "+"); p = fmt_i32(val, sizeof(val), p, g_zone_mid_gm); break;
             case WBR2_COOL:   if (g_zone_cool > 0) p = fmt_str(val, sizeof(val), p, "+"); p = fmt_i32(val, sizeof(val), p, g_zone_cool); p = fmt_str(val, sizeof(val), p, "%"); break;
-            case WBR2_CLAMP:  vg = (g_awb_clamp == 2) ? &WB_G_HIGH : ((g_awb_clamp == 1) ? &WB_G_MID : &WB_G_OFF); hi_ok = (g_awb_clamp > 0); break;
-            case WBR2_SAMPLE: vg = &WB_G_EXEC; break;
+            case WBR2_CLAMP:
+                vg = (g_awb_clamp == 2) ? &WB_G_HIGH : ((g_awb_clamp == 1) ? &WB_G_MID : &WB_G_OFF);
+                vid = (g_awb_clamp == 2) ? MSG_WB_HIGH : ((g_awb_clamp == 1) ? MSG_WB_MID : MSG_WB_OFF);
+                has_vid = 1; hi_ok = (g_awb_clamp > 0); break;
+            case WBR2_SAMPLE: vg = &WB_G_EXEC; vid = MSG_WB_EXEC; has_vid = 1; break;
             default: break;
             }
         }
@@ -1426,10 +1484,20 @@ static void wb_panel_render(void)
         {
             uint16_t vc = hi_ok ? c_ok : (sel ? c_accent : c_txt);
             int vy = ymid - ((!g_view_page && (r == WBR_KELVIN || r == WBR_TINT)) ? 4 : 0);
-            if (vg)
+            if (use_en) {
+                if (has_vid)
+                    a7r3_l4_draw_right_s(g_panel_img, W, W, H, W - 16,
+                                         vy + (int)g_a7r3_l4_body_13r.cap_height / 2,
+                                         &g_a7r3_l4_body_13r, a7r3_tr(vid), vc);
+                else
+                    a7r3_l4_draw_right_s(g_panel_img, W, W, H, W - 16,
+                                         vy + (int)g_a7r3_l4_num_13b.cap_height / 2,
+                                         &g_a7r3_l4_num_13b, val, vc);
+            } else if (vg) {
                 wb_draw_glyph_p(W - 16 - (int)vg->w, vy - (int)vg->h / 2, vg, vc);
-            else
+            } else {
                 wb_draw_asc_p(W - 16 - wb_asc_width(val), vy, val, vc);
+            }
         }
 
         if (!g_view_page && (r == WBR_KELVIN || r == WBR_TINT)) {
@@ -1489,7 +1557,12 @@ static void wb_panel_render(void)
                                    1);
         }
     }
-    wb_draw_glyph_p((W - (int)WB_G_HINT.w) / 2, H - 17, &WB_G_HINT, c_dim);
+    if (use_en)
+        a7r3_l4_draw_centered_s(g_panel_img, W, W, H, W / 2,
+                                (H - 17) + (int)WB_G_HINT.h / 2,
+                                &g_a7r3_l4_ui_11s, a7r3_tr(MSG_WB_HINT), c_dim);
+    else
+        wb_draw_glyph_p((W - (int)WB_G_HINT.w) / 2, H - 17, &WB_G_HINT, c_dim);
 }
 
 static int wb_hud_can_show(void)
@@ -1503,6 +1576,7 @@ static int wb_hud_can_show(void)
     if (a7r3_radial_menu_is_open() || a7r3_radial_menu_is_cfg_open() ||
         a7r3_menu_touch_menu_open() ||
         a7r3_menu_touch_fn_open() || a7r3_menu_touch_wb_open() ||
+        a7r3_menu_touch_fn_belt_open() ||
         a7r3_lut_view_is_open() || a7r3_display_cal_is_view_open() ||
         a7r3_dexp_browser_is_open())
         return 0;
@@ -1530,7 +1604,9 @@ static void wb_hud_render(void)
     const uint16_t c_dim    = A7R3_RGBA4444(0xa, 0xa, 0xb, 0xf);
     int lock_on = want_lock_active();
     uint16_t top_col = lock_on ? c_ok : ((g_wp_assist > 0) ? c_cyan : c_accent);
-    const struct wb_glyph *mg;
+    int use_en = (a7r3_i18n_get_lang() == (unsigned)A7R3_LANG_EN);
+    const struct wb_glyph  *mg;
+    enum a7r3_msg_id mid = MSG_WB_M_MON;
     int est_k = g_kelvin, est_t = g_tint;
     char sbuf[16];
     unsigned p;
@@ -1556,15 +1632,19 @@ static void wb_hud_render(void)
 
     /* Row 1: crisp Chinese mode glyph */
     switch (g_mode) {
-    case A7R3_WB_EXT_KELVIN:    mg = &WB_G_M_KLVN; break;
-    case A7R3_WB_EXT_BIAS_ONLY: mg = &WB_G_M_BIAS; break;
-    case A7R3_WB_EXT_RAW_GAIN:  mg = &WB_G_M_RAW;  break;
-    case A7R3_WB_EXT_MONITOR:   mg = &WB_G_M_MON;  break;
-    default:                    mg = lock_on ? &WB_G_L_ON : &WB_G_M_MON; break;
+    case A7R3_WB_EXT_KELVIN:    mg = &WB_G_M_KLVN; mid = MSG_WB_M_KLVN; break;
+    case A7R3_WB_EXT_BIAS_ONLY: mg = &WB_G_M_BIAS; mid = MSG_WB_M_BIAS; break;
+    case A7R3_WB_EXT_RAW_GAIN:  mg = &WB_G_M_RAW;  mid = MSG_WB_M_RAW;  break;
+    case A7R3_WB_EXT_MONITOR:   mg = &WB_G_M_MON;  mid = MSG_WB_M_MON;  break;
+    default:                    mg = lock_on ? &WB_G_L_ON : &WB_G_M_MON; mid = lock_on ? MSG_WB_L_ON : MSG_WB_M_MON; break;
     }
-    a7r3_draw_alpha4_s(g_hud_img, W, W, H,
-                       (W - (int)mg->w) / 2, 13 - (int)mg->h / 2,
-                       (int)mg->w, (int)mg->h, mg->alpha4, top_col);
+    if (use_en)
+        a7r3_l4_draw_centered_s(g_hud_img, W, W, H, W / 2, 13,
+                                &g_a7r3_l4_ui_11s, a7r3_tr(mid), top_col);
+    else
+        a7r3_draw_alpha4_s(g_hud_img, W, W, H,
+                           (W - (int)mg->w) / 2, 13 - (int)mg->h / 2,
+                           (int)mg->w, (int)mg->h, mg->alpha4, top_col);
     a7r3_draw_fill_rect_s(g_hud_img, W, W, H, 6, 24, W - 12, 1, c_border);
 
     /* Estimate displayed Kelvin & G/M */
@@ -1589,7 +1669,10 @@ static void wb_hud_render(void)
     p = fmt_i32(sbuf, sizeof(sbuf), p, est_k);
     p = fmt_str(sbuf, sizeof(sbuf), p, "K");
     sbuf[p] = '\0';
-    {
+    if (use_en) {
+        a7r3_l4_draw_centered_s(g_hud_img, W, W, H, W / 2, 40,
+                                &g_a7r3_l4_num_13b, sbuf, c_txt);
+    } else {
         int aw = 0;
         const char *cp = sbuf;
         while (*cp) {
@@ -2091,6 +2174,7 @@ void a7r3_wb_ext_tick(void)
         g_tp_sample_req = 0;
         rc = a7r3_wb_ext_sample_box_apply(-1);
         g_ovl_flash_ok = (rc == 0) ? 1 : 0;
+        g_ovl_flash_rc = rc;
         g_ovl_flash_until = now + WB_FLASH_MS;
         g_ovl_dirty = 1;
         a7r3_fb_toast_show(rc == 0 ? "WB SAMPLED OK" : (rc == -2 ? "WB TOO DARK" : "WB SAMPLE ERR"), 1100u);

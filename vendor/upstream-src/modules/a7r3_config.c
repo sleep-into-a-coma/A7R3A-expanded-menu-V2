@@ -9,8 +9,11 @@
 #include "a7r3_focus_bracket_view.h"
 #include "a7r3_radial_menu.h"
 #include "a7r3_frame_mask.h"
+#include "a7r3_i18n.h"
 #include "a7r3_input.h"
 #include "a7r3_liro.h"
+#include "a7r3_gyro_log.h"
+#include "a7r3_vis_trig.h"
 #include "a7r3_long_exp.h"
 #include "a7r3_lut.h"
 #include "a7r3_lut_view.h"
@@ -27,6 +30,9 @@
 #include "a7r3_wb_ext.h"
 #include "a7r3_wifi5g.h"
 #include "a7r3_ptp_raw.h"
+#include "a7r3_laea5.h"
+#include "a7r3_pixel_bin.h"
+#include "a7r3_ftp_sync.h"
 
 #define CFG_SD_DIR          "A7R3EXT"
 #define CFG_SD_REL_PATH     "A7R3EXT\\CONFIG.CFG"
@@ -469,6 +475,14 @@ DECL_DCAL_PARAM_WRAPPERS(hue,   A7R3_DCAL_PARAM_HUE)
 DECL_DCAL_PARAM_WRAPPERS(rgain, A7R3_DCAL_PARAM_RGAIN)
 DECL_DCAL_PARAM_WRAPPERS(ggain, A7R3_DCAL_PARAM_GGAIN)
 DECL_DCAL_PARAM_WRAPPERS(bgain, A7R3_DCAL_PARAM_BGAIN)
+DECL_DCAL_PARAM_WRAPPERS(gamma,    A7R3_DCAL_PARAM_GAMMA)
+DECL_DCAL_PARAM_WRAPPERS(contrast, A7R3_DCAL_PARAM_CONTRAST)
+DECL_DCAL_PARAM_WRAPPERS(bright,   A7R3_DCAL_PARAM_BRIGHT)
+DECL_DCAL_PARAM_WRAPPERS(black,    A7R3_DCAL_PARAM_BLACK)
+DECL_DCAL_PARAM_WRAPPERS(white,    A7R3_DCAL_PARAM_WHITE)
+DECL_DCAL_PARAM_WRAPPERS(gamma_r,  A7R3_DCAL_PARAM_GAMMA_R)
+DECL_DCAL_PARAM_WRAPPERS(gamma_g,  A7R3_DCAL_PARAM_GAMMA_G)
+DECL_DCAL_PARAM_WRAPPERS(gamma_b,  A7R3_DCAL_PARAM_GAMMA_B)
 
 /* CONFIG.CFG load applies liro.menu without implying a flash is mounted;
  * only the menu toggle itself latches physical flash presence. */
@@ -477,6 +491,17 @@ static void cfg_liro_menu_set(int on)
     a7r3_liro_menu_set_enabled(on);
     if (g_cfg_loading && a7r3_liro_menu_enabled())
         a7r3_liro_menu_clear_phys_latch();
+}
+
+static int cfg_ui_lang_get(void)
+{
+    return (int)a7r3_i18n_get_lang();
+}
+
+static void cfg_ui_lang_set(int v)
+{
+    int clamped = clamp_int(v, 0, (int)A7R3_LANG_COUNT - 1);
+    a7r3_i18n_set_lang((unsigned)clamped);
 }
 
 /* =========================================================================
@@ -491,6 +516,7 @@ static void cfg_liro_menu_set(int on)
 
 static const struct a7r3_cfg_entry g_cfg_table[] = {
     CFG_INT("cfg.autosave",     0, 1,  NULL,                          a7r3_config_get_auto_save,         a7r3_config_set_auto_save),
+    CFG_INT("ui_lang",          0, (int)A7R3_LANG_COUNT - 1, NULL,    cfg_ui_lang_get,                   cfg_ui_lang_set),
 
     /* Page 1: UI / overlays / input */
     CFG_INT("ev_shield",        0, 1,  NULL,                          a7r3_input_get_ev_dial_shield,     a7r3_input_set_ev_dial_shield),
@@ -524,18 +550,26 @@ static const struct a7r3_cfg_entry g_cfg_table[] = {
     CFG_INT("lut.side",         0, 1,  cfg_lut_view_ready,            a7r3_lut_view_get_side,            a7r3_lut_view_set_side),
     CFG_INT("lut.s1_exit",      0, 1,  cfg_lut_view_ready,            a7r3_lut_view_get_s1_exit,         a7r3_lut_view_set_s1_exit),
 
-    /* DisplayCal: sliders without VPH write first -> sidebar prefs -> preset (applies matrix) */
-    CFG_INT("dcal.temp",      -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_temp_get,                 cfg_dcal_temp_set),
-    CFG_INT("dcal.tint",      -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_tint_get,                 cfg_dcal_tint_set),
-    CFG_INT("dcal.sat",       -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_sat_get,                  cfg_dcal_sat_set),
-    CFG_INT("dcal.hue",       -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_hue_get,                  cfg_dcal_hue_set),
-    CFG_INT("dcal.r_gain",    -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_rgain_get,                cfg_dcal_rgain_set),
-    CFG_INT("dcal.g_gain",    -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_ggain_get,                cfg_dcal_ggain_set),
-    CFG_INT("dcal.b_gain",    -10, 10, a7r3_display_cal_is_ready,     cfg_dcal_bgain_get,                cfg_dcal_bgain_set),
+    /* DisplayCal: sliders without VPH write first -> sidebar prefs -> preset (applies matrix/LUT) */
+    CFG_INT("dcal.temp",      -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_temp_get,                 cfg_dcal_temp_set),
+    CFG_INT("dcal.tint",      -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_tint_get,                 cfg_dcal_tint_set),
+    CFG_INT("dcal.sat",       -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_sat_get,                  cfg_dcal_sat_set),
+    CFG_INT("dcal.hue",       -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_hue_get,                  cfg_dcal_hue_set),
+    CFG_INT("dcal.r_gain",    -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_rgain_get,                cfg_dcal_rgain_set),
+    CFG_INT("dcal.g_gain",    -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_ggain_get,                cfg_dcal_ggain_set),
+    CFG_INT("dcal.b_gain",    -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_bgain_get,                cfg_dcal_bgain_set),
+    CFG_INT("dcal.gamma",     -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_gamma_get,                cfg_dcal_gamma_set),
+    CFG_INT("dcal.contrast",  -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_contrast_get,             cfg_dcal_contrast_set),
+    CFG_INT("dcal.bright",    -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_bright_get,               cfg_dcal_bright_set),
+    CFG_INT("dcal.black",     -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_black_get,                cfg_dcal_black_set),
+    CFG_INT("dcal.white",     -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_white_get,                cfg_dcal_white_set),
+    CFG_INT("dcal.gamma_r",   -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_gamma_r_get,              cfg_dcal_gamma_r_set),
+    CFG_INT("dcal.gamma_g",   -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_gamma_g_get,              cfg_dcal_gamma_g_set),
+    CFG_INT("dcal.gamma_b",   -30, 30, a7r3_display_cal_is_ready,     cfg_dcal_gamma_b_get,              cfg_dcal_gamma_b_set),
     CFG_INT("dcal.side",        0, 1,  a7r3_display_cal_is_ready,     a7r3_display_cal_get_side,         a7r3_display_cal_set_side),
     CFG_INT("dcal.s1_exit",     0, 1,  a7r3_display_cal_is_ready,     a7r3_display_cal_get_s1_exit,      a7r3_display_cal_set_s1_exit),
     CFG_INT("dcal.shortcut",    0, 6,  a7r3_display_cal_is_ready,     a7r3_display_cal_get_shortcut,     cfg_dcal_shortcut_set),
-    CFG_INT("dcal.preset",      0, 5,  a7r3_display_cal_is_ready,     a7r3_display_cal_get_preset,       a7r3_display_cal_set_preset),
+    CFG_INT("dcal.preset",      0, 6,  a7r3_display_cal_is_ready,     a7r3_display_cal_get_preset,       a7r3_display_cal_set_preset),
 
     /* Focus Bracketing */
     CFG_INT("fb.shots",         0, 8,  a7r3_focus_bracket_is_ready,   a7r3_focus_bracket_get_shots_idx,  a7r3_focus_bracket_set_shots_idx),
@@ -596,6 +630,13 @@ static const struct a7r3_cfg_entry g_cfg_table[] = {
     /* May be enabled before libptp/libInfraUsbCmn load; a7r3_ptp_raw_tick()
      * finishes activation once the camera switches to PC Remote. */
     CFG_INT("ptp_raw",          0, 1,  NULL,                          a7r3_ptp_raw_get_enabled,          a7r3_ptp_raw_set_enabled),
+    CFG_INT("gyro_log",         0, 1,  a7r3_gyro_log_is_ready,        a7r3_gyro_log_get_enabled,         a7r3_gyro_log_set_enabled),
+    CFG_INT("laea5",            0, 1,  a7r3_laea5_is_ready,           a7r3_laea5_get_enabled,            a7r3_laea5_set_enabled),
+    CFG_INT("pixel_bin",        0, 1,  a7r3_pixel_bin_is_ready,       a7r3_pixel_bin_get_enabled,        a7r3_pixel_bin_set_enabled),
+    CFG_INT("ftp_sync",         0, 1,  a7r3_ftp_sync_is_ready,        a7r3_ftp_sync_get_enabled,         a7r3_ftp_sync_set_enabled),
+    /* Persist sensitivity & zone only; visual trigger always boots OFF to avoid unexpected shots on startup. */
+    CFG_INT("vis_trig.sens",    0, A7R3_VTRIG_SENS_COUNT - 1, a7r3_vis_trig_is_ready, a7r3_vis_trig_get_sens, a7r3_vis_trig_set_sens),
+    CFG_INT("vis_trig.zone",    0, A7R3_VTRIG_ZONE_COUNT - 1, a7r3_vis_trig_is_ready, a7r3_vis_trig_get_zone, a7r3_vis_trig_set_zone),
 };
 
 #define CFG_TABLE_COUNT ((unsigned)(sizeof(g_cfg_table) / sizeof(g_cfg_table[0])))

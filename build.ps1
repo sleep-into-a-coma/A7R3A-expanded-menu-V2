@@ -55,6 +55,10 @@ if (-not $Out) { $Out = Join-Path $root "build\addon_lut.so" }
 Write-Host "[1/6] rebase latest upstream -> build/src" -ForegroundColor Cyan
 & $py (Join-Path $root "tools\rebase_latest.py")
 if ($LASTEXITCODE -ne 0) { throw "rebase_latest.py failed" }
+Write-Host "[1b/6] runtime i18n catalog check" -ForegroundColor Cyan
+& $py (Join-Path $root "tools\gen_i18n.py") --catalog-dir (Join-Path $root "tools\i18n") `
+    --out (Join-Path $root "vendor\upstream-src\core\a7r3_i18n_table.h") --check
+if ($LASTEXITCODE -ne 0) { throw "runtime i18n catalog/header mismatch" }
 Write-Host "[2/6] A7R3A source patches" -ForegroundColor Cyan
 & $py (Join-Path $root "tools\port_patches_latest.py")
 if ($LASTEXITCODE -ne 0) { throw "port_patches_latest.py failed" }
@@ -85,7 +89,7 @@ if ($RebaseOnly) { return }
 
 # ---------------------------------------------------------------- 2. compile
 Write-Host "[3/6] compile" -ForegroundColor Cyan
-$coreNames = @("a7r3_sys.c", "a7r3_fb.c", "a7r3_draw.c", "a7r3_input.c", "a7r3_rt.c")
+$coreNames = @("a7r3_sys.c", "a7r3_fb.c", "a7r3_draw.c", "a7r3_draw_latin4.c", "a7r3_input.c", "a7r3_i18n.c", "a7r3_rt.c")
 $moduleNames = @(
     "a7r3_dual_hud.c", "a7r3_pb_focus.c", "a7r3_pb_wave.c", "a7r3_lv_wave.c",
     "a7r3_audio_pos.c", "a7r3_disp_state.c", "a7r3_radial_menu.c",
@@ -99,7 +103,9 @@ $moduleNames = @(
     "a7r3_native_tab7.c",
     "a7r3_frame_mask.c", "a7r3_aspect43.c", "a7r3_video_mod.c", "a7r3_hevc_mux.c",
     "a7r3_long_exp.c", "a7r3_kmod.c",
-    "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_wb_ext.c", "a7r3_ptp_raw.c", "a7r3_liro.c", "a7r3_feature_stubs.c"
+    "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_wb_ext.c", "a7r3_ptp_raw.c", "a7r3_liro.c",
+    "a7r3_gyro_log.c", "a7r3_laea5.c", "a7r3_pixel_bin.c", "a7r3_ftp_sync.c", "a7r3_vis_trig.c",
+    "a7r3_feature_stubs.c"
 )
 $sources = @((Join-Path $root "local\a7r3a_entry.c"),
              (Join-Path $root "local\a7r3a_mem.c"))
@@ -114,6 +120,7 @@ $zargs = @(
     '-target', 'arm-linux-gnueabi', '-mcpu=cortex_a9', '-mfloat-abi=soft',
     '-shared', '-fPIC', '-O2', '-nostdlib', '-ffreestanding', '-fno-builtin',
     '-fno-exceptions', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables',
+    '-Wno-date-time', '-DA7R3A_BUILD=1',
     '-fvisibility=hidden',
     # LIRO ("插灯曝光模拟") is restored using the A7R3A converter table and
     # mapped libObj/viewUnified2 capabilities; WB_EXT and PTP_RAW use the
@@ -159,6 +166,8 @@ if ($LASTEXITCODE -ne 0) { throw "strong undefined symbols present" }
 if ($LASTEXITCODE -ne 0) { throw "aspect43 fix regression check failed" }
 & $py (Join-Path $root "tools\check_liro_fix.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "LIRO build regression check failed" }
+& $py (Join-Path $root "tools\check_v361_carry.py")
+if ($LASTEXITCODE -ne 0) { throw "v3.6.1 / V2.22fix carry check failed" }
 
 Write-Host "[6/6] done" -ForegroundColor Cyan
 Write-Host "[OK] $Out ($((Get-Item -LiteralPath $Out).Length) B)" -ForegroundColor Green

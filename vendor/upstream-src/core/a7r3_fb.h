@@ -129,6 +129,10 @@ void a7r3_fb_wb_box_hide(void);
 int  a7r3_fb_wb_hud_set(int x, int y, int w, int h, const uint16_t *pix);
 void a7r3_fb_wb_hud_hide(void);
 
+/* Mirror-symmetric left-side compact FTP status HUD pill (same 74x88 max size as WB HUD). */
+int  a7r3_fb_ftp_hud_set(int x, int y, int w, int h, const uint16_t *pix);
+void a7r3_fb_ftp_hud_hide(void);
+
 /* Dedicated 1:1 semi-transparent ghost preview slot (up to 640x480, zero extra copy).
  * Caller must keep `pix` buffer alive until a7r3_fb_ghost_hide() finishes.
  * Writes only into transparent (0) pixels using 32-bit pairs and 8-band partial repaints. */

@@ -40,6 +40,53 @@
 #define VU2_GROUP_PB_STAT_OFF   0x00a6e1e8UL
 #define VU2_CONT_PB_GRP_OFF     0x00a6e1e9UL
 
+/* Direct playback zoom API — verified A7R3 v3.10 viewUnified2.so PLTs/offsets */
+#define VU2_ZOOM_OPEN_VIEW_PLT  0x00152fdcUL /* ARM PLT: ViewBase::openView(this, name, 0, false) */
+#define VU2_ZOOM_CLOSE_VIEW_PLT 0x00154138UL /* ARM PLT: ViewBase::closeView(this, name) */
+#define VU2_ZOOM_REQ_EXEC_PLT   0x00155da0UL /* ARM PLT: CmnViewModelIfWrapper::requestModelExecute */
+#define VU2_ZOOM_GET_INFO_PLT   0x001592a8UL /* ARM PLT: CmnViewModelIfWrapper::getModelInfo */
+#define VU2_ZOOM_PS_CTOR_PLT    0x001584e8UL /* ARM PLT: ParamList::ParamList(unsigned int) */
+#define VU2_ZOOM_PS_DTOR_PLT    0x00157df4UL /* ARM PLT: ParamList::~ParamList() */
+#define VU2_ZOOM_PS_ADD_PLT     0x00157aa4UL /* ARM PLT: ParamList::add(unsigned long, void *) */
+#define VU2_ZOOM_NEW_PLT        0x00153a50UL /* ARM PLT: operator new(unsigned int) */
+#define VU2_ZOOM_PRMLONG_REAL   0x0015c9edUL /* Thumb: ParamInt::ParamInt(unsigned long) */
+#define VU2_ZOOM_PS_FIND_REAL   0x0015ca35UL /* Thumb: ParamList::find(unsigned int) */
+#define VU2_ZOOM_GETINT_REAL    0x0015ca2dUL /* Thumb: ParamInt::get() */
+
+/* Direct playback zoom API — verified A7R3 v3.10 viewUnified3.so ViewZoomPb slots */
+#define VU3_VZP_SLOT_DTOR1      0x000a8f68UL /* vptr[8] */
+#define VU3_VZP_SLOT_DTOR2      0x000a8f6cUL /* vptr[9] */
+#define VU3_VZP_SLOT_OPEN       0x000a9018UL /* vptr[52] */
+#define VU3_VZP_SLOT_INIT       0x000a9020UL /* vptr[54] */
+#define VU3_VZP_SLOT_EXIT       0x000a902cUL /* vptr[57] */
+#define VU3_VZP_SLOT_EV         0x000a9034UL /* vptr[59] */
+#define VU3_VZP_SLOT_ACT        0x000a9040UL /* vptr[62] dispatchAction */
+#define VU3_VZP_DTOR1_REAL      0x0003d4b5UL /* Thumb */
+#define VU3_VZP_DTOR2_REAL      0x0003d4e9UL /* Thumb */
+#define VU3_VZP_OPEN_REAL       0x0003d57dUL /* Thumb */
+#define VU3_VZP_INIT_REAL       0x0003d5c5UL /* Thumb */
+#define VU3_VZP_EXIT_REAL       0x0003d591UL /* Thumb */
+#define VU3_VZP_EV_REAL         0x000435c5UL /* Thumb */
+#define VU3_VZP_ACT_REAL        0x00044825UL /* Thumb */
+#define VU3_REQ_EXEC_GOT        0x000af160UL /* _ZN8ViewBase19requestModelExecuteEPKcmP9ParamList */
+
+/* Playback delete confirmation dialog — verified A7R3 v3.10 viewUnified5.so */
+#define VU5_DELTHIS_SLOT_DTOR1  0x000b7ce0UL /* vptr[8] */
+#define VU5_DELTHIS_SLOT_DTOR2  0x000b7ce4UL /* vptr[9] */
+#define VU5_DELTHIS_SLOT_INIT   0x000b7d98UL /* vptr[54] -> is_open = 1 */
+#define VU5_DELTHIS_SLOT_EXIT   0x000b7da4UL /* vptr[57] -> is_open = 0 */
+#define VU5_DELTHIS_SLOT_EV     0x000b7dacUL /* vptr[59] onEvent -> catch already-open */
+#define VU5_DELTHIS_DTOR1_REAL  0x0008c699UL /* Thumb */
+#define VU5_DELTHIS_DTOR2_REAL  0x0008c6cdUL /* Thumb */
+#define VU5_DELTHIS_INIT_REAL   0x0008c71dUL /* Thumb */
+#define VU5_DELTHIS_EXIT_REAL   0x0008c6e9UL /* Thumb */
+#define VU5_DELTHIS_EV_REAL     0x0008de3dUL /* Thumb */
+
+#define PBZ_MODEL_ID            "@M059"
+#define PBZ_VIEW_NAME           "view/ZOOM_PB"
+#define PBZ_ACT_EXIT            18u
+#define PBZ_INIT_MIN_RATIO      150UL /* A/B test: 1.50x vs 110 (1.10x) for native touch-drag */
+
 #define CB_ID_PLAY_STILL_SINGLE 0x40000022u
 #define CB_ID_READ_STILL_SINGLE 0x40000085u
 #define CB_ID_PLAY_MOVIE_START  0x40000017u
@@ -151,6 +198,139 @@ static volatile unsigned g_exif_orient;
 static volatile int g_focus_valid;
 static volatile int g_osd_cx;
 static volatile int g_osd_cy;
+
+typedef void (*pbz_open_view_fn)(void *self, const char *name, int a2, int a3);
+typedef void (*pbz_close_view_fn)(void *self, const char *name);
+typedef void (*pbz_req_exec_fn)(const char *model_id, unsigned long cmd, void *ps);
+typedef int  (*pbz_get_info_fn)(const char *model_id, int type, void *out_ps, const void *in_ps);
+typedef void (*pbz_ps_ctor_fn)(void *ps, unsigned int n);
+typedef void (*pbz_ps_dtor_fn)(void *ps);
+typedef void (*pbz_ps_add_fn)(void *ps, unsigned long key, void *param);
+typedef void *(*pbz_new_fn)(unsigned int sz);
+typedef void *(*pbz_prmlong_ctor_fn)(void *self, unsigned long val);
+typedef void *(*pbz_ps_find_fn)(void *ps, unsigned int key);
+typedef int  (*pbz_getint_fn)(void *param);
+typedef void *(*vzp_dtor_fn)(void *self);
+typedef int  (*vzp_open_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
+typedef int  (*vzp_init_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
+typedef int  (*vzp_exit_fn)(void *self);
+typedef int  (*vzp_ev_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
+typedef int  (*vzp_act_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
+typedef int  (*vzp_req_exec_fn)(void *self, const char *model_id, unsigned long action, void *ps);
+
+static int g_pbz_api_ready;
+static pbz_open_view_fn g_pbz_open_view;
+static pbz_close_view_fn g_pbz_close_view;
+static pbz_req_exec_fn g_pbz_req_exec;
+static pbz_get_info_fn g_pbz_get_info;
+static pbz_ps_ctor_fn g_pbz_ps_ctor;
+static pbz_ps_dtor_fn g_pbz_ps_dtor;
+static pbz_ps_add_fn g_pbz_ps_add;
+static pbz_new_fn g_pbz_new;
+static pbz_prmlong_ctor_fn g_pbz_prmlong_ctor;
+static pbz_ps_find_fn g_pbz_ps_find;
+static pbz_getint_fn g_pbz_getint;
+
+static volatile void *g_cur_vspb;
+static volatile void *g_cur_vzp;
+static volatile int g_pbz_req_open;
+static volatile int g_pbz_req_exit;
+static volatile int g_pbz_req_preseed_post;
+static volatile unsigned g_pbz_req_open_ms;
+static volatile unsigned g_pbz_open_seq;
+static unsigned g_last_pbz_open_seq;
+static volatile unsigned g_pbz_exit_seq;
+static unsigned g_last_pbz_exit_seq;
+
+/* One-shot intercept of ViewBase::requestModelExecute("@M059", 2, ps) in
+ * viewUnified3.so so ONLY the initial ratio (0x102=0, 0x103=110) is forced
+ * without altering TARGET_SETS_val or ShiftMode (preserves single-finger drag). */
+static volatile int g_pbz_force_min_once;
+static volatile unsigned g_pbz_force_min_ms;
+static volatile unsigned long *g_vzp_req_exec_slot;
+static unsigned long g_orig_vzp_req_exec;
+static vzp_req_exec_fn g_real_vzp_req_exec;
+
+/* Playback Zoom Scale record hook — verified A7R3 v3.10 libObj.so (PB-ZOOM-SCALE-V310.md).
+ * Leaves Sony's native 0x102 mode intact so reference/bounds/clip/60fps drag stay 100%
+ * functional, and rewrites ONLY index/current/first/saved after the original apply runs. */
+#define LIBOBJ_ZOOM_APPLY_OFF   0x0014bfb8UL /* Thumb; sole caller bl @ 0x14c5ee */
+#define A7R3_SYS_MPROTECT_NR    125L
+#define A7R3_SYS_CACHEFLUSH_NR  0x000f0002L
+
+struct a7r3_zoom_scale {
+    uint8_t  mode;
+    uint8_t  reserved;
+    uint16_t initial;
+    uint16_t reference;
+    uint16_t maximum;
+    uint16_t minimum;
+    uint16_t current;
+    uint8_t  steps;
+    uint8_t  index;
+    uint8_t  saved;
+    uint8_t  padding;
+    uint16_t first;
+};
+
+static const uint8_t g_zs_expected_prologue[16] = {
+    0x82, 0xb0, 0x2d, 0xe9, 0xf0, 0x47, 0x2d, 0xed,
+    0x04, 0x8b, 0x94, 0xb0, 0x10, 0xaf, 0x06, 0x46
+};
+
+static int g_zs_hooked;
+static uint8_t *g_zs_patch_addr;
+static uint8_t g_zs_orig_bytes[8];
+static uint8_t *g_zs_tramp_page;
+static unsigned long g_zs_tramp_entry; /* Thumb (|1) */
+static volatile uint32_t g_zs_reading; /* (max << 16) | current */
+static volatile int g_zs_req_active;
+static volatile unsigned g_zs_req_target;
+static volatile unsigned g_zs_req_ms;
+
+/* ViewDeleteThis4Single (viewUnified5.so) lazy hook state */
+static int g_del_hooked;
+static volatile int g_del_open;
+static volatile void *g_del_this;
+static volatile unsigned long *g_del_dtor1_slot;
+static volatile unsigned long *g_del_dtor2_slot;
+static volatile unsigned long *g_del_init_slot;
+static volatile unsigned long *g_del_exit_slot;
+static volatile unsigned long *g_del_ev_slot;
+static unsigned long g_orig_del_dtor1;
+static unsigned long g_orig_del_dtor2;
+static unsigned long g_orig_del_init;
+static unsigned long g_orig_del_exit;
+static unsigned long g_orig_del_ev;
+static vzp_dtor_fn g_real_del_dtor1;
+static vzp_dtor_fn g_real_del_dtor2;
+static vzp_init_fn g_real_del_init;
+static vzp_exit_fn g_real_del_exit;
+static vzp_ev_fn   g_real_del_ev;
+
+static unsigned long g_vu3_base;
+static int g_vzp_hooked;
+static volatile unsigned long *g_vzp_dtor1_slot;
+static volatile unsigned long *g_vzp_dtor2_slot;
+static volatile unsigned long *g_vzp_open_slot;
+static volatile unsigned long *g_vzp_init_slot;
+static volatile unsigned long *g_vzp_exit_slot;
+static volatile unsigned long *g_vzp_ev_slot;
+static volatile unsigned long *g_vzp_act_slot;
+static unsigned long g_orig_vzp_dtor1;
+static unsigned long g_orig_vzp_dtor2;
+static unsigned long g_orig_vzp_open;
+static unsigned long g_orig_vzp_init;
+static unsigned long g_orig_vzp_exit;
+static unsigned long g_orig_vzp_ev;
+static unsigned long g_orig_vzp_act;
+static vzp_dtor_fn g_real_vzp_dtor1;
+static vzp_dtor_fn g_real_vzp_dtor2;
+static vzp_open_fn g_real_vzp_open;
+static vzp_init_fn g_real_vzp_init;
+static vzp_exit_fn g_real_vzp_exit;
+static vzp_ev_fn   g_real_vzp_ev;
+static vzp_act_fn  g_real_vzp_act;
 
 static volatile unsigned g_other_cb_id;
 static volatile unsigned g_other_cb_len;
@@ -568,10 +748,16 @@ static int play_still_single_hook(void *self, unsigned long media,
                               opt, ctrl, exif_buf, flag, raw_info);
 }
 
+static void pbz_drain_vspb_ui(void *self);
+static void pbz_drain_vzp_ui(void *self);
+static int  pbz_send_step_cmd(unsigned long mag_mode);
+
 void a7r3_pb_focus_on_disp_mode(int mode)
 {
     g_pb_disp_mode = mode;
     a7r3_dsb();
+    (void)pbz_drain_vspb_ui;
+    (void)pbz_drain_vzp_ui;
 }
 
 __attribute__((noinline))
@@ -593,10 +779,593 @@ static void refresh_pb_group_type_ui(void *self)
     a7r3_dsb();
 }
 
+static int pbz_send_init_ratio_min(void)
+{
+    void *ps, *p_type, *p_ratio;
+    if (!g_pbz_api_ready)
+        return -1;
+    ps = g_pbz_new(0x14u);
+    if (!ps)
+        return -2;
+    g_pbz_ps_ctor(ps, 0u);
+    p_type = g_pbz_new(0x14u);
+    p_ratio = g_pbz_new(0x14u);
+    if (!p_type || !p_ratio) {
+        g_pbz_ps_dtor(ps);
+        return -3;
+    }
+    g_pbz_prmlong_ctor(p_type, 0UL);                  /* InitRatioType 0 = use iniRatio */
+    g_pbz_prmlong_ctor(p_ratio, PBZ_INIT_MIN_RATIO);  /* Sony type-3 constant 110 */
+    g_pbz_ps_add(ps, 0x102UL, p_type);
+    g_pbz_ps_add(ps, 0x103UL, p_ratio);
+    g_pbz_req_exec(PBZ_MODEL_ID, 2UL, ps);
+    return 0;
+}
+
+static void pbz_drain_vspb_ui(void *self)
+{
+    if (!self || !g_pbz_api_ready)
+        return;
+    if (g_pbz_req_open) {
+        g_pbz_req_open = 0;
+        a7r3_dsb();
+        (void)pbz_send_init_ratio_min();
+        g_pbz_req_preseed_post = 1;
+        g_pbz_open_view(self, PBZ_VIEW_NAME, 0, 0);
+        g_pbz_open_seq++;
+        a7r3_dsb();
+    }
+}
+
+static void pbz_drain_vzp_ui(void *self)
+{
+    if (!self || !g_pbz_api_ready)
+        return;
+    if (g_pbz_req_exit) {
+        g_pbz_req_exit = 0;
+        a7r3_dsb();
+        if (g_real_vzp_act)
+            (void)g_real_vzp_act(self, PBZ_ACT_EXIT, 0u, 0u);
+        else if (g_pbz_close_view)
+            g_pbz_close_view(self, PBZ_VIEW_NAME);
+        g_pbz_exit_seq++;
+        a7r3_dsb();
+    }
+}
+
+__attribute__((noinline))
+static int vzp_open_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_vzp_open(self, a1, a2, a3);
+    g_cur_vzp = self;
+    if (self && a7r3_pm_readable(self, 0x134u)) {
+        unsigned mode = *(const unsigned *)((const uint8_t *)self + 4u);
+        unsigned boot = *(const unsigned *)((const uint8_t *)self + 0x130u);
+        if (g_pbz_force_min_once && boot == 0u) {
+            /* Match stock double-tap boot element (0x63) so Sony's native
+             * 60fps single-finger touch-drag stays enabled in ViewZoomPb. */
+            *(unsigned *)((uint8_t *)self + 0x130u) = 0x63u;
+            boot = 0x63u;
+        }
+        a7r3_log_hex("SDK_PBZ_OPEN_MODE=", ((mode & 0xffffu) << 16) | (boot & 0xffffu));
+    }
+    a7r3_dsb();
+    return rc;
+}
+
+__attribute__((noinline))
+static int vzp_init_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_vzp_init(self, a1, a2, a3);
+    g_cur_vzp = self;
+    if (self && a7r3_pm_readable(self, 0x134u)) {
+        unsigned mode = *(const unsigned *)((const uint8_t *)self + 4u);
+        unsigned boot = *(const unsigned *)((const uint8_t *)self + 0x130u);
+        a7r3_log_hex("SDK_PBZ_INIT_MODE=", ((mode & 0xffffu) << 16) | (boot & 0xffffu));
+    }
+    a7r3_dsb();
+    if (g_pbz_req_preseed_post) {
+        g_pbz_req_preseed_post = 0;
+        (void)pbz_send_init_ratio_min();
+    }
+    return rc;
+}
+
+__attribute__((noinline))
+static int vzp_exit_hook(void *self)
+{
+    if (g_cur_vzp == self)
+        g_cur_vzp = NULL;
+    g_pbz_req_exit = 0;
+    a7r3_dsb();
+    return g_real_vzp_exit(self);
+}
+
+__attribute__((noinline))
+static int vzp_ev_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_vzp_ev(self, a1, a2, a3);
+    g_cur_vzp = self;
+    return rc;
+}
+
+static unsigned zs_nearest_index(unsigned percent, unsigned minimum, unsigned steps)
+{
+    /* Match Sony's 1.1^index loop so the physical wheel stays aligned. */
+    unsigned val = (minimum >= 100u ? minimum : 100u) * 100u;
+    unsigned k = 0u;
+    while (k < steps && (val * 105u) < (percent * 10000u)) {
+        val += val / 10u;
+        k++;
+    }
+    return k;
+}
+
+static unsigned zs_ratio_for_index(unsigned minimum, unsigned index)
+{
+    /* 32-bit fixed-point minimum * 1.1^index (no __aeabi_uldivmod needed). */
+    unsigned val = (minimum >= 100u ? minimum : 100u) * 1000u;
+    unsigned k;
+    for (k = 0u; k < index; k++) {
+        val += val / 10u;
+        if (val > 4095000u) {
+            val = 4095000u;
+            break;
+        }
+    }
+    return val / 1000u;
+}
+
+__attribute__((used))
+static void pbz_zoom_apply_post(void *ctx, struct a7r3_zoom_scale *s,
+                                unsigned movement, unsigned flag)
+{
+    (void)ctx;
+    (void)movement;
+    (void)flag;
+    if (!s)
+        return;
+    if (s->mode == 1u && s->reference != 0u && s->minimum == 100u &&
+        s->maximum >= 110u && s->maximum <= 4095u &&
+        s->steps != 0u && s->steps <= 100u && s->index <= s->steps) {
+        if (g_zs_req_active && (unsigned)(a7r3_now_ms() - g_zs_req_ms) <= 1200u) {
+            unsigned target = g_zs_req_target;
+            unsigned idx, ratio;
+            g_zs_req_active = 0;
+            a7r3_dsb();
+            if (target < 100u)
+                target = 100u;
+            if (target > (unsigned)s->maximum)
+                target = (unsigned)s->maximum;
+            idx = zs_nearest_index(target, s->minimum, s->steps);
+            ratio = zs_ratio_for_index(s->minimum, idx);
+            if (ratio < 100u)
+                ratio = 100u;
+            if (ratio > (unsigned)s->maximum)
+                ratio = (unsigned)s->maximum;
+            /* PRESERVE mode, reference, maximum, minimum, reserved, padding, steps. */
+            s->index   = (uint8_t)idx;
+            s->current = (uint16_t)ratio;
+            s->first   = (uint16_t)ratio;
+            s->saved   = 0u;
+        }
+        g_zs_reading = ((uint32_t)s->maximum << 16) | (uint32_t)s->current;
+        a7r3_dsb();
+    }
+}
+
+__attribute__((used))
+static unsigned long pbz_get_zs_tramp(void)
+{
+    return g_zs_tramp_entry;
+}
+
+__attribute__((naked, noinline))
+static void pbz_zoom_apply_hook_naked(void)
+{
+    __asm__ volatile(
+        "push   {r0, r1, r2, r3, r4, r5, r6, lr}\n\t"
+        "sub    sp, sp, #64\n\t"
+        "mov    r0, sp\n\t"
+        "add    r1, sp, #96\n\t"
+        "mov    r2, #16\n\t"
+        "1:\n\t"
+        "ldm    r1!, {r4}\n\t"
+        "stm    r0!, {r4}\n\t"
+        "subs   r2, r2, #1\n\t"
+        "bne    1b\n\t"
+        "bl     pbz_get_zs_tramp\n\t"
+        "mov    r5, r0\n\t"
+        "ldr    r0, [sp, #64]\n\t"
+        "ldr    r1, [sp, #68]\n\t"
+        "ldr    r2, [sp, #72]\n\t"
+        "ldr    r3, [sp, #76]\n\t"
+        "blx    r5\n\t"
+        "add    sp, sp, #64\n\t"
+        "ldm    sp, {r0, r1, r2, r3}\n\t"
+        "bl     pbz_zoom_apply_post\n\t"
+        "movs   r0, #0\n\t"
+        "add    sp, sp, #4\n\t"
+        "pop    {r1, r2, r3, r4, r5, r6, lr}\n\t"
+        "bx     lr\n\t"
+    );
+}
+
+static void pbz_try_hook_zoom_scale(unsigned long obj_base)
+{
+    uint8_t *target, *page;
+    uint32_t *tramp32;
+    uint32_t *patch32;
+    unsigned i;
+
+    if (g_zs_hooked || !obj_base)
+        return;
+    target = (uint8_t *)(uintptr_t)(obj_base + LIBOBJ_ZOOM_APPLY_OFF);
+    if (!a7r3_pm_readable(target, 16u))
+        return;
+    for (i = 0u; i < 16u; i++) {
+        if (target[i] != g_zs_expected_prologue[i]) {
+            a7r3_log_hex("SDK_ZS_MISMATCH=", *(const unsigned long *)target);
+            return;
+        }
+    }
+    g_zs_tramp_page = (uint8_t *)a7r3_mmap2(NULL, 4096u, 7 /* RWX */, 0x22 /* MAP_PRIVATE|ANON */, -1, 0);
+    if (!g_zs_tramp_page || (intptr_t)g_zs_tramp_page < 0) {
+        g_zs_tramp_page = NULL;
+        a7r3_log_hex("SDK_ZS_MMAP_FAIL=", 1UL);
+        return;
+    }
+    for (i = 0u; i < 16u; i++)
+        g_zs_tramp_page[i] = target[i];
+    /* Thumb-2: ldr.w pc, [pc, #0] (0xf8df 0xf000) -> jump to target+16 | 1 */
+    tramp32 = (uint32_t *)(g_zs_tramp_page + 16u);
+    tramp32[0] = 0xf000f8dfu;
+    tramp32[1] = ((uint32_t)(uintptr_t)(target + 16u)) | 1u;
+    (void)a7r3_sys3(A7R3_SYS_CACHEFLUSH_NR, (long)(uintptr_t)g_zs_tramp_page,
+                    (long)(uintptr_t)(g_zs_tramp_page + 32u), 0L);
+
+    g_zs_tramp_entry = ((unsigned long)(uintptr_t)g_zs_tramp_page) | 1UL;
+    for (i = 0u; i < 8u; i++)
+        g_zs_orig_bytes[i] = target[i];
+
+    page = (uint8_t *)(((uintptr_t)target) & ~(uintptr_t)4095u);
+    if (a7r3_sys3(A7R3_SYS_MPROTECT_NR, (long)(uintptr_t)page, 4096L, 7L /* RWX */) != 0) {
+        a7r3_log_hex("SDK_ZS_MPROT_FAIL=", 1UL);
+        return;
+    }
+    patch32 = (uint32_t *)target;
+    a7r3_dsb();
+    patch32[0] = 0xf000f8dfu;
+    /* pbz_zoom_apply_hook_naked is compiled as ARM (not Thumb) — DO NOT OR | 1u! */
+    patch32[1] = (uint32_t)(uintptr_t)&pbz_zoom_apply_hook_naked;
+    a7r3_dsb();
+    (void)a7r3_sys3(A7R3_SYS_CACHEFLUSH_NR, (long)(uintptr_t)target,
+                    (long)(uintptr_t)(target + 8u), 0L);
+    (void)a7r3_sys3(A7R3_SYS_MPROTECT_NR, (long)(uintptr_t)page, 4096L, 5L /* RX */);
+
+    g_zs_patch_addr = target;
+    g_zs_hooked = 1;
+    a7r3_dsb();
+    a7r3_log_hex("SDK_ZS_HOOK=", 1UL);
+}
+
+static void pbz_remove_zoom_scale(void)
+{
+    uint8_t *page;
+    uint32_t *patch32;
+    uint32_t orig32[2];
+    if (!g_zs_hooked || !g_zs_patch_addr)
+        return;
+    g_zs_req_active = 0;
+    a7r3_dsb();
+    orig32[0] = ((const uint32_t *)g_zs_orig_bytes)[0];
+    orig32[1] = ((const uint32_t *)g_zs_orig_bytes)[1];
+    page = (uint8_t *)(((uintptr_t)g_zs_patch_addr) & ~(uintptr_t)4095u);
+    if (a7r3_sys3(A7R3_SYS_MPROTECT_NR, (long)(uintptr_t)page, 4096L, 7L) == 0) {
+        patch32 = (uint32_t *)g_zs_patch_addr;
+        a7r3_dsb();
+        patch32[0] = orig32[0];
+        patch32[1] = orig32[1];
+        a7r3_dsb();
+        (void)a7r3_sys3(A7R3_SYS_CACHEFLUSH_NR, (long)(uintptr_t)g_zs_patch_addr,
+                        (long)(uintptr_t)(g_zs_patch_addr + 8u), 0L);
+        (void)a7r3_sys3(A7R3_SYS_MPROTECT_NR, (long)(uintptr_t)page, 4096L, 5L);
+    }
+    g_zs_hooked = 0;
+    g_zs_patch_addr = NULL;
+    a7r3_log_hex("SDK_ZS_RESTORED=", 1UL);
+}
+
+void a7r3_pb_zoom_arm_min_entry(void)
+{
+    if (g_zs_hooked) {
+        g_zs_req_target = 100u; /* frame-0 minimum ratio, preserving native 0x102/reference/drag! */
+        g_zs_req_ms = a7r3_now_ms();
+        g_zs_req_active = 1;
+        a7r3_dsb();
+        a7r3_log_hex("SDK_ZS_ARM_MIN=", 100UL);
+        return;
+    }
+    g_pbz_force_min_once = 1;
+    g_pbz_force_min_ms = a7r3_now_ms();
+    a7r3_dsb();
+    a7r3_log_hex("SDK_PBZ_ARM_MIN=", 1UL);
+}
+
+static int pbz_is_m059(const char *s)
+{
+    return s && s[0] == '@' && s[1] == 'M' && s[2] == '0' &&
+           s[3] == '5' && s[4] == '9' && s[5] == '\0';
+}
+
+__attribute__((noinline))
+static int vzp_req_exec_hook(void *self, const char *model_id, unsigned long action, void *ps)
+{
+    if (g_pbz_force_min_once && action == 2UL && g_pbz_api_ready && ps && pbz_is_m059(model_id)) {
+        /* Confirmed on hardware (addon_ram_4/5/6): forcing InitRatioType (0x102) = 0
+         * disables Sony's native 60fps touch-drag in ViewZoomPb regardless of iniRatio
+         * (tested 110 and 150). Pass stock action=2 params untouched so native drag
+         * stays 100% functional. */
+        g_pbz_force_min_once = 0;
+        a7r3_dsb();
+    }
+    return g_real_vzp_req_exec(self, model_id, action, ps);
+}
+
+__attribute__((noinline))
+static int vzp_act_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_vzp_act(self, a1, a2, a3);
+    g_cur_vzp = self;
+    return rc;
+}
+
+__attribute__((noinline))
+static void *vzp_dtor1_hook(void *self)
+{
+    if (g_cur_vzp == self)
+        g_cur_vzp = NULL;
+    g_pbz_req_exit = 0;
+    a7r3_dsb();
+    return g_real_vzp_dtor1(self);
+}
+
+__attribute__((noinline))
+static void *vzp_dtor2_hook(void *self)
+{
+    if (g_cur_vzp == self)
+        g_cur_vzp = NULL;
+    g_pbz_req_exit = 0;
+    a7r3_dsb();
+    return g_real_vzp_dtor2(self);
+}
+
+__attribute__((noinline))
+static int del_init_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_del_init(self, a1, a2, a3);
+    g_del_this = self;
+    g_del_open = 1;
+    a7r3_dsb();
+    return rc;
+}
+
+__attribute__((noinline))
+static int del_exit_hook(void *self)
+{
+    g_del_open = 0;
+    g_del_this = NULL;
+    a7r3_dsb();
+    return g_real_del_exit(self);
+}
+
+__attribute__((noinline))
+static int del_ev_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_del_ev(self, a1, a2, a3);
+    g_del_this = self;
+    g_del_open = 1;
+    a7r3_dsb();
+    return rc;
+}
+
+__attribute__((noinline))
+static void *del_dtor1_hook(void *self)
+{
+    if (g_del_this == self) {
+        g_del_open = 0;
+        g_del_this = NULL;
+        a7r3_dsb();
+    }
+    return g_real_del_dtor1(self);
+}
+
+__attribute__((noinline))
+static void *del_dtor2_hook(void *self)
+{
+    if (g_del_this == self) {
+        g_del_open = 0;
+        g_del_this = NULL;
+        a7r3_dsb();
+    }
+    return g_real_del_dtor2(self);
+}
+
+#if defined(A7R3A_BUILD)
+/*
+ * A7R3A fw1.00 ships viewUnified2/4/7 rather than the R3 v3.10
+ * viewUnified3/5 pair used by upstream for ViewZoomPb and
+ * ViewDeleteThis4Single.  Do not apply the R3 vtable offsets to a
+ * different library.  Direct ModelPbZoom/zoom-scale support is enabled
+ * further below through A7R3A's viewUnified2 PLTs and libObj.
+ * The legacy delete-confirmation suppression in a7r3_fb/a7r3_pb_wave
+ * remains active, so this optional new hook is intentionally absent.
+ */
+static void pbz_try_hook_vu5(void)
+{
+}
+
+static void pbz_try_hook_vu3(void)
+{
+}
+#else
+static void pbz_try_hook_vu5(void)
+{
+    unsigned long vu5_base;
+    volatile unsigned long *dtor1_slot, *dtor2_slot, *init_slot, *exit_slot;
+
+    if (g_del_hooked)
+        return;
+    vu5_base = a7r3_mod_base("/viewUnified5.so");
+    if (!vu5_base)
+        return;
+
+    dtor1_slot = (volatile unsigned long *)(vu5_base + VU5_DELTHIS_SLOT_DTOR1);
+    dtor2_slot = (volatile unsigned long *)(vu5_base + VU5_DELTHIS_SLOT_DTOR2);
+    init_slot  = (volatile unsigned long *)(vu5_base + VU5_DELTHIS_SLOT_INIT);
+    exit_slot  = (volatile unsigned long *)(vu5_base + VU5_DELTHIS_SLOT_EXIT);
+    volatile unsigned long *ev_slot = (volatile unsigned long *)(vu5_base + VU5_DELTHIS_SLOT_EV);
+
+    if (!a7r3_pm_writable((const void *)dtor1_slot, 4u) ||
+        !a7r3_pm_writable((const void *)dtor2_slot, 4u) ||
+        !a7r3_pm_writable((const void *)init_slot, 4u)  ||
+        !a7r3_pm_writable((const void *)exit_slot, 4u)  ||
+        !a7r3_pm_writable((const void *)ev_slot, 4u))
+        return;
+
+    if (*dtor1_slot != (vu5_base + VU5_DELTHIS_DTOR1_REAL) ||
+        *dtor2_slot != (vu5_base + VU5_DELTHIS_DTOR2_REAL) ||
+        *init_slot  != (vu5_base + VU5_DELTHIS_INIT_REAL)  ||
+        *exit_slot  != (vu5_base + VU5_DELTHIS_EXIT_REAL)  ||
+        *ev_slot    != (vu5_base + VU5_DELTHIS_EV_REAL)) {
+        a7r3_log_hex("SDK_PBDEL_MISMATCH=", *init_slot);
+        return;
+    }
+
+    g_orig_del_dtor1 = *dtor1_slot;
+    g_orig_del_dtor2 = *dtor2_slot;
+    g_orig_del_init  = *init_slot;
+    g_orig_del_exit  = *exit_slot;
+    g_orig_del_ev    = *ev_slot;
+    g_real_del_dtor1 = (vzp_dtor_fn)(vu5_base + VU5_DELTHIS_DTOR1_REAL);
+    g_real_del_dtor2 = (vzp_dtor_fn)(vu5_base + VU5_DELTHIS_DTOR2_REAL);
+    g_real_del_init  = (vzp_init_fn)(vu5_base + VU5_DELTHIS_INIT_REAL);
+    g_real_del_exit  = (vzp_exit_fn)(vu5_base + VU5_DELTHIS_EXIT_REAL);
+    g_real_del_ev    = (vzp_ev_fn)(vu5_base + VU5_DELTHIS_EV_REAL);
+
+    a7r3_dsb();
+    *dtor1_slot = (unsigned long)(uintptr_t)&del_dtor1_hook;
+    *dtor2_slot = (unsigned long)(uintptr_t)&del_dtor2_hook;
+    *init_slot  = (unsigned long)(uintptr_t)&del_init_hook;
+    *exit_slot  = (unsigned long)(uintptr_t)&del_exit_hook;
+    *ev_slot    = (unsigned long)(uintptr_t)&del_ev_hook;
+    a7r3_dsb();
+
+    g_del_dtor1_slot = dtor1_slot;
+    g_del_dtor2_slot = dtor2_slot;
+    g_del_init_slot  = init_slot;
+    g_del_exit_slot  = exit_slot;
+    g_del_ev_slot    = ev_slot;
+    g_del_hooked = 1;
+    a7r3_dsb();
+    a7r3_log_hex("SDK_PBDEL_VU5_HOOK=", 1UL);
+}
+
+static void pbz_try_hook_vu3(void)
+{
+    unsigned long vu3_base;
+    volatile unsigned long *dtor1_slot, *dtor2_slot, *open_slot, *init_slot, *exit_slot, *ev_slot, *act_slot;
+
+    if (g_vzp_hooked)
+        return;
+    vu3_base = a7r3_mod_base("/viewUnified3.so");
+    if (!vu3_base)
+        return;
+
+    dtor1_slot = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_DTOR1);
+    dtor2_slot = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_DTOR2);
+    open_slot  = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_OPEN);
+    init_slot  = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_INIT);
+    exit_slot  = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_EXIT);
+    ev_slot    = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_EV);
+    act_slot   = (volatile unsigned long *)(vu3_base + VU3_VZP_SLOT_ACT);
+
+    if (!a7r3_pm_writable((const void *)dtor1_slot, 4u) ||
+        !a7r3_pm_writable((const void *)dtor2_slot, 4u) ||
+        !a7r3_pm_writable((const void *)open_slot, 4u)  ||
+        !a7r3_pm_writable((const void *)init_slot, 4u)  ||
+        !a7r3_pm_writable((const void *)exit_slot, 4u)  ||
+        !a7r3_pm_writable((const void *)ev_slot, 4u)    ||
+        !a7r3_pm_writable((const void *)act_slot, 4u)) {
+        return;
+    }
+
+    if (*dtor1_slot != (vu3_base + VU3_VZP_DTOR1_REAL) ||
+        *dtor2_slot != (vu3_base + VU3_VZP_DTOR2_REAL) ||
+        *open_slot  != (vu3_base + VU3_VZP_OPEN_REAL)  ||
+        *init_slot  != (vu3_base + VU3_VZP_INIT_REAL)  ||
+        *exit_slot  != (vu3_base + VU3_VZP_EXIT_REAL)  ||
+        *ev_slot    != (vu3_base + VU3_VZP_EV_REAL)    ||
+        *act_slot   != (vu3_base + VU3_VZP_ACT_REAL)) {
+        a7r3_log_hex("SDK_PBZ_VZP_MISMATCH=", *init_slot);
+        return;
+    }
+
+    g_vu3_base = vu3_base;
+    g_orig_vzp_dtor1 = *dtor1_slot;
+    g_orig_vzp_dtor2 = *dtor2_slot;
+    g_orig_vzp_open  = *open_slot;
+    g_orig_vzp_init  = *init_slot;
+    g_orig_vzp_exit  = *exit_slot;
+    g_orig_vzp_ev    = *ev_slot;
+    g_orig_vzp_act   = *act_slot;
+    g_real_vzp_dtor1 = (vzp_dtor_fn)(vu3_base + VU3_VZP_DTOR1_REAL);
+    g_real_vzp_dtor2 = (vzp_dtor_fn)(vu3_base + VU3_VZP_DTOR2_REAL);
+    g_real_vzp_open  = (vzp_open_fn)(vu3_base + VU3_VZP_OPEN_REAL);
+    g_real_vzp_init  = (vzp_init_fn)(vu3_base + VU3_VZP_INIT_REAL);
+    g_real_vzp_exit  = (vzp_exit_fn)(vu3_base + VU3_VZP_EXIT_REAL);
+    g_real_vzp_ev    = (vzp_ev_fn)(vu3_base + VU3_VZP_EV_REAL);
+    g_real_vzp_act   = (vzp_act_fn)(vu3_base + VU3_VZP_ACT_REAL);
+
+    a7r3_dsb();
+    *dtor1_slot = (unsigned long)(uintptr_t)&vzp_dtor1_hook;
+    *dtor2_slot = (unsigned long)(uintptr_t)&vzp_dtor2_hook;
+    *open_slot  = (unsigned long)(uintptr_t)&vzp_open_hook;
+    *init_slot  = (unsigned long)(uintptr_t)&vzp_init_hook;
+    *exit_slot  = (unsigned long)(uintptr_t)&vzp_exit_hook;
+    *ev_slot    = (unsigned long)(uintptr_t)&vzp_ev_hook;
+    *act_slot   = (unsigned long)(uintptr_t)&vzp_act_hook;
+    a7r3_dsb();
+
+    g_vzp_dtor1_slot = dtor1_slot;
+    g_vzp_dtor2_slot = dtor2_slot;
+    g_vzp_open_slot  = open_slot;
+    g_vzp_init_slot  = init_slot;
+    g_vzp_exit_slot  = exit_slot;
+    g_vzp_ev_slot    = ev_slot;
+    g_vzp_act_slot   = act_slot;
+    {
+        volatile unsigned long *req_slot = (volatile unsigned long *)(vu3_base + VU3_REQ_EXEC_GOT);
+        if (a7r3_pm_writable((const void *)req_slot, 4u)) {
+            g_orig_vzp_req_exec = *req_slot;
+            g_real_vzp_req_exec = (vzp_req_exec_fn)(uintptr_t)(*req_slot);
+            a7r3_dsb();
+            *req_slot = (unsigned long)(uintptr_t)&vzp_req_exec_hook;
+            a7r3_dsb();
+            g_vzp_req_exec_slot = req_slot;
+        }
+    }
+    g_vzp_hooked = 1;
+    a7r3_dsb();
+    a7r3_log_hex("SDK_PBZ_VU3_HOOK=", 1UL);
+}
+#endif /* !A7R3A_BUILD */
+
 __attribute__((noinline))
 static int vspb_open_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 {
     int rc = g_real_vspb_open(self, a1, a2, a3);
+    g_cur_vspb = self;
     g_in_still_pb = 1;
     refresh_pb_group_type_ui(self);
     g_vspb_evt = 1u;
@@ -609,6 +1378,7 @@ __attribute__((noinline))
 static int vspb_ev_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 {
     int rc = g_real_vspb_ev(self, a1, a2, a3);
+    g_cur_vspb = self;
     refresh_pb_group_type_ui(self);
     return rc;
 }
@@ -617,6 +1387,7 @@ __attribute__((noinline))
 static int vspb_act_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 {
     int rc = g_real_vspb_act(self, a1, a2, a3);
+    g_cur_vspb = self;
     refresh_pb_group_type_ui(self);
     return rc;
 }
@@ -624,6 +1395,9 @@ static int vspb_act_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 __attribute__((noinline))
 static int vspb_close_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 {
+    if (g_cur_vspb == self)
+        g_cur_vspb = NULL;
+    g_pbz_req_open = 0;
     g_in_still_pb = 0;
     g_pb_is_movie = 0;
     g_focus_valid = 0;
@@ -637,6 +1411,9 @@ static int vspb_close_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 __attribute__((noinline))
 static int vspb_exit_hook(void *self)
 {
+    if (g_cur_vspb == self)
+        g_cur_vspb = NULL;
+    g_pbz_req_open = 0;
     g_in_still_pb = 0;
     g_pb_is_movie = 0;
     g_focus_valid = 0;
@@ -650,6 +1427,9 @@ static int vspb_exit_hook(void *self)
 __attribute__((noinline))
 static void *vspb_dtor1_hook(void *self)
 {
+    if (g_cur_vspb == self)
+        g_cur_vspb = NULL;
+    g_pbz_req_open = 0;
     g_in_still_pb = 0;
     g_pb_is_movie = 0;
     g_focus_valid = 0;
@@ -663,6 +1443,9 @@ static void *vspb_dtor1_hook(void *self)
 __attribute__((noinline))
 static void *vspb_dtor2_hook(void *self)
 {
+    if (g_cur_vspb == self)
+        g_cur_vspb = NULL;
+    g_pbz_req_open = 0;
     g_in_still_pb = 0;
     g_pb_is_movie = 0;
     g_focus_valid = 0;
@@ -828,6 +1611,23 @@ int a7r3_pb_focus_install(void)
     g_pb_installed = 1;
     a7r3_dsb();
 
+    /* Initialize direct playback zoom API (vu2 PLTs + optional vu3 ViewZoomPb hooks) */
+    g_pbz_open_view    = (pbz_open_view_fn)(uintptr_t)(vu2_base + VU2_ZOOM_OPEN_VIEW_PLT);
+    g_pbz_close_view   = (pbz_close_view_fn)(uintptr_t)(vu2_base + VU2_ZOOM_CLOSE_VIEW_PLT);
+    g_pbz_req_exec     = (pbz_req_exec_fn)(uintptr_t)(vu2_base + VU2_ZOOM_REQ_EXEC_PLT);
+    g_pbz_get_info     = (pbz_get_info_fn)(uintptr_t)(vu2_base + VU2_ZOOM_GET_INFO_PLT);
+    g_pbz_ps_ctor      = (pbz_ps_ctor_fn)(uintptr_t)(vu2_base + VU2_ZOOM_PS_CTOR_PLT);
+    g_pbz_ps_dtor      = (pbz_ps_dtor_fn)(uintptr_t)(vu2_base + VU2_ZOOM_PS_DTOR_PLT);
+    g_pbz_ps_add       = (pbz_ps_add_fn)(uintptr_t)(vu2_base + VU2_ZOOM_PS_ADD_PLT);
+    g_pbz_new          = (pbz_new_fn)(uintptr_t)(vu2_base + VU2_ZOOM_NEW_PLT);
+    g_pbz_prmlong_ctor = (pbz_prmlong_ctor_fn)(uintptr_t)(vu2_base + VU2_ZOOM_PRMLONG_REAL);
+    g_pbz_ps_find      = (pbz_ps_find_fn)(uintptr_t)(vu2_base + VU2_ZOOM_PS_FIND_REAL);
+    g_pbz_getint       = (pbz_getint_fn)(uintptr_t)(vu2_base + VU2_ZOOM_GETINT_REAL);
+    g_pbz_api_ready = 1;
+    a7r3_dsb();
+    pbz_try_hook_vu3();
+    pbz_try_hook_zoom_scale(obj_base);
+
     a7r3_input_set_nonnative_cb(pb_nonnative_key_cb);
     a7r3_log_hex("SDK_PB_HOOKS=", 1UL);
     return 0;
@@ -891,6 +1691,37 @@ void a7r3_pb_focus_remove(void)
         *g_get_disp_type_got = g_orig_get_disp_type_got;
         g_get_disp_type_got = NULL;
     }
+    if (g_vzp_hooked) {
+        if (g_vzp_dtor1_slot) { *g_vzp_dtor1_slot = g_orig_vzp_dtor1; g_vzp_dtor1_slot = NULL; }
+        if (g_vzp_dtor2_slot) { *g_vzp_dtor2_slot = g_orig_vzp_dtor2; g_vzp_dtor2_slot = NULL; }
+        if (g_vzp_open_slot)  { *g_vzp_open_slot  = g_orig_vzp_open;  g_vzp_open_slot  = NULL; }
+        if (g_vzp_init_slot)  { *g_vzp_init_slot  = g_orig_vzp_init;  g_vzp_init_slot  = NULL; }
+        if (g_vzp_exit_slot)  { *g_vzp_exit_slot  = g_orig_vzp_exit;  g_vzp_exit_slot  = NULL; }
+        if (g_vzp_ev_slot)    { *g_vzp_ev_slot    = g_orig_vzp_ev;    g_vzp_ev_slot    = NULL; }
+        if (g_vzp_act_slot)   { *g_vzp_act_slot   = g_orig_vzp_act;   g_vzp_act_slot   = NULL; }
+        if (g_vzp_req_exec_slot) {
+            *g_vzp_req_exec_slot = g_orig_vzp_req_exec;
+            g_vzp_req_exec_slot = NULL;
+        }
+        g_vzp_hooked = 0;
+    }
+    pbz_remove_zoom_scale();
+    if (g_del_hooked) {
+        if (g_del_dtor1_slot) { *g_del_dtor1_slot = g_orig_del_dtor1; g_del_dtor1_slot = NULL; }
+        if (g_del_dtor2_slot) { *g_del_dtor2_slot = g_orig_del_dtor2; g_del_dtor2_slot = NULL; }
+        if (g_del_init_slot)  { *g_del_init_slot  = g_orig_del_init;  g_del_init_slot  = NULL; }
+        if (g_del_exit_slot)  { *g_del_exit_slot  = g_orig_del_exit;  g_del_exit_slot  = NULL; }
+        if (g_del_ev_slot)    { *g_del_ev_slot    = g_orig_del_ev;    g_del_ev_slot    = NULL; }
+        g_del_hooked = 0;
+    }
+    g_del_open = 0;
+    g_del_this = NULL;
+    g_pbz_api_ready = 0;
+    g_pbz_force_min_once = 0;
+    g_cur_vspb = NULL;
+    g_cur_vzp = NULL;
+    g_pbz_req_open = 0;
+    g_pbz_req_exit = 0;
     a7r3_dsb();
     a7r3_nanosleep_ms(50u);
     g_pb_installed = 0;
@@ -1046,6 +1877,30 @@ void a7r3_pb_focus_tick(int md3_open)
     if (!g_pb_installed)
         return;
 
+    if (!g_vzp_hooked) {
+        pbz_try_hook_vu3();
+        pbz_try_hook_zoom_scale(g_obj_base);
+    }
+    if (!g_del_hooked)
+        pbz_try_hook_vu5();
+
+    if (g_pbz_open_seq != g_last_pbz_open_seq) {
+        g_last_pbz_open_seq = g_pbz_open_seq;
+        a7r3_log_hex("SDK_PBZ_OPEN=", (unsigned long)g_last_pbz_open_seq);
+    }
+    if (g_pbz_exit_seq != g_last_pbz_exit_seq) {
+        g_last_pbz_exit_seq = g_pbz_exit_seq;
+        a7r3_log_hex("SDK_PBZ_EXIT=", (unsigned long)g_last_pbz_exit_seq);
+    }
+    if (g_pbz_force_min_once && (unsigned)(a7r3_now_ms() - g_pbz_force_min_ms) > 600u)
+        g_pbz_force_min_once = 0;
+
+    if (g_pbz_req_open && g_pbz_req_open_ms != 0u &&
+        (unsigned)(a7r3_now_ms() - g_pbz_req_open_ms) > 150u) {
+        g_pbz_req_open_ms = 0u;
+        a7r3_log_hex("SDK_PBZ_OPEN_STUCK=", (unsigned long)(uintptr_t)g_cur_vspb);
+    }
+
     if (g_vu2_base) {
         cur_pb_base = *(const volatile unsigned *)(g_vu2_base + VU2_CUR_PB_BASE_OFF);
         enlarge_open = *(const volatile uint8_t *)(g_vu2_base + VU2_ENLARGE_OPEN_OFF);
@@ -1098,4 +1953,174 @@ void a7r3_pb_focus_tick(int md3_open)
     } else {
         a7r3_fb_pb_box_hide();
     }
+}
+
+/* =========================================================================
+ * Direct Playback Zoom API (no simulated KEY_TELE / KEY_WIDE clicks)
+ * Model: ModelPbZoom ("@M059") in libObj.so
+ * View : ViewZoomPb  ("view/ZOOM_PB") in viewUnified3.so
+ * ========================================================================= */
+
+int a7r3_pb_zoom_is_ready(void)
+{
+    return g_pbz_api_ready ? 1 : 0;
+}
+
+int a7r3_pb_zoom_get_ratio(void)
+{
+    unsigned ps[16];
+    void *param;
+    int ratio = -1;
+    int i;
+
+    if (!g_pbz_api_ready)
+        return -1;
+    for (i = 0; i < 16; i++)
+        ps[i] = 0u;
+    g_pbz_ps_ctor(ps, 0u);
+    if (g_pbz_get_info(PBZ_MODEL_ID, 3, ps, NULL) != 0) {
+        param = g_pbz_ps_find(ps, 0x103u);
+        if (param)
+            ratio = g_pbz_getint(param);
+    }
+    g_pbz_ps_dtor(ps);
+    return ratio;
+}
+
+static int pbz_send_step_cmd(unsigned long mag_mode)
+{
+    void *ps, *p_mag, *p_shift, *p_nxt;
+
+    if (!g_pbz_api_ready)
+        return -1;
+    ps = g_pbz_new(0x14u);
+    if (!ps)
+        return -2;
+    g_pbz_ps_ctor(ps, 0u);
+    p_mag   = g_pbz_new(0x14u);
+    p_shift = g_pbz_new(0x14u);
+    p_nxt   = g_pbz_new(0x14u);
+    if (!p_mag || !p_shift || !p_nxt) {
+        g_pbz_ps_dtor(ps);
+        return -3;
+    }
+    g_pbz_prmlong_ctor(p_mag, mag_mode); /* 1 = zoom in, 2 = zoom out */
+    g_pbz_prmlong_ctor(p_shift, 0UL);    /* ShiftMode 0 = none */
+    g_pbz_prmlong_ctor(p_nxt, 0UL);      /* NxtImg 0 */
+    g_pbz_ps_add(ps, 0x104UL, p_mag);
+    g_pbz_ps_add(ps, 0x105UL, p_shift);
+    g_pbz_ps_add(ps, 0x115UL, p_nxt);
+    g_pbz_req_exec(PBZ_MODEL_ID, 5UL, ps);
+    return 0;
+}
+
+int a7r3_pb_zoom_step(int dir, int steps)
+{
+    unsigned long mag_mode = (dir > 0) ? 1UL : 2UL;
+    int i, sent = 0;
+
+    if (!g_pbz_api_ready || dir == 0)
+        return -1;
+    if (steps < 1)
+        steps = 1;
+    if (steps > 8)
+        steps = 8;
+
+    for (i = 0; i < steps; i++) {
+        if (pbz_send_step_cmd(mag_mode) != 0)
+            break;
+        sent++;
+        if (i + 1 < steps)
+            a7r3_nanosleep_ms(3u);
+    }
+    return sent;
+}
+
+int a7r3_pb_zoom_enter_min(void)
+{
+    if (!g_pbz_api_ready)
+        return -1;
+    if (!g_cur_vspb)
+        return -2;
+    (void)pbz_send_init_ratio_min();
+    g_pbz_req_open = 1;
+    g_pbz_req_open_ms = a7r3_now_ms();
+    a7r3_dsb();
+    return 0;
+}
+
+int a7r3_pb_zoom_exit(void)
+{
+    if (!g_pbz_api_ready)
+        return -1;
+    if (!g_cur_vzp)
+        return -2;
+    g_pbz_req_exit = 1;
+    a7r3_dsb();
+    /* Wake ViewZoomPb::onEvent (vzp_ev_hook) on the UI thread immediately via
+     * a harmless zoom-out command at minimum ratio. */
+    (void)pbz_send_step_cmd(2UL);
+    return 0;
+}
+
+int a7r3_pb_zoom_pan(int dir)
+{
+    void *ps, *p_mag, *p_shift, *p_dir, *p_nxt;
+
+    if (!g_pbz_api_ready || dir < 0 || dir > 7)
+        return -1;
+    ps = g_pbz_new(0x14u);
+    if (!ps)
+        return -2;
+    g_pbz_ps_ctor(ps, 0u);
+    p_mag   = g_pbz_new(0x14u);
+    p_shift = g_pbz_new(0x14u);
+    p_dir   = g_pbz_new(0x14u);
+    p_nxt   = g_pbz_new(0x14u);
+    if (!p_mag || !p_shift || !p_dir || !p_nxt) {
+        g_pbz_ps_dtor(ps);
+        return -3;
+    }
+    /* Verified PB-DEL-PAN-V310.md §2.1: 0=up, 1=down, 2=left, 3=right,
+     * 4=upLeft, 5=upRight, 6=lowLeft, 7=lowRight. */
+    g_pbz_prmlong_ctor(p_mag, 0UL);
+    g_pbz_prmlong_ctor(p_shift, 1UL);
+    g_pbz_prmlong_ctor(p_dir, (unsigned long)dir);
+    g_pbz_prmlong_ctor(p_nxt, 0UL);
+    g_pbz_ps_add(ps, 0x104UL, p_mag);
+    g_pbz_ps_add(ps, 0x105UL, p_shift);
+    g_pbz_ps_add(ps, 0x106UL, p_dir);
+    g_pbz_ps_add(ps, 0x115UL, p_nxt);
+    g_pbz_req_exec(PBZ_MODEL_ID, 5UL, ps);
+    return 0;
+}
+
+int a7r3_pb_zoom_scale_hooked(void)
+{
+    return g_zs_hooked ? 1 : 0;
+}
+
+unsigned a7r3_pb_zoom_scale_reading(void)
+{
+    return (unsigned)g_zs_reading;
+}
+
+int a7r3_pb_zoom_set_ratio(unsigned percent, int dir)
+{
+    if (!g_pbz_api_ready || !g_zs_hooked || dir == 0)
+        return -1;
+    if (percent < 100u)
+        percent = 100u;
+    if (percent > 4095u)
+        percent = 4095u;
+    g_zs_req_target = percent;
+    g_zs_req_ms = a7r3_now_ms();
+    g_zs_req_active = 1;
+    a7r3_dsb();
+    return pbz_send_step_cmd((dir > 0) ? 1UL : 2UL);
+}
+
+int a7r3_pb_del_is_open(void)
+{
+    return g_del_open ? 1 : 0;
 }

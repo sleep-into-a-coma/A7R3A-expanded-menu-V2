@@ -365,6 +365,7 @@ void a7r3_display_cal_set_side(int side) { (void)side; }
 int  a7r3_display_cal_get_s1_exit(void) { return 0; }
 void a7r3_display_cal_set_s1_exit(int enable) { (void)enable; }
 void a7r3_display_cal_request_open_from_menu(void) {}
+void a7r3_display_cal_request_open_from_menu_page(int page) { (void)page; }
 void a7r3_display_cal_view_force_close(int save_cfg) { (void)save_cfg; }
 void a7r3_display_cal_request_save_sd(void) {}
 int  a7r3_display_cal_is_view_open(void) { return 0; }
@@ -523,4 +524,65 @@ int      a7r3_ptp_raw_is_ready(void) { return 0; }
 int      a7r3_ptp_raw_get_enabled(void) { return 0; }
 void     a7r3_ptp_raw_set_enabled(int on) { (void)on; }
 unsigned a7r3_ptp_raw_get_status(void) { return 0u; }
+#endif
+
+#if !A7R3_FEAT_GYRO_LOG
+#include "a7r3_gyro_log.h"
+int  a7r3_gyro_log_install(void) { return 0; }
+void a7r3_gyro_log_remove(void) {}
+int  a7r3_gyro_log_is_ready(void) { return 0; }
+int  a7r3_gyro_log_get_enabled(void) { return 0; }
+void a7r3_gyro_log_set_enabled(int on) { (void)on; }
+#endif
+
+#if !A7R3_FEAT_LAEA5
+#include "a7r3_laea5.h"
+int  a7r3_laea5_install(void) { return 0; }
+void a7r3_laea5_remove(void) {}
+void a7r3_laea5_reset(void) {}
+int  a7r3_laea5_is_ready(void) { return 0; }
+int  a7r3_laea5_get_enabled(void) { return 0; }
+void a7r3_laea5_set_enabled(int on) { (void)on; }
+#endif
+
+#if !A7R3_FEAT_PIXEL_BIN
+#include "a7r3_pixel_bin.h"
+int  a7r3_pixel_bin_install(void) { return 0; }
+void a7r3_pixel_bin_remove(void) {}
+void a7r3_pixel_bin_reset(void) {}
+int  a7r3_pixel_bin_is_ready(void) { return 0; }
+int  a7r3_pixel_bin_get_enabled(void) { return 0; }
+void a7r3_pixel_bin_set_enabled(int on) { (void)on; }
+#endif
+
+#if !A7R3_FEAT_FTP_SYNC
+#include "a7r3_ftp_sync.h"
+int  a7r3_ftp_sync_install(void) { return 0; }
+void a7r3_ftp_sync_remove(void) {}
+void a7r3_ftp_sync_reset(void) {}
+int  a7r3_ftp_sync_is_ready(void) { return 0; }
+int  a7r3_ftp_sync_get_enabled(void) { return 0; }
+void a7r3_ftp_sync_set_enabled(int on) { (void)on; }
+int  a7r3_ftp_sync_get_mode(void) { return 0; }
+void a7r3_ftp_sync_set_mode(int mode) { (void)mode; }
+void a7r3_ftp_sync_trigger_scan(void) {}
+void a7r3_ftp_sync_clear_queue(void) {}
+const char *a7r3_ftp_sync_wifi_status_str(void) { return ""; }
+const char *a7r3_ftp_sync_ftp_status_str(void) { return ""; }
+const char *a7r3_ftp_sync_local_ip_str(void) { return ""; }
+const char *a7r3_ftp_sync_cfg_summary_str(void) { return ""; }
+#endif
+
+#if !A7R3_FEAT_VIS_TRIG
+#include "a7r3_vis_trig.h"
+int  a7r3_vis_trig_install(void) { return 0; }
+void a7r3_vis_trig_remove(void) {}
+int  a7r3_vis_trig_is_ready(void) { return 0; }
+int  a7r3_vis_trig_get_mode(void) { return 0; }
+void a7r3_vis_trig_set_mode(int mode) { (void)mode; }
+int  a7r3_vis_trig_get_sens(void) { return 1; }
+void a7r3_vis_trig_set_sens(int sens) { (void)sens; }
+int  a7r3_vis_trig_get_zone(void) { return 0; }
+void a7r3_vis_trig_set_zone(int zone) { (void)zone; }
+void a7r3_vis_trig_reset(void) {}
 #endif

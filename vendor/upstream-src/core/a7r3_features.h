@@ -90,5 +90,20 @@
 #ifndef A7R3_FEAT_PTP_RAW
 #define A7R3_FEAT_PTP_RAW 1
 #endif
+#ifndef A7R3_FEAT_GYRO_LOG
+#define A7R3_FEAT_GYRO_LOG 1
+#endif
+#ifndef A7R3_FEAT_LAEA5
+#define A7R3_FEAT_LAEA5 1
+#endif
+#ifndef A7R3_FEAT_PIXEL_BIN
+#define A7R3_FEAT_PIXEL_BIN 1
+#endif
+#ifndef A7R3_FEAT_FTP_SYNC
+#define A7R3_FEAT_FTP_SYNC 1
+#endif
+#ifndef A7R3_FEAT_VIS_TRIG
+#define A7R3_FEAT_VIS_TRIG 1
+#endif
 
 #endif /* A7R3_FEATURES_H */

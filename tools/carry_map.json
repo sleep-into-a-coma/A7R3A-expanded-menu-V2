@@ -622,5 +622,81 @@
   "VU2_MODEL_STILL_STR": {
     "source": "A7R3A v3.10 viewUnified2: '@M00B' at 0x62c8ae",
     "value": 6473902
+  },
+  "VU2_ZOOM_OPEN_VIEW_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: ViewBase::openView at 0x153028",
+    "value": 1388584
+  },
+  "VU2_ZOOM_CLOSE_VIEW_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: ViewBase::closeView at 0x154184",
+    "value": 1393028
+  },
+  "VU2_ZOOM_REQ_EXEC_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: CmnViewModelIfWrapper::requestModelExecute at 0x155dec",
+    "value": 1400300
+  },
+  "VU2_ZOOM_GET_INFO_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: CmnViewModelIfWrapper::getModelInfo at 0x1592f4",
+    "value": 1413876
+  },
+  "VU2_ZOOM_PS_CTOR_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: ParamList::ParamList(unsigned int) at 0x158534",
+    "value": 1410356
+  },
+  "VU2_ZOOM_PS_DTOR_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: ParamList::~ParamList() at 0x157e40",
+    "value": 1408576
+  },
+  "VU2_ZOOM_PS_ADD_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: ParamList::add at 0x157af0",
+    "value": 1407728
+  },
+  "VU2_ZOOM_NEW_PLT": {
+    "source": "A7R3A fw1.00 viewUnified2.so .rel.plt: operator new(unsigned int) at 0x153a9c",
+    "value": 1391260
+  },
+  "VU2_ZOOM_PRMLONG_REAL": {
+    "source": "A7R3A fw1.00 viewUnified2: ParamBase/PrmLong ctor at 0x15ca34 (Thumb 0x15ca35)",
+    "value": 1428021
+  },
+  "VU2_ZOOM_PS_FIND_REAL": {
+    "source": "A7R3A fw1.00 viewUnified2: ParamList::find at 0x15ca7d",
+    "value": 1428093
+  },
+  "VU2_ZOOM_GETINT_REAL": {
+    "source": "A7R3A fw1.00 viewUnified2: ParamInt getter at 0x15ca75",
+    "value": 1428085
+  },
+  "LIBOBJ_ZOOM_APPLY_OFF": {
+    "source": "A7R3A fw1.00 libObj.so: unique 16-byte playback-zoom scale prologue at 0x14c038",
+    "value": 1359928
+  },
+  "PBIN_LIBOBJ_OFF": {
+    "source": "A7R3A fw1.00 libObj.so: MakeRawInfoArea 12-byte prologue at 0xca7624 (R3 0xca752c)",
+    "value": 13268516
+  },
+  "PA_BNB1": {
+    "source": "A7R3A fw1.00: shared Bonobo/DSP physical map as existing A7R3A LV/FB mappings; on-camera validation required",
+    "value": 67909104
+  },
+  "PA_BNB3": {
+    "source": "A7R3A fw1.00: shared Bonobo/DSP physical map as existing A7R3A LV/FB mappings; on-camera validation required",
+    "value": 67909360
+  },
+  "PA_CAM_CTX": {
+    "source": "A7R3A fw1.00: shared Bonobo camera context map; on-camera validation required",
+    "value": 73367536
+  },
+  "PA_GYRO_RING": {
+    "source": "A7R3A fw1.00: shared Bonobo 60 Hz gyro ring map; on-camera validation required",
+    "value": 73451392
+  },
+  "PA_FLEN_01MM": {
+    "source": "A7R3A fw1.00: shared live focal-length map; on-camera validation required",
+    "value": 73471918
+  },
+  "PA_LENS_STR": {
+    "source": "A7R3A fw1.00: shared live LensModel map; on-camera validation required",
+    "value": 73751681
   }
 }

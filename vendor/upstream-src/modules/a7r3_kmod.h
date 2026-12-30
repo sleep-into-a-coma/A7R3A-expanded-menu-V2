@@ -18,4 +18,10 @@ int a7r3_kmod_ensure_fl4(void);
  * Returns 1 if ready, 0 on failure (non-fatal for USB bench / INFO). */
 int a7r3_kmod_ensure_dma(void);
 
+/* Pure-RAM LA-EA5 screwdriver AF kernel module (A7R3EXT\LAEA5_AF.KO).
+ * Loads/unloads a7r3_laea5_af.ko cleanly with zero Flash writes. */
+int a7r3_kmod_laea5_loaded(void);
+int a7r3_kmod_ensure_laea5(void);
+int a7r3_kmod_unload_laea5(void);
+
 #endif /* A7R3_KMOD_H */

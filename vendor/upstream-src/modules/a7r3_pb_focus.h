@@ -46,4 +46,20 @@ int  a7r3_pb_focus_is_liveview(void);
 unsigned a7r3_pb_focus_main_info(unsigned *w, unsigned *h, unsigned *rot, unsigned *orient);
 int      a7r3_pb_focus_get_point(int *cx, int *cy);
 
+/* Direct playback zoom API (ModelPbZoom "@M059" + ViewZoomPb in viewUnified3.so).
+ * Avoids simulated A7R3_KEY_TELE / A7R3_KEY_WIDE clicks. */
+int a7r3_pb_zoom_is_ready(void);
+int a7r3_pb_zoom_get_ratio(void);
+int a7r3_pb_zoom_step(int dir, int steps);
+int a7r3_pb_zoom_enter_min(void);
+int a7r3_pb_zoom_exit(void);
+void a7r3_pb_zoom_arm_min_entry(void);
+int a7r3_pb_zoom_pan(int dir);
+int a7r3_pb_zoom_scale_hooked(void);
+unsigned a7r3_pb_zoom_scale_reading(void);
+int a7r3_pb_zoom_set_ratio(unsigned percent, int dir);
+
+/* 1 = playback delete confirmation dialog (ViewDeleteThis4Single) is open. */
+int a7r3_pb_del_is_open(void);
+
 #endif /* A7R3_PB_FOCUS_H */

@@ -4,6 +4,8 @@
 #include "a7r3_sys.h"
 #include "a7r3_fb.h"
 #include "a7r3_draw.h"
+#include "a7r3_draw_latin4.h"
+#include "a7r3_i18n.h"
 #include "a7r3_input.h"
 #include "a7r3_menu_touch.h"
 #include "a7r3_pb_focus.h"
@@ -198,6 +200,23 @@ static const char *act_tag(int act)
     }
 }
 
+static const char *act_label_en(int act)
+{
+    switch (act) {
+    case A7R3_RAD_ACT_LUT:  return "LUT";
+    case A7R3_RAD_ACT_DEXP: return a7r3_tr(MSG_RAD_DEXP);
+    case A7R3_RAD_ACT_CAL:  return a7r3_tr(MSG_RAD_CAL);
+    case A7R3_RAD_ACT_FB:   return a7r3_tr(MSG_RAD_FB);
+    case A7R3_RAD_ACT_WAVE: return a7r3_tr(MSG_RAD_WAVE);
+    case A7R3_RAD_ACT_WB:   return a7r3_tr(MSG_RAD_WB);
+    case A7R3_RAD_ACT_A43:  return "4:3";
+    case A7R3_RAD_ACT_B14:  return "B14";
+    case A7R3_RAD_ACT_MASK: return a7r3_tr(MSG_RAD_MASK);
+    case A7R3_RAD_ACT_LEXP: return a7r3_tr(MSG_RAD_LEXP);
+    default:                return a7r3_tr(MSG_RAD_NONE);
+    }
+}
+
 static int act_ready(int act)
 {
     switch (act) {
@@ -361,6 +380,7 @@ static uint16_t radial_blend_aa4(uint16_t c0, uint16_t c1, uint16_t c2, uint16_t
 
 static void radial_render_ring_buf(uint16_t *buf, int sel, int src, int show_empty_lbl)
 {
+    int use_en = (a7r3_i18n_get_lang() == (unsigned)A7R3_LANG_EN);
     int x, y, s;
     int has_sel = (src != 0 && sel >= 0 && sel < 8);
 
@@ -387,11 +407,17 @@ static void radial_render_ring_buf(uint16_t *buf, int sel, int src, int show_emp
 
     for (s = 0; s < 8; s++) {
         int act = (int)g_slots[s];
+        uint16_t tc;
         if (act == A7R3_RAD_ACT_NONE && !show_empty_lbl)
             continue;
-        radial_draw_glyph_to(buf, RAD_W, RAD_H, k_slot_lbl_x[s], k_slot_lbl_y[s],
-                             act_glyph(act),
-                             (act != A7R3_RAD_ACT_NONE && act_ready(act)) ? COL_TEXT : COL_TEXT_DIM);
+        tc = (act != A7R3_RAD_ACT_NONE && act_ready(act)) ? COL_TEXT : COL_TEXT_DIM;
+        if (use_en)
+            a7r3_l4_draw_centered_s(buf, RAD_W, RAD_W, RAD_H,
+                                    k_slot_lbl_x[s], k_slot_lbl_y[s],
+                                    &g_a7r3_l4_ui_11s, act_label_en(act), tc);
+        else
+            radial_draw_glyph_to(buf, RAD_W, RAD_H, k_slot_lbl_x[s], k_slot_lbl_y[s],
+                                 act_glyph(act), tc);
         if (act != A7R3_RAD_ACT_NONE) {
             int st = act_on_state(act);
             if (st >= 0) {
@@ -406,14 +432,31 @@ static void radial_render_ring_buf(uint16_t *buf, int sel, int src, int show_emp
         int act = (int)g_slots[sel];
         int st = (act != A7R3_RAD_ACT_NONE) ? act_on_state(act) : -1;
         if (st >= 0) {
-            radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 102, act_glyph(act), COL_SEL_HI);
-            radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 117, st ? &RAD_GLYPH_ON : &RAD_GLYPH_OFF,
-                                 st ? COL_DOT_ON : COL_TEXT_DIM);
+            if (use_en) {
+                a7r3_l4_draw_centered_s(buf, RAD_W, RAD_W, RAD_H, 108, 102,
+                                        &g_a7r3_l4_ui_11s, act_label_en(act), COL_SEL_HI);
+                a7r3_l4_draw_centered_s(buf, RAD_W, RAD_W, RAD_H, 108, 117,
+                                        &g_a7r3_l4_ui_11s,
+                                        a7r3_tr(st ? MSG_RAD_ON : MSG_RAD_OFF),
+                                        st ? COL_DOT_ON : COL_TEXT_DIM);
+            } else {
+                radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 102, act_glyph(act), COL_SEL_HI);
+                radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 117, st ? &RAD_GLYPH_ON : &RAD_GLYPH_OFF,
+                                     st ? COL_DOT_ON : COL_TEXT_DIM);
+            }
         } else {
-            radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 108, act_glyph(act), COL_SEL_HI);
+            if (use_en)
+                a7r3_l4_draw_centered_s(buf, RAD_W, RAD_W, RAD_H, 108, 108,
+                                        &g_a7r3_l4_ui_11s, act_label_en(act), COL_SEL_HI);
+            else
+                radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 108, act_glyph(act), COL_SEL_HI);
         }
     } else {
-        radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 108, &RAD_GLYPH_TITLE, COL_TITLE);
+        if (use_en)
+            a7r3_l4_draw_centered_s(buf, RAD_W, RAD_W, RAD_H, 108, 108,
+                                    &g_a7r3_l4_ui_11s, a7r3_tr(MSG_RAD_TITLE), COL_TITLE);
+        else
+            radial_draw_glyph_to(buf, RAD_W, RAD_H, 108, 108, &RAD_GLYPH_TITLE, COL_TITLE);
     }
 }
 
@@ -462,6 +505,7 @@ static void cfg_render(void)
     const uint16_t c_amber  = A7R3_RGBA4444(0xf, 0xb, 0x2, 0xf);
     const uint16_t c_txt    = A7R3_RGBA4444(0xf, 0xf, 0xf, 0xf);
     const uint16_t c_dim    = A7R3_RGBA4444(0x9, 0x9, 0xa, 0xf);
+    int use_en = (a7r3_i18n_get_lang() == (unsigned)A7R3_LANG_EN);
     int sel_slot = (int)k_cfg_col_slot[g_cfg_col & 1][g_cfg_row & 3];
     int col, row, x, y;
 
@@ -470,12 +514,21 @@ static void cfg_render(void)
     a7r3_draw_fill_rect_s(g_cfg_img, W, W, H, 0, 52, W, 1, c_border);
 
     /* Title & Done button */
-    a7r3_draw_alpha4_s(g_cfg_img, W, W, H, 20, 26 - (int)RAD_GLYPH_CFG_TITLE.h / 2,
-                       (int)RAD_GLYPH_CFG_TITLE.w, (int)RAD_GLYPH_CFG_TITLE.h,
-                       RAD_GLYPH_CFG_TITLE.alpha4, c_txt);
+    if (use_en)
+        a7r3_l4_draw_s(g_cfg_img, W, W, H,
+                       20, 26 + (int)g_a7r3_l4_title_15b.cap_height / 2,
+                       &g_a7r3_l4_title_15b, a7r3_tr(MSG_RAD_CFG_TITLE), c_txt);
+    else
+        a7r3_draw_alpha4_s(g_cfg_img, W, W, H, 20, 26 - (int)RAD_GLYPH_CFG_TITLE.h / 2,
+                           (int)RAD_GLYPH_CFG_TITLE.w, (int)RAD_GLYPH_CFG_TITLE.h,
+                           RAD_GLYPH_CFG_TITLE.alpha4, c_txt);
     a7r3_draw_fill_rect_s(g_cfg_img, W, W, H, W - 92, 12, 74, 28, A7R3_RGBA4444(0x3, 0x3, 0x4, 0xf));
     a7r3_draw_stroke_rect_s(g_cfg_img, W, W, H, W - 92, 12, 74, 28, 1, c_amber);
-    radial_draw_glyph_to(g_cfg_img, W, H, W - 55, 26, &RAD_GLYPH_CFG_DONE, c_amber);
+    if (use_en)
+        a7r3_l4_draw_centered_s(g_cfg_img, W, W, H, W - 55, 26,
+                                &g_a7r3_l4_body_13r, a7r3_tr(MSG_RAD_CFG_DONE), c_amber);
+    else
+        radial_draw_glyph_to(g_cfg_img, W, H, W - 55, 26, &RAD_GLYPH_CFG_DONE, c_amber);
 
     /* Render center 176x176 ring into g_img and composite onto center (opaque blend) */
     radial_render_ring_buf(g_img, sel_slot, 1, 1);
@@ -577,16 +630,21 @@ static void cfg_render(void)
             a7r3_draw_text_ascii_s(g_cfg_img, W, W, H, bx + 12, by + 33, tag,
                                    (act != A7R3_RAD_ACT_NONE) ? c_dim : A7R3_RGBA4444(5, 5, 6, 0xf), 1);
 
-            /* Crisp Chinese glyph right-aligned */
-            radial_draw_glyph_to(g_cfg_img, W, H, bx + CFG_BOX_W - 36, by + CFG_BOX_H / 2,
-                                 gg, (act != A7R3_RAD_ACT_NONE) ? c_txt : c_dim);
+            /* Crisp Chinese glyph right-aligned (omitted on EN to avoid duplicating act_tag) */
+            if (!use_en)
+                radial_draw_glyph_to(g_cfg_img, W, H, bx + CFG_BOX_W - 36, by + CFG_BOX_H / 2,
+                                     gg, (act != A7R3_RAD_ACT_NONE) ? c_txt : c_dim);
         }
     }
 
     /* Footer hint bar */
     a7r3_draw_fill_rect_s(g_cfg_img, W, W, H, 0, H - 38, W, 38, c_hdr);
     a7r3_draw_fill_rect_s(g_cfg_img, W, W, H, 0, H - 38, W, 1, c_border);
-    radial_draw_glyph_to(g_cfg_img, W, H, W / 2, H - 19, &RAD_GLYPH_CFG_HINT, c_dim);
+    if (use_en)
+        a7r3_l4_draw_centered_s(g_cfg_img, W, W, H, W / 2, H - 19,
+                                &g_a7r3_l4_ui_11s, a7r3_tr(MSG_RAD_CFG_HINT), c_dim);
+    else
+        radial_draw_glyph_to(g_cfg_img, W, H, W / 2, H - 19, &RAD_GLYPH_CFG_HINT, c_dim);
 
     a7r3_fb_pack_frame(g_cfg_img);
     a7r3_fb_present_full();

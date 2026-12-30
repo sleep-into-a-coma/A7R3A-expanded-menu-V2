@@ -1,18 +1,19 @@
 Upstream: https://github.com/Kevin2651486613/a7r3-ram-extension-menu
-Commit:   tag v3.4
-Describe: v3.4
-Date:     Tagger: code11 <2651486613@qq.com> ()
+Commit:   a4ef4909b914e1b65f6c9fd79761577fc86c0826 (tag v3.6.1)
+Describe: v3.6.1
+Date:     2026-12-30T09:51:48+08:00
 License:  GPL-3.0 (see the repository-wide LICENSE and NOTICE.md)
 
-This independent fork carries the upstream v3.4 source under
+This independent fork carries the upstream v3.6.1 source under
 vendor/upstream-src with A7R3A-specific fixes (R3A offsets, UI/touch behavior,
 frame-buffer overlay lifetime, kernel ABI compatibility, OFL font generation).
-v3.4 adds liro/wb_ext/ptp_raw source and menu pages; A7R3A availability is
-determined by local overrides, runtime symbol resolution and fail-closed stubs.
+The V2.22fix A7R3A deltas were merged three-way with the pristine v3.4->v3.6.1
+upstream changes; all runtime feature switches remain at their upstream full
+defaults and the five v3.6.1 modules (gyro log, LA-EA5, pixel-bin, FTP sync,
+visual trigger) are compiled rather than mapped to no-op stubs.
 
 Build-time address rewriting and patch sets remain in tools/rebase_latest.py,
-tools/port_patches_latest.py, and local/.
+tools/port_patches_latest.py, tools/carry_map.json, tools/rt_map.json and local/.
 
 The second upstream project, the A7R3A V1.80 port, is credited in NOTICE.md:
 https://github.com/1219864497a-tech/A7R3A-expanded-menu (tag V1.80).
-

@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "a7r3_fl4_abi.h"
 #include "a7r3_fl4_data.h"
+#include "a7r3_bulb14_data.h"
 #include "a7r3_aspect43_data.h"
 #include "a7r3_staple_data.h"
 
@@ -624,6 +625,8 @@ int video_enc_param_entry(uint8_t *enc_obj, uint8_t *start_param)
         return ret;
 
     stype = *(const volatile uint32_t *)(uintptr_t)(enc_obj + 0x6f8u);
+    if (*(const volatile uint32_t *)(uintptr_t)(enc_obj + 0x6fcu) > 60u)
+        return ret;
     is_hevc = (stype == 0x0eu);
     off_gop_n  = is_hevc ? 0x96u : 0x98u;
     off_gop_m  = is_hevc ? 0x98u : 0x9au;
@@ -775,6 +778,9 @@ static int video_cch_orig_trampoline(void *ch_ctx, uint8_t *param, uint32_t mode
     );
 }
 
+/* Set by video_cfg_param_entry when capture fps (cfg+0x18) > 60 (S&Q / HFR). */
+volatile uint32_t a7r3_vid_sq_block;
+
 int video_cch_entry(void *ch_ctx, uint8_t *param, uint32_t mode)
 {
     int ret;
@@ -795,7 +801,8 @@ int video_cch_entry(void *ch_ctx, uint8_t *param, uint32_t mode)
         frm_sz = *(const volatile uint32_t *)(uintptr_t)(param + 0x18u);
         new_chroma = chroma;
 
-        if ((flags & (A7R3_VID_FLAG_ENABLED | A7R3_VID_FLAG_CHROMA422)) ==
+        if (!a7r3_vid_sq_block &&
+            (flags & (A7R3_VID_FLAG_ENABLED | A7R3_VID_FLAG_CHROMA422)) ==
                 (A7R3_VID_FLAG_ENABLED | A7R3_VID_FLAG_CHROMA422) &&
             w >= 1920u && chroma == 1u) {
             *(volatile uint8_t *)(uintptr_t)(param + 7u) = 2u;
@@ -844,13 +851,20 @@ static int video_cfg_orig_trampoline(void *enc_obj, const void *cfg_in)
 int video_cfg_param_entry(uint8_t *enc_obj, const uint8_t *cfg_in)
 {
     uint8_t local_cfg[0x88] __attribute__((aligned(4)));
-    uint32_t stype, fps_idx, br_idx, new_br, flags;
+    uint32_t stype, fps_idx, br_idx, cap_fps, new_br, flags;
     uint16_t w, h;
     unsigned int i;
     int ret;
 
+    if (cfg_in) {
+        cap_fps = *(const volatile uint32_t *)(uintptr_t)(cfg_in + 0x18u);
+        a7r3_vid_sq_block = (cap_fps > 60u) ? 1u : 0u;
+    } else {
+        cap_fps = 0u;
+    }
+
     flags = a7r3_video_cfg.flags;
-    if (!enc_obj || !cfg_in ||
+    if (!enc_obj || !cfg_in || cap_fps > 60u ||
         (flags & (A7R3_VID_FLAG_ENABLED | A7R3_VID_FLAG_HEVC)) !=
             (A7R3_VID_FLAG_ENABLED | A7R3_VID_FLAG_HEVC)) {
         a7r3_hevc_active = 0u;
@@ -964,7 +978,8 @@ uint32_t video_dm_pal_entry(uint32_t is_apsc, uint32_t r1, uint32_t r2,
     a7r3_vid_last_dm_msize = movie_size;
     a7r3_vid_last_dm_orig = orig_dm;
 
-    if ((flags & A7R3_VID_FLAG_ENABLED) && os != A7R3_VID_OS_OFF && movie_size != 4u) {
+    if (!a7r3_vid_sq_block && (flags & A7R3_VID_FLAG_ENABLED) &&
+        os != A7R3_VID_OS_OFF && movie_size != 4u && arg4 <= 2u) {
         uint32_t eff_apsc = pick_oversample_apsc(is_apsc, os);
         new_dm = video_dm_pal_orig_trampoline(eff_apsc, r1, r2, 4u, arg4);
         a7r3_vid_dm_applied++;
@@ -986,7 +1001,8 @@ uint32_t video_dm_ntsc_entry(uint32_t is_apsc, uint32_t r1, uint32_t r2,
     a7r3_vid_last_dm_msize = movie_size;
     a7r3_vid_last_dm_orig = orig_dm;
 
-    if ((flags & A7R3_VID_FLAG_ENABLED) && os != A7R3_VID_OS_OFF && movie_size != 4u) {
+    if (!a7r3_vid_sq_block && (flags & A7R3_VID_FLAG_ENABLED) &&
+        os != A7R3_VID_OS_OFF && movie_size != 4u && arg4 <= 2u) {
         uint32_t eff_apsc = pick_oversample_apsc(is_apsc, os);
         new_dm = video_dm_ntsc_orig_trampoline(eff_apsc, r1, r2, 4u, arg4, arg5);
         a7r3_vid_dm_applied++;
@@ -1008,7 +1024,8 @@ uint32_t video_dm_24p_entry(uint32_t is_apsc, uint32_t r1, uint32_t r2,
     a7r3_vid_last_dm_msize = movie_size;
     a7r3_vid_last_dm_orig = orig_dm;
 
-    if ((flags & A7R3_VID_FLAG_ENABLED) && os != A7R3_VID_OS_OFF && movie_size != 4u) {
+    if (!a7r3_vid_sq_block && (flags & A7R3_VID_FLAG_ENABLED) &&
+        os != A7R3_VID_OS_OFF && movie_size != 4u && arg4 <= 2u) {
         uint32_t eff_apsc = pick_oversample_apsc(is_apsc, os);
         if (eff_apsc == 0u)
             new_dm = video_dm_24p_orig_trampoline(0u, r1, r2, 4u, arg4);
@@ -1105,6 +1122,31 @@ __attribute__((naked, noinline)) void a7r3_staple_feat_entry(void)
         "pop  {r0-r3, r12, lr}\n"
         "mov  r0, sp\n"
         "ldr  r12, =0x63b03be1\n"   /* StartMonObject_STAPLE next instr: 0x63b03be0 | 1 */
+        "bx   r12\n"
+        ".ltorg\n"
+    );
+}
+
+/* ---- Hook 13: 14-bit BULB Scheme A (pre-[+0x76c]/pre-[+0x784]) at 0x6390b932 ---- */
+volatile uint32_t a7r3_bulb14_enabled;
+
+void a7r3_bulb14_hook_c(uint32_t th)
+{
+    a7r3_bulb14_remap_id(th, (int)a7r3_bulb14_enabled);
+}
+
+__attribute__((naked, noinline)) void a7r3_bulb14_entry(void)
+{
+    __asm__ volatile(
+        "push {r0, r1, r2, r3, r12, lr}\n"
+        "mov  r0, r4\n"
+        "bl   a7r3_bulb14_hook_c\n"
+        "pop  {r0, r1, r2, r3, r12, lr}\n"
+        "ldr  r0, [r4, #0x4f4]\n"
+        "ldr  r12, =0x638d38e1\n"   /* 0x638d38e0 | 1 */
+        "blx  r12\n"
+        "ldr  r5, [r4, #0x4f4]\n"
+        "ldr  r12, =0x6390b93f\n"   /* 0x6390b93e | 1 */
         "bx   r12\n"
         ".ltorg\n"
     );

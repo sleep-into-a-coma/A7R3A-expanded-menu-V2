@@ -309,22 +309,12 @@ static void refresh_mprctrl_still_mgr(void)
     create_data(still_mgr);
     a7r3_dsb();
 
-    /* Free replaced sub-array entries after a brief grace window so concurrent
-     * readers never observe dangling pointers. */
-    if (zda_pv) {
-        unsigned int cur_idx = 0u;
-        a7r3_nanosleep_ms(2u);
-        for (i = 0u; i < STILLDATA_SUBARR_COUNT; i++) {
-            volatile unsigned long *arr = (volatile unsigned long *)(g_mprctrl_base + subarrs[i].addr);
-            for (j = 0u; j < subarrs[i].count && cur_idx < old_cnt; j++, cur_idx++) {
-                void *old_p = g_still_old_ptrs[cur_idx];
-                void *new_p = (void *)(uintptr_t)arr[j * 2u + 1u];
-                g_still_old_ptrs[cur_idx] = NULL;
-                if (old_p && old_p != new_p)
-                    zda_pv(old_p);
-            }
-        }
-    }
+    /* Do not free replaced sub-array entries via zda_pv() here: concurrent
+     * im.elf reader threads during boot/UI can still hold pointers into the
+     * previous table rows, causing a use-after-free crash & reboot. */
+    (void)zda_pv;
+    for (i = 0u; i < old_cnt; i++)
+        g_still_old_ptrs[i] = NULL;
 
     a7r3_log_hex("SDK_ASPECT43_STILLMGR=",
                  0x10000UL | (unsigned long)(rc_sz >= 0 ? 1u : 0u) |

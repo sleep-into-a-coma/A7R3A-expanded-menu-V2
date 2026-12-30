@@ -30,8 +30,9 @@ NON_ADDR_HINTS = ("F32_", "MASK", "BACKUP", "BEEP", "QID_", "RES_ID", "RES_ST_",
                   "FD_", "FLAG", "SIZE", "COUNT", "LEN", "MAGIC", "SANITY", "PROC_ID",
                   "STR_SYN", "STR_ID", "WID_", "PARAM_ID", "PARAMID_", "BKID_", "BK4_",
                   "BKP_ID", "ISS_", "ADF_", "APP_", "ICON_", "GLOM", "BCMDHD", "WIFI5G_",
-                  "VID_", "MPR_CAT", "VPH_", "MAP_", "MV_", "LV_", "PB_", "F32", "LUT_",
-                  "EXP_MODE", "SHUTTER_", "QID", "TRANSITION_", "MAX_SS")
+                   "VID_", "MPR_CAT", "VPH_", "MAP_", "MV_", "LV_", "PB_", "F32", "LUT_",
+                   "EXP_MODE", "SHUTTER_", "QID", "TRANSITION_", "MAX_SS",
+                   "FTP_SIOC")
 
 UNCHANGED_PREFIX = ("CC_", "FSYS_", "MC_", "BIZ_", "LIBBIZFW_")
 

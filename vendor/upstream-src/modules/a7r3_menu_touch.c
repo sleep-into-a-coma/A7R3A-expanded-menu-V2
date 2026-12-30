@@ -1,5 +1,6 @@
 #include "a7r3_menu_touch.h"
 #include "a7r3_gesture.h"
+#include "a7r3_pb_focus.h"
 #include "a7r3_input.h"
 #include "a7r3_sys.h"
 
@@ -709,9 +710,17 @@ static int wait_int_eq(const volatile int *addr, int target, unsigned timeout_ms
     return (*addr == target);
 }
 
+/* Calibrated from 640x480 live framebuffer captures:
+ *  - Main menu / submenu MENU+back icon: x=[557..620], y=[440..469], sep y=429
+ *  - Modal popup content box (white border): x=[66..575], y=[25..411] (anywhere outside returns!) */
 static int is_bottom_right_back(int x, int y)
 {
-    return (x >= 480 && x < 640 && y >= 430 && y < 480);
+    return (x >= 530 && x < 640 && y >= 430 && y < 480);
+}
+
+static int is_popup_outside(int x, int y)
+{
+    return (x < 66 || x > 575 || y < 25 || y > 411);
 }
 
 static int popup_cur_item(const uint8_t *popup)
@@ -736,8 +745,8 @@ static int handle_popup_tap(const uint8_t *vsm, const uint8_t *popup,
 {
     int vis_row, top, max_vis, target, cur, step;
 
-    /* Outside modal popup box or bottom-right back -> cancel and close popup */
-    if (x < 49 || x >= 592 || y < 21 || y >= 456 || is_bottom_right_back(x, y)) {
+    /* Outside modal popup content box (including entire footer / MENU+back area) -> cancel and close popup */
+    if (is_popup_outside(x, y) || is_bottom_right_back(x, y)) {
         a7r3_input_send_key_click(A7R3_KEY_MENU, 20u);
         return 1;
     }
@@ -1059,6 +1068,28 @@ static void process_one_tap(int x, int y)
     const uint8_t *fn = NULL;
     int acted = 0;
     unsigned dbg = 0u;
+
+    if (a7r3_pb_del_is_open()) {
+        /* Calibrated from 640x480 live capture ui_frame_delete.png:
+         *   dialog outer: x=[122..517], y=[150..299]
+         *   top  (删除):  x=[134..505], y=[162..218]
+         *   bot  (取消):  x=[134..505], y=[229..284] (default highlighted) */
+        if (x >= 134 && x <= 505 && y >= 162 && y <= 218) {
+            a7r3_input_send_key_click(A7R3_KEY_UP, 20u);
+            a7r3_nanosleep_ms(60u);
+            a7r3_input_send_key_click(A7R3_KEY_ENTER, 20u);
+            acted = 1;
+            dbg = 0x50000001u;
+        } else if ((x >= 134 && x <= 505 && y >= 229 && y <= 284) ||
+                   x < 122 || x > 517 || y < 150 || y > 299) {
+            a7r3_input_send_key_click(A7R3_KEY_MENU, 20u);
+            acted = 1;
+            dbg = 0x50000002u;
+        }
+        g_mt_actions += (unsigned)acted;
+        a7r3_log_hex("SDK_MTOUCH_DEL=", dbg);
+        return;
+    }
 
     if (setting_view_valid(&vsm)) {
         int state = *(const int *)(vsm + 0x04u);

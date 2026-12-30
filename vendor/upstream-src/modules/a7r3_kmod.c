@@ -368,3 +368,53 @@ int a7r3_kmod_ensure_dma(void)
     a7r3_log_hex("SDK_KMOD_DMA_MINOR=", (unsigned long)minor);
     return 1;
 }
+
+#define KMOD_SD_LAEA5_PATH  "A7R3EXT\\LAEA5_AF.KO"
+#define KMOD_LAEA5_NAME     "a7r3_laea5_af"
+
+int a7r3_kmod_laea5_loaded(void)
+{
+    return kmod_proc_has(KMOD_LAEA5_NAME);
+}
+
+int a7r3_kmod_ensure_laea5(void)
+{
+    int n;
+    long rc;
+
+    if (kmod_proc_has(KMOD_LAEA5_NAME)) {
+        a7r3_log_str("SDK_KMOD_LAEA5=ALREADY\n");
+        return 1;
+    }
+    n = a7r3_shutter_sfx_read_sd_file(KMOD_SD_LAEA5_PATH, g_kmod_img, KMOD_IMG_CAP);
+    if (n <= 0 || !kmod_elf_ok(g_kmod_img, (unsigned)n)) {
+        a7r3_log_str("SDK_KMOD_LAEA5=NO_KO\n");
+        return 0;
+    }
+    rc = kmod_init(g_kmod_img, (unsigned)n);
+    if (rc != 0) {
+        a7r3_log_hex("SDK_KMOD_LAEA5_RC=", (unsigned long)(-rc));
+        return 0;
+    }
+    if (!kmod_proc_has(KMOD_LAEA5_NAME)) {
+        a7r3_log_str("SDK_KMOD_LAEA5=MISSING\n");
+        return 0;
+    }
+    a7r3_log_str("SDK_KMOD_LAEA5=LOADED\n");
+    return 1;
+}
+
+int a7r3_kmod_unload_laea5(void)
+{
+    long rc;
+
+    if (!kmod_proc_has(KMOD_LAEA5_NAME))
+        return 1;
+    rc = kmod_delete(KMOD_LAEA5_NAME);
+    if (rc != 0) {
+        a7r3_log_hex("SDK_KMOD_LAEA5_RM_RC=", (unsigned long)(-rc));
+        return 0;
+    }
+    a7r3_log_str("SDK_KMOD_LAEA5=UNLOADED\n");
+    return 1;
+}
