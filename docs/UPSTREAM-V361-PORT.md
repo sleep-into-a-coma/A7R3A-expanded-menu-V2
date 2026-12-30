@@ -1,8 +1,9 @@
 # 上游 v3.6.1 正式移植记录（A7R3A / V2.23-dev）
 
 日期：2026-12-30  
-状态：**移植候选已构建，已写入 G 卡 B 槽 `seq=11`，等待冷启动真机验收，不是正式 Release**。
-没有写入相机 Flash；A 槽 `seq=9`（V2.22fix）与旧 `STATE.BIN` 保留，`dist/` 未更新。
+状态：**移植候选已写入 G 卡 B 槽 `seq=11`，并完成冷启动启动/就绪验证，不是正式 Release**。
+没有写入相机 Flash；A 槽 `seq=9`（V2.22fix）保留，`dist/` 未更新。当前仍基于上游
+v3.6.1；v3.6.2 的 PR #37 等尚未并入（PR #36 的 BULB14 ARM 修复已由本地实现覆盖，见 §9）。
 
 ## 1. 基线、范围与原则
 
@@ -136,8 +137,8 @@ i18n 表）、显示校准 v2.1、回放双指缩放、手势/菜单触摸更新
 
 ## 6. 尚未完成 / 下一步
 
-1. **冷启动验收（当前等待）**：拔 USB、拔电池至少 10 秒后重新上电，读取 `STATE.BIN`
-   与新日志；目标为 `STATE=OK slot=B seq=11`、无 `SDK_FAULT`。
+1. **冷启动启动/就绪验收已完成**：`STATE=OK slot=B seq=11`，`addon_log.py` 判定 PASS，
+   无 `SDK_FAULT`（见 §7、§8）。
 2. 逐项验证：旧菜单与旧功能的开启/关闭/恢复；PTP RAW 预开启；EV 长按；
    运行时中英文；FTP、Gyroflow、视觉抓拍、10MP、直接缩放。
 3. 内核侧硬件验证：BULB14 方案 A 长曝拍摄（并与旧尾部方案对比）；LA-EA5 需要
@@ -155,5 +156,45 @@ i18n 表）、显示校准 v2.1、回放双指缩放、手势/菜单触摸更新
   FL4 51,924 B。A 槽和 `STATE.BIN` 未改动；`G:\A7R3EXT\LAEA5_AF.KO` 写入
   5,040 B。三份写入文件均已从卡上回读 SHA-256 一致，并执行
   `Write-VolumeCache -DriveLetter G`。
-- 写后状态：`STATE` 仍为 `OK slot=B seq=10`（安装器不改状态，下一次冷启动才会
-  选择更高的 B `seq=11`）。等待冷启动后更新最终 `STATE` 与日志结论。
+- 冷启动后状态：`STATE=OK slot=B seq=11`，loader 已选择 B 新槽并通过健康门。
+
+## 8. 冷启动日志验收（2026-12-30）
+
+- 冷启动后 SD 状态：`slot A: seq=9`（V2.22fix 未动），
+  `slot B: seq=11`，`state: OK slot=B seq=11`，无 `DISABLE`。
+- 通过只读 Service Mode 读取 `/tmp_bt/addon.log`（6,570 B；未注入任何模块），
+  并运行 `tools/addon_log.py`：**VERDICT: PASS**。日志开头为
+  `SDK_TAB7_ALIVE`、`SDK_A7R3A_PORT_ALIVE`、`SDK_PORT_UPSTREAM=v3.6.1`，
+  末尾有 `SDK_TOAST_SHOWN`、`SDK_INSTALL_COMPLETE`。
+- 启动就绪标志：`SDK_TAB7_INSTALLED=0x1`、`SDK_LUT_READY=0x1000f`、
+  `SDK_BULB14_READY=0x10000`、`SDK_ASPECT43_READY=0x10000`、
+  `SDK_STAPLE_READY=0x10000`、`SDK_GYRO_LOG_READY=0x1`、`SDK_VTRIG_READY=0x1`、
+  `SDK_LAEA5_READY=0x10000`、`SDK_PBIN=READY`、`SDK_FTP=READY`。
+- 日志中没有 `SDK_FAULT`、`MISMATCH`、`RT_MISS`、`ERR` 或加载失败。
+  实际测试记录包括：`SDK_KMOD_LAEA5=LOADED`、`SDK_LAEA5_SET=0x1` 及之后的
+  `UNLOADED/0x0`；`SDK_PBIN=HOOKED` 及之后的 `UNHOOKED`；
+  `SDK_GYRO_LOG_EN=0x1`；视觉抓拍 `SDK_VTRIG_SHOT` 递增到 `0x2000009` 后
+  `SDK_VTRIG_MODE=0x0`。
+- 唯一的非 READY：`SDK_PTP_RAW=NOT_READY`。这是 PTP 库尚未被拉起时的运行期状态；
+  V2.22fix 已经移除菜单的 `!a7r3_ptp_raw_is_ready()` 置灰条件并保留延迟激活，
+  因此它不是菜单置灰，也不是故障。**BULB14 本轮日志只有 READY 查询成功，未看到
+  `SDK_BULB14_SET=1`，方案 A 的实际 14-bit 拍摄仍需单独验证。**
+- 日志读取结束后驱动已恢复为 Windows 原生 `USBSTOR`。
+
+## 9. 上游 v3.6.2 跟踪（2026-12-30 19:32）
+
+- 当前移植基线为上游 **v3.6.1**（commit `a4ef490`）。上游 30 分钟内已发布
+  **v3.6.2**（`89a99d3`），合并了 PR #36、PR #37 以及 `91da6e2` 等改动。
+- **PR #36（`fix(bulb14): enter the 14-bit Bulb hook in ARM state`）**：
+  修复 BULB14 钩子入口被错误置 Thumb 位。本仓库的 A7R3A BULB14 移植在
+  构建时已采用 ARM 入口并使用不置 Thumb 位的 `build_movwt_jump`，因此
+  **当前 FL4 已经具备同等修复**；这并不表示 v3.6.2 整体已并入。
+- **PR #37（`feat(raw-ov): add RAW correction bypasses for astrophotography`）**：
+  新增五项 RAW 处理旁路（PGA、Lim28、SHD、LGA、MXCM），带新的内核控制字
+  `0x7E66`、`a7r3_raw_ov_data.h`、`a7r3_raw_overrides.c` 及菜单。**尚未移植**；
+  其地址、17 个签名和 11 个守卫均为 A7R3 v3.10，需要重新定位到 A7R3A `av-cam`。
+- **`91da6e2`（SDK_EXT_VER、回放 IndexPb 触摸、删除弹窗波形守卫等）**：
+  **尚未移植**；其中 IndexPb 依赖 `viewUnified3/5.so`，而 A7R3A 库集合没有这两个
+  视图库，相关钩子在当前 `A7R3A_BUILD` 中本来就按要求停用，需要单独做 A7R3A 适配。
+- 因此当前相机日志中仍显示 `SDK_PORT_UPSTREAM=v3.6.1`，这是准确的；本次没有把
+  v3.6.2 的 RAW 旁路和新增播放触摸逻辑带入固件。

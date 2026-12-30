@@ -5,7 +5,9 @@
 > 五个新模块均实际编译并接入启动入口；A7R3A 的 BULB14 方案 A 与 LA-EA5 内核也已生成。
 > 详细对照、A7R3A 地址重定位及仍需真机验证的项目见
 > [docs/UPSTREAM-V361-PORT.md](docs/UPSTREAM-V361-PORT.md)。**这不是正式发布：候选已写入
-> G 卡 B 槽 `seq=11`（A 槽 V2.22fix `seq=9` 保留），等待冷启动真机验收；`dist/` 仍为 V2.22fix。**
+> G 卡 B 槽 `seq=11`（A 槽 V2.22fix `seq=9` 保留），并已冷启动验证
+> `STATE=OK slot=B seq=11`、`addon.log` 判定 PASS；`dist/` 仍为 V2.22fix。当前仍基于上游
+> v3.6.1，v3.6.2 的 PR #37 等尚未并入（PR #36 的 BULB14 ARM 修复已由本地实现覆盖）。**
 
 > **V2.22fix（2026-12-30，当前正式版）**：在 V2.21 基础上恢复 A7R3A LIRO
 > “插灯曝光模拟”（`A7R3_FEAT_LIRO=1`，R3A converter table），并修复关闭功能时由设置菜单
