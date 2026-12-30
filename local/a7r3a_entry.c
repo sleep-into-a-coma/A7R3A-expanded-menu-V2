@@ -16,6 +16,7 @@
 #include "a7r3_lut_view.h"
 #include "a7r3_kmod.h"
 #include "a7r3_bulb14.h"
+#include "a7r3_raw_overrides.h"
 #include "a7r3_aspect43.h"
 #include "a7r3_staple_track.h"
 #include "a7r3_liro.h"
@@ -37,6 +38,7 @@
 #include "a7r3_laea5.h"
 #include "a7r3_pixel_bin.h"
 #include "a7r3_ftp_sync.h"
+#include "a7r3_version.h"
 #include "a7r3_config.h"
 #include "a7r3_native_tab7.h"
 
@@ -135,7 +137,8 @@ static void *native_tab7_worker(void *arg)
     a7r3_log_init("/tmp_bt/addon.log");
     a7r3_log_str("SDK_TAB7_ALIVE\n");
     a7r3_log_str("SDK_A7R3A_PORT_ALIVE\n");
-    a7r3_log_str("SDK_PORT_UPSTREAM=v3.6.1\n");
+    a7r3_log_str("SDK_PORT_UPSTREAM=v3.6.2\n");
+    a7r3_log_str("SDK_EXT_VER=" A7R3_EXT_VERSION "\n");
     install_fault_handlers();
     a7r3_maps_reload();
 
@@ -179,6 +182,7 @@ static void *native_tab7_worker(void *arg)
     a7r3_kmod_ensure_fl4();
     a7r3_lut_install();
     a7r3_bulb14_install();
+    a7r3_raw_overrides_install();
     a7r3_aspect43_install();
     a7r3_staple_track_install();
     a7r3_liro_install();
@@ -266,6 +270,7 @@ static void *native_tab7_worker(void *arg)
                 a7r3_vis_trig_set_mode(0);
                 a7r3_vis_trig_remove();
                 a7r3_liro_remove();
+                a7r3_raw_overrides_remove();
                 a7r3_bulb14_remove();
                 a7r3_lut_remove();
                 a7r3_frame_mask_remove();

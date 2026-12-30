@@ -1,13 +1,14 @@
 # A7R3A 拓展菜单 V2.22fix（上游 v3.4 移植版）
 
-> **开发分支状态（port/upstream-v361）**：上游 v3.6.1 的 A7R3A 移植已完成源码与内核构建，
-> 版本页暂显 `V2.23-dev`。该分支已恢复 V2.22fix 的全部旧菜单/旧配置键与关键 A7R3A 修复，
-> 五个新模块均实际编译并接入启动入口；A7R3A 的 BULB14 方案 A 与 LA-EA5 内核也已生成。
-> 详细对照、A7R3A 地址重定位及仍需真机验证的项目见
-> [docs/UPSTREAM-V361-PORT.md](docs/UPSTREAM-V361-PORT.md)。**这不是正式发布：候选已写入
-> G 卡 B 槽 `seq=11`（A 槽 V2.22fix `seq=9` 保留），并已冷启动验证
-> `STATE=OK slot=B seq=11`、`addon.log` 判定 PASS；`dist/` 仍为 V2.22fix。当前仍基于上游
-> v3.6.1，v3.6.2 的 PR #37 等尚未并入（PR #36 的 BULB14 ARM 修复已由本地实现覆盖）。**
+> **开发分支状态（port/upstream-v361）**：上游 **v3.6.2** 的 A7R3A 移植已完成源码、
+> addon 与 FL4 构建，版本页暂显 `V2.24-dev`。本分支保留 V2.22fix 的全部旧菜单/旧配置键
+> 与关键 A7R3A 修复；v3.6.1 的五个新模块、BULB14 方案 A、LA-EA5 内核继续保留，并新增
+> v3.6.2 的 RAW 处理旁路（`a7r3_raw_overrides`）及 A7R3A 专用 FL4 控制字 `0x7E67`。
+> 详细对照、A7R3A 地址映射与验证边界见
+> [docs/UPSTREAM-V362-PORT.md](docs/UPSTREAM-V362-PORT.md)。**这不是正式发布：候选已写入
+> G 卡 A 槽 `seq=13`（B 槽已验证的 `seq=11` 保留作回退；写前 `STATE=OK slot=B seq=11`
+> 未由离线工具改动），冷启动验收待执行；`dist/` 仍为 V2.22fix。** 上游 v3.6.2 的
+> `91da6e2` IndexPb 触摸增强依赖 R3 `viewUnified3/5.so`，A7R3A 上仍不启用该组钩子。
 
 > **V2.22fix（2026-12-30，当前正式版）**：在 V2.21 基础上恢复 A7R3A LIRO
 > “插灯曝光模拟”（`A7R3_FEAT_LIRO=1`，R3A converter table），并修复关闭功能时由设置菜单
@@ -232,7 +233,7 @@ python -m ziglang version
 `build.ps1` 会先运行 `tools/rebase_latest.py` 与 `tools/port_patches_latest.py`，
 覆盖 `local/`、同步本地 `fl4_abi.h`、用 Zig 编译 freestanding ARM `.so`，最后
 执行 `so_doctor.py`、`undef_check.py`、aspect43 回归检查
-`tools/check_aspect43_fix.py`、LIRO 回归检查 `tools/check_liro_fix.py` 与 v3.6.1 移植对照
+`tools/check_aspect43_fix.py`、LIRO 回归检查 `tools/check_liro_fix.py` 与 v3.6.2 移植对照
 `tools/check_v361_carry.py`。没有相机 sysroot 固件库时会按 freestanding 方式
 链接，要求强未定义符号为 0；`sysroot/README.md` 说明了可选链接环境。
 
@@ -245,17 +246,19 @@ python tools\gen_radial_menu_font.py --font-bold <SourceHanSansSC-Bold.otf> --fo
 python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### 上游 v3.6.1 开发候选产物（port/upstream-v361）
+### 上游 v3.6.2 开发候选产物（port/upstream-v361）
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `build/addon_lut.so` | 2,978,060 B | `d23ad4f3a76039397f176ffb34841ea7cfc423e77ae6028cc52c51a3da7b7c94` |
-| `build/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 51,924 B | `cbe29e146a8ed87a32e7fd63fb306a7df4502952111bd185ca2b29762ea6a9f1` |
+| `build/addon_lut.so` | 3,006,712 B | `5a0f1a699e6a14eeacf45bcfb240e0c20faa6a4a615736d9e79fe19907c2d5b0` |
+| `build/a7r3_fl4_r3a.ko` / `prebuilt/a7r3_fl4_r3a.ko` | 55,952 B | `a1867c1e58c84102204694452d2c3c15a39174505ad92224cc95ef0ace962dfa` |
 | `build/a7r3_laea5_af_r3a.ko` / `prebuilt/a7r3_laea5_af_r3a.ko` | 5,040 B | `542d351da92eb1e98c1d77aa4c836746697c0e23e862070d4300025283aacfe8` |
 
 LA-EA5 内核模块需单独放到卡上 `A7R3EXT\LAEA5_AF.KO`；addon 初始化时不会自动装载它，
 只在 LA-EA5 菜单项开启时按需加载。本次 G 卡部署已写入该文件。`dist/` 与
-`update/manifest.json` 尚未切换到开发候选。
+`update/manifest.json` 尚未切换到开发候选。当前部署在 A 槽 `seq=13`（plugin + 新 FL4），
+B 槽 `seq=11` 仍是已验证的 v3.6.1 回退；A 槽旧的 V2.22fix 槽已被覆盖，写前快照位于
+`E:\A7R3A\persist-backups\pre-v362-inject-20261230-203402\A7R3EXT`。
 
 ### V2.22fix 产物（仍保存在 `dist/`，未切换到开发候选）
 

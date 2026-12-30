@@ -288,6 +288,32 @@ static volatile int g_zs_req_active;
 static volatile unsigned g_zs_req_target;
 static volatile unsigned g_zs_req_ms;
 
+/* ViewIndexPb (viewUnified3.so) vtable slots — verified A7R3 v3.10 */
+#define VU3_IDX_SLOT_DTOR1      0x000ae9a0UL /* vptr[8] */
+#define VU3_IDX_SLOT_DTOR2      0x000ae9a4UL /* vptr[9] */
+#define VU3_IDX_SLOT_INIT       0x000aea58UL /* vptr[54] */
+#define VU3_IDX_SLOT_EXIT       0x000aea64UL /* vptr[57] */
+#define VU3_IDX_SLOT_EV         0x000aea6cUL /* vptr[59] onEvent */
+#define VU3_IDX_SLOT_ACT        0x000aea78UL /* vptr[62] dispatchAction */
+#define VU3_IDX_DTOR1_REAL      0x00088985UL /* Thumb */
+#define VU3_IDX_DTOR2_REAL      0x000889f1UL /* Thumb */
+#define VU3_IDX_INIT_REAL       0x00088b91UL /* Thumb */
+#define VU3_IDX_EXIT_REAL       0x0008bfa5UL /* Thumb */
+#define VU3_IDX_EV_REAL         0x0008d555UL /* Thumb */
+#define VU3_IDX_ACT_REAL        0x0008ee85UL /* Thumb */
+#define VU2_PB_BASE_INDEX       0x20u        /* setCurrentViewPbBase(0x20) in ViewIndexPb::init */
+#define IDX_MODE_BACKUP_ID      0x01070042u  /* byte 1 = 25-up, byte 2 = 9-up */
+
+#define VU2_PB_BASE_INDEX       0x20u        /* setCurrentViewPbBase(0x20) in ViewIndexPb::init */
+#define IDX_MODE_BACKUP_ID      0x01070042u  /* byte 1 = 25-up, byte 2 = 9-up */
+#define VU3_IDX_WIDGET_ID       0x976a8423u  /* PAS_Index widget id */
+#define VU3_PLT_GET_WIDGET      0x0001bd94UL
+#define VU3_PLT_TO_PAS_INDEX    0x0001bcb8UL
+#define VU3_PLT_GET_STEP_NUM    0x0001b6a4UL
+#define VU3_PLT_GET_LINE_NUM    0x0001bcc4UL
+#define VU3_PLT_GET_HLT_POS     0x0001c020UL
+#define VU3_PLT_CONV_HLT_AREA   0x0001aff4UL
+
 /* ViewDeleteThis4Single (viewUnified5.so) lazy hook state */
 static int g_del_hooked;
 static volatile int g_del_open;
@@ -307,6 +333,33 @@ static vzp_dtor_fn g_real_del_dtor2;
 static vzp_init_fn g_real_del_init;
 static vzp_exit_fn g_real_del_exit;
 static vzp_ev_fn   g_real_del_ev;
+
+/* ViewIndexPb (viewUnified3.so) lazy hook state */
+static int g_idx_hooked;
+static volatile int g_idx_open;
+static volatile void *g_idx_this;
+static volatile unsigned g_idx_req_act;
+static volatile int g_idx_step;
+static volatile int g_idx_line;
+static volatile int g_idx_area = -1;
+static volatile unsigned long *g_idx_dtor1_slot;
+static volatile unsigned long *g_idx_dtor2_slot;
+static volatile unsigned long *g_idx_init_slot;
+static volatile unsigned long *g_idx_exit_slot;
+static volatile unsigned long *g_idx_ev_slot;
+static volatile unsigned long *g_idx_act_slot;
+static unsigned long g_orig_idx_dtor1;
+static unsigned long g_orig_idx_dtor2;
+static unsigned long g_orig_idx_init;
+static unsigned long g_orig_idx_exit;
+static unsigned long g_orig_idx_ev;
+static unsigned long g_orig_idx_act;
+static vzp_dtor_fn g_real_idx_dtor1;
+static vzp_dtor_fn g_real_idx_dtor2;
+static vzp_init_fn g_real_idx_init;
+static vzp_exit_fn g_real_idx_exit;
+static vzp_ev_fn   g_real_idx_ev;
+static vzp_act_fn  g_real_idx_act;
 
 static unsigned long g_vu3_base;
 static int g_vzp_hooked;
@@ -1271,6 +1324,163 @@ static void pbz_try_hook_vu5(void)
     a7r3_log_hex("SDK_PBDEL_VU5_HOOK=", 1UL);
 }
 
+static void idx_refresh_cursor_ui(void *self)
+{
+    /* Disabled: calling vu3 PLT stubs from ViewIndexPb UI hooks hung/crashed the UI thread.
+     * Keep ViewIndexPb hook strictly state-tracking (same safe pattern as ViewDeleteThis4Single). */
+    (void)self;
+}
+
+__attribute__((noinline))
+static int idx_init_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc = g_real_idx_init(self, a1, a2, a3);
+    g_idx_this = self;
+    g_idx_open = 1;
+    g_idx_area = -1;
+    a7r3_dsb();
+    return rc;
+}
+
+__attribute__((noinline))
+static int idx_exit_hook(void *self)
+{
+    if (g_idx_this == self) {
+        g_idx_open = 0;
+        g_idx_this = NULL;
+        g_idx_req_act = 0u;
+        a7r3_dsb();
+    }
+    return g_real_idx_exit(self);
+}
+
+__attribute__((noinline))
+static int idx_ev_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc;
+    g_idx_this = self;
+    g_idx_open = 1;
+    a7r3_dsb();
+    rc = g_real_idx_ev(self, a1, a2, a3);
+    if (g_idx_req_act && a1 && a7r3_pm_writable((const void *)(uintptr_t)a1, 4u)) {
+        unsigned act = g_idx_req_act;
+        g_idx_req_act = 0u;
+        *(volatile unsigned *)(uintptr_t)a1 = act;
+        if (act == 32u || act == 18u || act == 22u) {
+            g_idx_area = -1;
+            g_idx_open = 0;
+            g_idx_this = NULL;
+        }
+        a7r3_dsb();
+        a7r3_log_hex("SDK_IDX_ACT_OV=", (unsigned long)act);
+        return rc;
+    }
+    if (g_idx_open && g_idx_this == self)
+        idx_refresh_cursor_ui(self);
+    return rc;
+}
+
+__attribute__((noinline))
+static int idx_act_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
+{
+    int rc;
+    g_idx_this = self;
+    g_idx_open = 1;
+    a7r3_dsb();
+    rc = g_real_idx_act(self, a1, a2, a3);
+    if (g_idx_open && g_idx_this == self)
+        idx_refresh_cursor_ui(self);
+    return rc;
+}
+
+__attribute__((noinline))
+static void *idx_dtor1_hook(void *self)
+{
+    if (g_idx_this == self) {
+        g_idx_open = 0;
+        g_idx_this = NULL;
+        g_idx_req_act = 0u;
+        a7r3_dsb();
+    }
+    return g_real_idx_dtor1(self);
+}
+
+__attribute__((noinline))
+static void *idx_dtor2_hook(void *self)
+{
+    if (g_idx_this == self) {
+        g_idx_open = 0;
+        g_idx_this = NULL;
+        g_idx_req_act = 0u;
+        a7r3_dsb();
+    }
+    return g_real_idx_dtor2(self);
+}
+
+static void pbz_try_hook_vu3_idx(unsigned long vu3_base)
+{
+    volatile unsigned long *d1, *d2, *ini, *ex, *ev, *ac;
+    if (g_idx_hooked || !vu3_base)
+        return;
+
+    d1  = (volatile unsigned long *)(vu3_base + VU3_IDX_SLOT_DTOR1);
+    d2  = (volatile unsigned long *)(vu3_base + VU3_IDX_SLOT_DTOR2);
+    ini = (volatile unsigned long *)(vu3_base + VU3_IDX_SLOT_INIT);
+    ex  = (volatile unsigned long *)(vu3_base + VU3_IDX_SLOT_EXIT);
+    ev  = (volatile unsigned long *)(vu3_base + VU3_IDX_SLOT_EV);
+    ac  = (volatile unsigned long *)(vu3_base + VU3_IDX_SLOT_ACT);
+
+    if (!a7r3_pm_writable((const void *)d1, 4u)  ||
+        !a7r3_pm_writable((const void *)d2, 4u)  ||
+        !a7r3_pm_writable((const void *)ini, 4u) ||
+        !a7r3_pm_writable((const void *)ex, 4u)  ||
+        !a7r3_pm_writable((const void *)ev, 4u)  ||
+        !a7r3_pm_writable((const void *)ac, 4u))
+        return;
+
+    if (*d1  != (vu3_base + VU3_IDX_DTOR1_REAL) ||
+        *d2  != (vu3_base + VU3_IDX_DTOR2_REAL) ||
+        *ini != (vu3_base + VU3_IDX_INIT_REAL)  ||
+        *ex  != (vu3_base + VU3_IDX_EXIT_REAL)  ||
+        *ev  != (vu3_base + VU3_IDX_EV_REAL)    ||
+        *ac  != (vu3_base + VU3_IDX_ACT_REAL)) {
+        a7r3_log_hex("SDK_PBIDX_MISMATCH=", *ini);
+        return;
+    }
+
+    g_orig_idx_dtor1 = *d1;
+    g_orig_idx_dtor2 = *d2;
+    g_orig_idx_init  = *ini;
+    g_orig_idx_exit  = *ex;
+    g_orig_idx_ev    = *ev;
+    g_orig_idx_act   = *ac;
+    g_real_idx_dtor1 = (vzp_dtor_fn)(vu3_base + VU3_IDX_DTOR1_REAL);
+    g_real_idx_dtor2 = (vzp_dtor_fn)(vu3_base + VU3_IDX_DTOR2_REAL);
+    g_real_idx_init  = (vzp_init_fn)(vu3_base + VU3_IDX_INIT_REAL);
+    g_real_idx_exit  = (vzp_exit_fn)(vu3_base + VU3_IDX_EXIT_REAL);
+    g_real_idx_ev    = (vzp_ev_fn)(vu3_base + VU3_IDX_EV_REAL);
+    g_real_idx_act   = (vzp_act_fn)(vu3_base + VU3_IDX_ACT_REAL);
+
+    a7r3_dsb();
+    *d1  = (unsigned long)(uintptr_t)&idx_dtor1_hook;
+    *d2  = (unsigned long)(uintptr_t)&idx_dtor2_hook;
+    *ini = (unsigned long)(uintptr_t)&idx_init_hook;
+    *ex  = (unsigned long)(uintptr_t)&idx_exit_hook;
+    *ev  = (unsigned long)(uintptr_t)&idx_ev_hook;
+    *ac  = (unsigned long)(uintptr_t)&idx_act_hook;
+    a7r3_dsb();
+
+    g_idx_dtor1_slot = d1;
+    g_idx_dtor2_slot = d2;
+    g_idx_init_slot  = ini;
+    g_idx_exit_slot  = ex;
+    g_idx_ev_slot    = ev;
+    g_idx_act_slot   = ac;
+    g_idx_hooked = 1;
+    a7r3_dsb();
+    a7r3_log_hex("SDK_PBIDX_VU3_HOOK=", 1UL);
+}
+
 static void pbz_try_hook_vu3(void)
 {
     unsigned long vu3_base;
@@ -1358,6 +1568,7 @@ static void pbz_try_hook_vu3(void)
     g_vzp_hooked = 1;
     a7r3_dsb();
     a7r3_log_hex("SDK_PBZ_VU3_HOOK=", 1UL);
+    pbz_try_hook_vu3_idx(vu3_base);
 }
 #endif /* !A7R3A_BUILD */
 
@@ -1705,6 +1916,18 @@ void a7r3_pb_focus_remove(void)
         }
         g_vzp_hooked = 0;
     }
+    if (g_idx_hooked) {
+        if (g_idx_dtor1_slot) { *g_idx_dtor1_slot = g_orig_idx_dtor1; g_idx_dtor1_slot = NULL; }
+        if (g_idx_dtor2_slot) { *g_idx_dtor2_slot = g_orig_idx_dtor2; g_idx_dtor2_slot = NULL; }
+        if (g_idx_init_slot)  { *g_idx_init_slot  = g_orig_idx_init;  g_idx_init_slot  = NULL; }
+        if (g_idx_exit_slot)  { *g_idx_exit_slot  = g_orig_idx_exit;  g_idx_exit_slot  = NULL; }
+        if (g_idx_ev_slot)    { *g_idx_ev_slot    = g_orig_idx_ev;    g_idx_ev_slot    = NULL; }
+        if (g_idx_act_slot)   { *g_idx_act_slot   = g_orig_idx_act;   g_idx_act_slot   = NULL; }
+        g_idx_open = 0;
+        g_idx_this = NULL;
+        g_idx_req_act = 0u;
+        g_idx_hooked = 0;
+    }
     pbz_remove_zoom_scale();
     if (g_del_hooked) {
         if (g_del_dtor1_slot) { *g_del_dtor1_slot = g_orig_del_dtor1; g_del_dtor1_slot = NULL; }
@@ -1784,7 +2007,7 @@ int a7r3_pb_focus_allow_stamp(void)
         return 0;
     if (enl != 0u || mov != 0u)
         return 0;
-    if (g_pb_disp_mode == 2 || g_pb_group_type == 2)
+    if (g_pb_disp_mode == 2 || g_pb_group_type == 2 || g_idx_open || g_del_open)
         return 0;
     if (a7r3_pb_wave_is_enlarged())
         return 0;
@@ -2123,4 +2346,77 @@ int a7r3_pb_zoom_set_ratio(unsigned percent, int dir)
 int a7r3_pb_del_is_open(void)
 {
     return g_del_open ? 1 : 0;
+}
+
+int a7r3_pb_idx_is_open(void)
+{
+    unsigned st;
+    uint8_t enl, mov;
+    if (g_idx_open)
+        return 1;
+    if (!read_pb_flags(&st, &enl, &mov))
+        return 0;
+    return ((st & VU2_PB_BASE_INDEX) != 0u && (st & VU2_OVERLAY_HIDE_MASK) == 0u) ? 1 : 0;
+}
+
+int a7r3_pb_idx_is_25up(void)
+{
+    /* Prefer live widget step count (5 = 25-up, 3 = 9-up). */
+    int step = g_idx_step;
+    if (step == 5)
+        return 1;
+    if (step == 3)
+        return 0;
+    /* Fallback: Backup 0x01070042 byte 1 = 25-up, byte 2 = 9-up. */
+#if defined(A7R3A_BUILD)
+    /* A7R3A libbackup.so exports Backup_read at 0x1205 (the same offset used
+     * by the proven A7R3A wifi5g/aspect43 modules).  Avoid a libdl dlsym
+     * dependency here so the freestanding addon keeps zero strong undefined
+     * symbols; resolve the loaded library base instead. */
+    typedef int (*a7r3_bkp_read_fn)(unsigned id, void *buf);
+    static a7r3_bkp_read_fn s_bkp_read;
+    unsigned char val = 2u;
+    if (!s_bkp_read) {
+        unsigned long bkp_base = a7r3_mod_base("/libbackup.so");
+        if (bkp_base)
+            s_bkp_read = (a7r3_bkp_read_fn)(uintptr_t)(bkp_base + 0x1205u);
+    }
+    if (s_bkp_read && s_bkp_read(IDX_MODE_BACKUP_ID, &val) >= 0)
+        return (val == 1u) ? 1 : 0;
+    return 0;
+#else
+    typedef int (*bkp_read_fn)(unsigned id, void *buf, unsigned size);
+    static bkp_read_fn s_bkp_read;
+    static int s_resolved;
+    unsigned char val = 2u;
+    if (!s_resolved) {
+        extern void *dlsym(void *handle, const char *symbol);
+        s_bkp_read = (bkp_read_fn)(uintptr_t)dlsym((void *)0, "Backup_read");
+        s_resolved = 1;
+    }
+    if (s_bkp_read && s_bkp_read(IDX_MODE_BACKUP_ID, &val, 1u) >= 0)
+        return (val == 1u) ? 1 : 0;
+    return 0;
+#endif
+}
+
+int a7r3_pb_idx_get_cursor(int *out_step, int *out_line, int *out_area)
+{
+    int step = g_idx_step;
+    int line = g_idx_line;
+    int area = g_idx_area;
+    if (step <= 0 || line <= 0 || area < 0 || area >= step * line)
+        return 0;
+    if (out_step) *out_step = step;
+    if (out_line) *out_line = line;
+    if (out_area) *out_area = area;
+    return 1;
+}
+
+void a7r3_pb_idx_req_action(unsigned act)
+{
+    if (!g_idx_open)
+        return;
+    g_idx_req_act = act;
+    a7r3_dsb();
 }

@@ -48,6 +48,9 @@
 #ifndef A7R3_FEAT_BULB14
 #define A7R3_FEAT_BULB14 1
 #endif
+#ifndef A7R3_FEAT_RAW_OVERRIDES
+#define A7R3_FEAT_RAW_OVERRIDES 1
+#endif
 #ifndef A7R3_FEAT_ASPECT43
 #define A7R3_FEAT_ASPECT43 1
 #endif

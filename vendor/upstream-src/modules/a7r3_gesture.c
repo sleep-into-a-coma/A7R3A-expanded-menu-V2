@@ -231,6 +231,9 @@ static void fire_swipe(int dx)
     if (a7r3_menu_touch_menu_open()) {
         key = (dx > 0) ? A7R3_KEY_LEFT : A7R3_KEY_RIGHT;
         a7r3_log_hex("SDK_GES_CTX=", 1UL);
+    } else if (a7r3_pb_idx_is_open()) {
+        key = (dx > 0) ? A7R3_KEY_LEFT : A7R3_KEY_RIGHT;
+        a7r3_log_hex("SDK_GES_CTX=", 3UL);
     } else if (a7r3_pb_focus_in_playback()) {
         key = (dx > 0) ? A7R3_KEY_LEFT : A7R3_KEY_RIGHT;
         a7r3_log_hex("SDK_GES_CTX=", 2UL);
@@ -252,6 +255,16 @@ static void fire_vertical_swipe(int dy, int start_y)
 
     if ((unsigned)(now - g_last_swipe_ms) < SWIPE_COOLDOWN_MS)
         return;
+
+    if (a7r3_pb_idx_is_open()) {
+        unsigned key = (dy > 0) ? A7R3_KEY_UP : A7R3_KEY_DOWN;
+        a7r3_input_drain_taps();
+        a7r3_input_send_key_click(key, 20u);
+        g_last_swipe_ms = now;
+        g_ges_swipes++;
+        a7r3_log_hex("SDK_GES_IDX_VSWIPE=", (unsigned long)(dy > 0 ? 1u : 0u));
+        return;
+    }
 
     if (dy > 0) {
         if (!a7r3_menu_touch_fn_open())
@@ -289,6 +302,24 @@ static int fire_pinch(int dir, int cur_dist)
 
     in_enl = a7r3_pb_focus_in_enlarge();
     in_pb  = a7r3_pb_focus_in_playback();
+
+    if (a7r3_pb_idx_is_open()) {
+        /* Keep pinch safe & predictable: pinch-out returns to single-photo via KEY_TELE.
+         * Do NOT send KEY_WIDE in 9-up (jumps out to calendar/month view) and do NOT
+         * override *out1 with act32 until verified safely on hardware. */
+        if (dir > 0) {
+            g_pinch_cooldown_ms = PINCH_ENTER_COOLDOWN_MS;
+            a7r3_input_drain_taps();
+            a7r3_input_send_key_click(A7R3_KEY_TELE, 20u);
+            g_last_pinch_ms = now;
+            g_ges_pinches++;
+            g_state = GES_WAIT_ALL_UP;
+            a7r3_log_hex("SDK_GES_IDX_PINCH=", 1UL);
+            return 1;
+        }
+        return 0;
+    }
+
     /* Once enlarged, use larger phone-like 3-4 step increments. */
     steps = in_enl ? ((cur_dist >= PINCH_FAR_PX) ? 4 : 3) : 1;
 
@@ -327,8 +358,20 @@ static int fire_pinch(int dir, int cur_dist)
             a7r3_log_hex("SDK_GES_GRP_EXIT=", (unsigned long)(unsigned)cur_dist & 0xffffu);
             return 1;
         }
-        if (!in_enl)
+        if (!in_enl) {
+            if (in_pb && !g_pinch_started_enlarged) {
+                /* Pinch-in at 1.0x single playback enters 9/25-index grid via stock WIDE path. */
+                g_pinch_cooldown_ms = PINCH_ENTER_COOLDOWN_MS;
+                a7r3_input_drain_taps();
+                a7r3_input_send_key_click(A7R3_KEY_WIDE, 20u);
+                g_last_pinch_ms = now;
+                g_ges_pinches++;
+                g_state = GES_WAIT_ALL_UP;
+                a7r3_log_hex("SDK_GES_IDX_ENTER=", (unsigned long)(unsigned)cur_dist & 0xffffu);
+                return 1;
+            }
             return 0;
+        }
         g_pinch_cooldown_ms = PINCH_COOLDOWN_MS;
         a7r3_input_drain_taps();
         if (a7r3_pb_zoom_is_ready()) {

@@ -5,6 +5,7 @@
 #include "a7r3_bulb14_data.h"
 #include "a7r3_aspect43_data.h"
 #include "a7r3_staple_data.h"
+#include "a7r3_raw_ov_data.h"
 
 /* Verified A7R3 v3.10 av-cam.bin (base 0x635c6000) hook addresses */
 #define COORD_VA        0x63d7dd12u
@@ -68,6 +69,7 @@ extern volatile uint32_t a7r3_mat_restore_hits;
 
 static unsigned long (*fn_copy_from_user)(void *, const void *, unsigned long);
 static int (*fn_capable)(int);
+static long (*fn_probe_read)(void *, const void *, unsigned long);
 
 extern unsigned long kallsyms_lookup_name(const char *name);
 extern int printk(const char *fmt, ...);
@@ -1154,6 +1156,199 @@ static long wb_control(const void *buf, unsigned long count)
     return -22L;
 }
 
+/* ---- RAW post-processing overrides (five data bytes, see a7r3_raw_ov_data.h) ---- */
+
+typedef struct {
+    uint32_t arg;     /* target mask, or the bits to restore */
+    uint32_t restore; /* 1: only put bits back to stock */
+    uint32_t mask;    /* live mask, filled in here */
+    uint32_t guards;  /* failing guard rows */
+} RawOvRequest;
+
+static void raw_ov_sync(uint32_t va, uint32_t len)
+{
+    uint32_t p;
+    __asm__ volatile(".inst 0xf57ff04f" ::: "memory"); /* dsb */
+    for (p = va & ~31u; p < va + len; p += 32u)
+        __asm__ volatile("mcr p15, 0, %0, c7, c14, 1" :: "r"(p) : "memory"); /* DCCIMVAC */
+    __asm__ volatile(".inst 0xf57ff04f" ::: "memory");
+}
+
+/* First read proves the page is mapped, second one comes from memory, not from a stale line. */
+static int raw_ov_read(uint32_t va, uint8_t *out, uint32_t len)
+{
+    const void *src = (const void *)(uintptr_t)va;
+
+    if (!fn_probe_read || fn_probe_read(out, src, len) != 0)
+        return -14;
+    raw_ov_sync(va, len);
+    return fn_probe_read(out, src, len) ? -14 : 0;
+}
+
+static int raw_ov_write(uint32_t idx, uint8_t value)
+{
+    uint32_t va = A7R3_RAW_OV_BYTES[idx].va;
+    uint8_t back;
+
+    raw_ov_sync(va, 1u);
+    *(volatile uint8_t *)(uintptr_t)va = value;
+    raw_ov_sync(va, 1u);
+    if (raw_ov_read(va, &back, 1u) != 0 || back != value)
+        return -5;
+    return 0;
+}
+
+static int raw_ov_anchors_ok(void)
+{
+    uint8_t buf[16];
+    unsigned int i;
+
+    for (i = 0; i < A7R3_RAW_OV_ANCHOR_COUNT; i++) {
+        const A7r3RawOvAnchor *a = &A7R3_RAW_OV_ANCHORS[i];
+        if (!fn_probe_read || fn_probe_read(buf, (const void *)(uintptr_t)a->va, a->len) != 0)
+            return 0;
+        if (!bytes_equal(buf, a->bytes, a->len))
+            return 0;
+    }
+    return 1;
+}
+
+/* mask: bypassed bits. known: bits whose byte holds one of its two allowed values. */
+static int raw_ov_state(uint32_t *mask, uint32_t *known)
+{
+    uint8_t tail[A7R3_RAW_OV_DESC_TAIL_LEN];
+    uint32_t i;
+
+    *mask = 0u;
+    *known = 0u;
+    if (!raw_ov_anchors_ok())
+        return -19;
+    for (i = 0; i < A7R3_RAW_OV_COUNT; i++) {
+        uint8_t v;
+        if (raw_ov_read(A7R3_RAW_OV_BYTES[i].va, &v, 1u) != 0)
+            return -14;
+        if (v == A7R3_RAW_OV_BYTES[i].off)
+            *mask |= 1u << i;
+        else if (v != A7R3_RAW_OV_BYTES[i].stock)
+            continue;
+        *known |= 1u << i;
+    }
+    if (raw_ov_read(A7R3_RAW_OV_DESC_VA + 1u, tail, sizeof(tail)) != 0)
+        return -14;
+    if (!bytes_equal(tail, A7R3_RAW_OV_DESC_TAIL, sizeof(tail))) {
+        *mask &= ~(1u << A7R3_RAW_OV_MXCM_IDX);
+        *known &= ~(1u << A7R3_RAW_OV_MXCM_IDX);
+    }
+    return 0;
+}
+
+static uint32_t raw_ov_failing_guards(uint32_t bits)
+{
+    uint32_t bad = 0u;
+    unsigned int i, j;
+
+    for (i = 0; i < A7R3_RAW_OV_GUARD_COUNT; i++) {
+        const A7r3RawOvGuard *g = &A7R3_RAW_OV_GUARDS[i];
+        uint8_t buf[8];
+        if (!(g->bits & bits))
+            continue;
+        if (raw_ov_read(g->va, buf, g->len) != 0) {
+            bad |= 1u << i;
+            continue;
+        }
+        for (j = 0; j < g->len; j++)
+            if (!(g->skip & (1u << j)) && buf[j] != g->expect[j])
+                bad |= 1u << i;
+    }
+    return bad;
+}
+
+static uint8_t raw_ov_value(uint32_t idx, uint32_t mask)
+{
+    return (mask & (1u << idx)) ? A7R3_RAW_OV_BYTES[idx].off : A7R3_RAW_OV_BYTES[idx].stock;
+}
+
+/* Runs under stop_machine(): checks and writes see the same state on the Linux side. */
+static int do_raw_ov_transition(void *arg)
+{
+    RawOvRequest *req = (RawOvRequest *)arg;
+    uint32_t old, known, want, now, i;
+    int ret = raw_ov_state(&old, &known);
+
+    if (ret != 0)
+        return ret;
+    req->mask = old;
+
+    if (req->restore) {
+        ret = (req->arg & ~known) ? -84 : 0;
+        for (i = A7R3_RAW_OV_COUNT; i-- != 0u;) {
+            uint32_t bit = 1u << i;
+            if (!(req->arg & old & known & bit))
+                continue;
+            if (raw_ov_write(i, A7R3_RAW_OV_BYTES[i].stock) != 0)
+                ret = -5; /* keep going: the others should still go back */
+            else
+                req->mask &= ~bit;
+        }
+        return ret;
+    }
+
+    want = req->arg;
+    if (known != A7R3_RAW_OV_MASK_ALL)
+        return -84;
+    if (want == old)
+        return 0;
+    req->guards = raw_ov_failing_guards(want & ~old);
+    if (req->guards)
+        return -71;
+
+    for (i = A7R3_RAW_OV_COUNT; i-- != 0u;)
+        if ((old & ~want & (1u << i)) && raw_ov_write(i, A7R3_RAW_OV_BYTES[i].stock) != 0)
+            goto rollback;
+    for (i = 0; i < A7R3_RAW_OV_COUNT; i++)
+        if ((want & ~old & (1u << i)) && raw_ov_write(i, A7R3_RAW_OV_BYTES[i].off) != 0)
+            goto rollback;
+    if (raw_ov_state(&now, &known) == 0 && known == A7R3_RAW_OV_MASK_ALL && now == want) {
+        req->mask = want;
+        return 0;
+    }
+
+rollback:
+    ret = -5;
+    for (i = A7R3_RAW_OV_COUNT; i-- != 0u;)
+        if (((old ^ want) & (1u << i)) && raw_ov_write(i, raw_ov_value(i, old)) != 0)
+            ret = -117;
+    return ret;
+}
+
+static long raw_ov_control(unsigned long cmd)
+{
+    RawOvRequest req;
+    uint32_t mask, known;
+    int ret;
+
+    if (cmd == A7R3_RAW_OV_CMD_QUERY || cmd == A7R3_RAW_OV_CMD_CHECK) {
+        ret = raw_ov_state(&mask, &known);
+        if (ret != 0)
+            return (long)ret;
+        if (cmd == A7R3_RAW_OV_CMD_CHECK)
+            return (long)raw_ov_failing_guards(A7R3_RAW_OV_MASK_ALL);
+        return (known == A7R3_RAW_OV_MASK_ALL) ? (long)mask : -84L;
+    }
+    req.arg = (uint32_t)cmd & A7R3_RAW_OV_MASK_ALL;
+    req.restore = (cmd & ~(unsigned long)A7R3_RAW_OV_MASK_ALL) == A7R3_RAW_OV_CMD_RESTORE;
+    if (!req.restore && (cmd & ~(unsigned long)A7R3_RAW_OV_MASK_ALL) != A7R3_RAW_OV_CMD_APPLY)
+        return -22L;
+    if (!fn_capable(21)) /* CAP_SYS_ADMIN */
+        return -1L;
+    req.mask = 0u;
+    req.guards = 0u;
+    ret = stop_machine(do_raw_ov_transition, &req, 0);
+    printk("a7r3_fl4: raw_ov %s=%02x ret=%d mask=%02x guards=%03x\n",
+           req.restore ? "restore" : "apply", req.arg, ret, req.mask, req.guards);
+    return ret ? (long)ret : (long)req.mask;
+}
+
 static long control(unsigned int fd, const void *buf, unsigned long count)
 {
     if (fd == A7R3_LUT_FD_BULB14)
@@ -1170,6 +1365,8 @@ static long control(unsigned int fd, const void *buf, unsigned long count)
         return longexp_control(count);
     if (fd == A7R3_LUT_FD_WB)
         return wb_control(buf, count);
+    if (fd == A7R3_LUT_FD_RAW_OV)
+        return raw_ov_control(count);
 
     switch (fd) {
     case FD_SEL:
@@ -1209,6 +1406,8 @@ static long control(unsigned int fd, const void *buf, unsigned long count)
                a7r3_vid_nrmov_applied, a7r3_vid_nrmov_hits,
                a7r3_vid_nrstl_applied, a7r3_vid_nrstl_hits,
                staple_state, a7r3_staple_human_hits, a7r3_staple_animal_hits);
+        printk("a7r3_fl4: raw_ov=%ld check=%ld\n",
+               raw_ov_control(A7R3_RAW_OV_CMD_QUERY), raw_ov_control(A7R3_RAW_OV_CMD_CHECK));
         if (a7r3_vid_enc_hits || a7r3_vid_dm_hits) {
             printk("a7r3_fl4: vid_obs stype=%u %ux%u nal=%08x->%08x lvl=%u->%u gop=%u->%u prof=%06x dm_k=%u ms=%u dm=%02x->%02x\n",
                    a7r3_vid_last_stype, a7r3_vid_last_w, a7r3_vid_last_h,
@@ -1295,7 +1494,7 @@ long a7r3_write_hook(unsigned int fd, const void *buf, unsigned long count)
 {
     long result;
 
-    if (fd < FD_SEL || fd > A7R3_LUT_FD_WB)
+    if (fd < FD_SEL || fd > A7R3_LUT_FD_RAW_OV)
         return ((long (*)(unsigned int, const void *, unsigned long))(uintptr_t)orig_write)(fd, buf, count);
     if (!try_lock_writer())
         return -16;
@@ -1486,6 +1685,7 @@ int init_module(void)
         fn_copy_from_user = (void *)kallsyms_lookup_name("__copy_from_user");
     fn_capable    = (void *)kallsyms_lookup_name("capable");
     syscall_table = (uint32_t *)kallsyms_lookup_name("sys_call_table");
+    fn_probe_read = (void *)kallsyms_lookup_name("probe_kernel_read"); /* RAW overrides only; they stay off without it */
     if (!fn_capable || !fn_copy_from_user || !syscall_table || !syscall_table[NR_WRITE])
         return -38;
 
@@ -1512,5 +1712,6 @@ int init_module(void)
     wb_hooks_state = wb_probe_live();
     printk("a7r3_fl4: installed 4-pipeline hooks (orig_write=%08x, bulb14=%d, a43=%d, vid=%d, nr=%d, st=%d, lexp=%d, wb=%d)\n",
            orig_write, bulb14_state, aspect43_state, video_hooks_state, vid_nr_hooks_state, staple_state, longexp_state, wb_hooks_state);
+    printk("a7r3_fl4: raw_ov=%ld (read only at load)\n", raw_ov_control(A7R3_RAW_OV_CMD_QUERY));
     return 0;
 }

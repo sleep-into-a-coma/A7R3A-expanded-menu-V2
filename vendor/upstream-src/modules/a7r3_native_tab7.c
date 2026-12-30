@@ -32,6 +32,8 @@
 #include "a7r3_ftp_sync.h"
 #include "a7r3_vis_trig.h"
 #include "a7r3_version.h"
+#include "a7r3_raw_overrides.h"
+#include "../kmod/a7r3_fl4_abi.h"
 #include "a7r3_config.h"
 #include "a7r3_sys.h"
 #include "a7r3_i18n.h"
@@ -184,6 +186,13 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define PROC_ID_EXT_DEXP_BROWSE      0x7f56
 #define PROC_ID_EXT_DEXP_HIDEKEY     0x7f57
 #define PROC_ID_EXT_UI_LANG           0x7f58
+#define PROC_ID_EXT_RAWOV_SUBMENU    0x7f59
+#define PROC_ID_EXT_RAWOV_ALL        0x7f5a
+#define PROC_ID_EXT_RAWOV_PGA        0x7f5b
+#define PROC_ID_EXT_RAWOV_LIM28      0x7f5c
+#define PROC_ID_EXT_RAWOV_SHD        0x7f5d
+#define PROC_ID_EXT_RAWOV_LGA        0x7f5e
+#define PROC_ID_EXT_RAWOV_MXCM       0x7f5f /* keep SUBMENU..MXCM contiguous */
 #define PROC_ID_EXT_WB_SUBMENU       0x7f60
 #define PROC_ID_EXT_WB_MODE          0x7f61
 #define PROC_ID_EXT_WB_LOCK          0x7f62
@@ -511,6 +520,20 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define STR_SYN_FTP_MODE_JPG      0x7f01072eu
 #define STR_SYN_FTP_CLEAR_T       0x7f01072fu
 #define STR_SYN_FTP_CLEAR_G       0x7f010730u
+#define STR_SYN_RAWOV_SUB_T       0x7f010780u
+#define STR_SYN_RAWOV_SUB_G       0x7f010781u
+#define STR_SYN_RAWOV_ALL_T       0x7f010782u
+#define STR_SYN_RAWOV_ALL_G       0x7f010783u
+#define STR_SYN_RAWOV_PGA_T       0x7f010784u
+#define STR_SYN_RAWOV_PGA_G       0x7f010785u
+#define STR_SYN_RAWOV_LIM28_T     0x7f010786u
+#define STR_SYN_RAWOV_LIM28_G     0x7f010787u
+#define STR_SYN_RAWOV_SHD_T       0x7f010788u
+#define STR_SYN_RAWOV_SHD_G       0x7f010789u
+#define STR_SYN_RAWOV_LGA_T       0x7f01078au
+#define STR_SYN_RAWOV_LGA_G       0x7f01078bu
+#define STR_SYN_RAWOV_MXCM_T      0x7f01078cu
+#define STR_SYN_RAWOV_MXCM_G      0x7f01078du
 #define STR_SYN_WB_MODE_T         0x7f010542u
 #define STR_SYN_WB_MODE_G         0x7f010543u
 #define STR_SYN_WB_LOCK_T         0x7f010544u
@@ -627,6 +650,10 @@ struct cmn_setting_node {
     int physical;
     unsigned state;
 };
+
+/* CmnViewSettingNode::setItemSelectedBySRNum(int): counts from 1 */
+#define NODE_VT_SELECT_BY_SRNUM   (0xc0u / 4u)
+typedef int  (*node_select_fn)(struct cmn_setting_node *self, int sr_num);
 
 typedef int  (*mlt_update_fn)(void *self);
 typedef void (*mlt_place_wgt_fn)(void *self, void *widget, const int16_t rect[4], int visible);
@@ -781,6 +808,13 @@ DECL_TOGGLE_ITEM(g_dexp_hk,        STR_SYN_DEXP_HK_T,    STR_SYN_DEXP_HK_G,    P
 DECL_SUBMENU_ITEM(g_sub_vid_root,  STR_SYN_VID_SUB_T,  STR_SYN_VID_SUB_G,  PROC_ID_EXT_VID_SUBMENU)
 DECL_SUBMENU_ITEM(g_sub_dcal_root, STR_SYN_DCAL_SUB_T, STR_SYN_DCAL_SUB_G, PROC_ID_EXT_DCAL_SUBMENU)
 DECL_SUBMENU_ITEM(g_sub_pbe_root,  STR_SYN_PBE_SUB_T,  STR_SYN_PBE_SUB_G,  PROC_ID_EXT_PBE_SUBMENU)
+DECL_SUBMENU_ITEM(g_sub_rawov_root, STR_SYN_RAWOV_SUB_T, STR_SYN_RAWOV_SUB_G, PROC_ID_EXT_RAWOV_SUBMENU)
+DECL_TOGGLE_ITEM(g_rawov_all, STR_SYN_RAWOV_ALL_T, STR_SYN_RAWOV_ALL_G, PROC_ID_EXT_RAWOV_ALL)
+DECL_TOGGLE_ITEM(g_rawov_pga, STR_SYN_RAWOV_PGA_T, STR_SYN_RAWOV_PGA_G, PROC_ID_EXT_RAWOV_PGA)
+DECL_TOGGLE_ITEM(g_rawov_lim28, STR_SYN_RAWOV_LIM28_T, STR_SYN_RAWOV_LIM28_G, PROC_ID_EXT_RAWOV_LIM28)
+DECL_TOGGLE_ITEM(g_rawov_shd, STR_SYN_RAWOV_SHD_T, STR_SYN_RAWOV_SHD_G, PROC_ID_EXT_RAWOV_SHD)
+DECL_TOGGLE_ITEM(g_rawov_lga, STR_SYN_RAWOV_LGA_T, STR_SYN_RAWOV_LGA_G, PROC_ID_EXT_RAWOV_LGA)
+DECL_TOGGLE_ITEM(g_rawov_mxcm, STR_SYN_RAWOV_MXCM_T, STR_SYN_RAWOV_MXCM_G, PROC_ID_EXT_RAWOV_MXCM)
 DECL_SUBMENU_ITEM(g_sub_ev_root,   STR_SYN_EV_SUB_T,   STR_SYN_EV_SUB_G,   PROC_ID_EXT_EV_SUBMENU)
 DECL_SUBMENU_ITEM(g_sub_wb_root,   STR_SYN_WB_SUB_T,   STR_SYN_WB_SUB_G,   PROC_ID_EXT_WB_SUBMENU)
 DECL_SUBMENU_ITEM(g_grp_disp_root, STR_SYN_GRP_DISP_T, STR_SYN_GRP_DISP_G, PROC_ID_EXT_GRP_DISP)
@@ -986,6 +1020,18 @@ DECL_OPT_REC(g_opt_off_ftp,     SONY_STR_OFF, STR_SYN_FTP_SYNC_G,   SONY_ICON_OF
 DECL_OPT_REC(g_opt_ftp_m_raw,   STR_SYN_FTP_MODE_RAW, STR_SYN_FTP_MODE_G, 0u, 0u, 0u)
 DECL_OPT_REC(g_opt_ftp_m_rj,    STR_SYN_FTP_MODE_RJ,  STR_SYN_FTP_MODE_G, 0u, 0u, 1u)
 DECL_OPT_REC(g_opt_ftp_m_jpg,   STR_SYN_FTP_MODE_JPG, STR_SYN_FTP_MODE_G, 0u, 0u, 2u)
+DECL_OPT_REC(g_opt_on_rawov_all,  SONY_STR_ON,  STR_SYN_RAWOV_ALL_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_rawov_all, SONY_STR_OFF, STR_SYN_RAWOV_ALL_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_rawov_pga,  SONY_STR_ON,  STR_SYN_RAWOV_PGA_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_rawov_pga, SONY_STR_OFF, STR_SYN_RAWOV_PGA_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_rawov_lim28,  SONY_STR_ON,  STR_SYN_RAWOV_LIM28_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_rawov_lim28, SONY_STR_OFF, STR_SYN_RAWOV_LIM28_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_rawov_shd,  SONY_STR_ON,  STR_SYN_RAWOV_SHD_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_rawov_shd, SONY_STR_OFF, STR_SYN_RAWOV_SHD_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_rawov_lga,  SONY_STR_ON,  STR_SYN_RAWOV_LGA_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_rawov_lga, SONY_STR_OFF, STR_SYN_RAWOV_LGA_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_rawov_mxcm,  SONY_STR_ON,  STR_SYN_RAWOV_MXCM_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_rawov_mxcm, SONY_STR_OFF, STR_SYN_RAWOV_MXCM_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_on_rec_frame,  SONY_STR_ON,  STR_SYN_REC_FRAME_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
 DECL_OPT_REC(g_opt_off_rec_frame, SONY_STR_OFF, STR_SYN_REC_FRAME_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 
@@ -1200,7 +1246,7 @@ static struct cmn_setting_props g_ev_hold_opt_props[A7R3_EV_HOLD_COUNT];
 static struct cmn_setting_node g_ev_hold_opt_nodes[A7R3_EV_HOLD_COUNT];
 static void *g_ev_hold_opt_ptrs[A7R3_EV_HOLD_COUNT];
 
-static struct cmn_setting_node g_opt_nodes_onoff[48];
+static struct cmn_setting_node g_opt_nodes_onoff[60];
 static void *g_ev_opt_ptrs[2]         = { &g_opt_nodes_onoff[0],  &g_opt_nodes_onoff[1] };
 static void *g_dh_opt_ptrs[2]         = { &g_opt_nodes_onoff[2],  &g_opt_nodes_onoff[3] };
 static void *g_tch_opt_ptrs[2]        = { &g_opt_nodes_onoff[4],  &g_opt_nodes_onoff[5] };
@@ -1215,6 +1261,14 @@ static void *g_gyro_log_opt_ptrs[2]   = { &g_opt_nodes_onoff[40], &g_opt_nodes_o
 static void *g_laea5_opt_ptrs[2]      = { &g_opt_nodes_onoff[42], &g_opt_nodes_onoff[43] };
 static void *g_pbin_opt_ptrs[2]       = { &g_opt_nodes_onoff[44], &g_opt_nodes_onoff[45] };
 static void *g_ftp_opt_ptrs[2]        = { &g_opt_nodes_onoff[46], &g_opt_nodes_onoff[47] };
+static void *g_rawov_opt_ptrs[6][2] = {
+    { &g_opt_nodes_onoff[48], &g_opt_nodes_onoff[49] },
+    { &g_opt_nodes_onoff[50], &g_opt_nodes_onoff[51] },
+    { &g_opt_nodes_onoff[52], &g_opt_nodes_onoff[53] },
+    { &g_opt_nodes_onoff[54], &g_opt_nodes_onoff[55] },
+    { &g_opt_nodes_onoff[56], &g_opt_nodes_onoff[57] },
+    { &g_opt_nodes_onoff[58], &g_opt_nodes_onoff[59] },
+};
 static void *g_vid_en_opt_ptrs[2]     = { &g_opt_nodes_onoff[14], &g_opt_nodes_onoff[15] };
 static void *g_perf_opt_ptrs[2]       = { &g_opt_nodes_onoff[16], &g_opt_nodes_onoff[17] };
 static void *g_lutview_s1_opt_ptrs[2] = { &g_opt_nodes_onoff[18], &g_opt_nodes_onoff[19] };
@@ -1285,8 +1339,8 @@ static void *g_p3_ptrs[6] = {
     &g_p3_nodes[0], &g_p3_nodes[1], &g_p3_nodes[2],
     &g_p3_nodes[3], &g_p3_nodes[4], &g_p3_nodes[5]
 };
-static struct cmn_setting_node g_p4_nodes[3];
-static void *g_p4_ptrs[3] = { &g_p4_nodes[0], &g_p4_nodes[1], &g_p4_nodes[2] };
+static struct cmn_setting_node g_p4_nodes[4];
+static void *g_p4_ptrs[4] = { &g_p4_nodes[0], &g_p4_nodes[1], &g_p4_nodes[2], &g_p4_nodes[3] };
 
 static struct cmn_setting_node g_opt_nodes_ftp_mode[3];
 static void *g_ftp_mode_ptrs[3] = {
@@ -1520,6 +1574,14 @@ static struct cmn_setting_node g_sub_pbe_page;
 static void *g_sub_pbe_page_ptrs[1] = { &g_sub_pbe_page };
 
 /* 曝光补偿波轮二级菜单：屏蔽物理波轮 + 长按按键+波轮调EV */
+static struct cmn_setting_node g_sub_rawov_nodes[6];
+static void *g_sub_rawov_ptrs[6] = {
+    &g_sub_rawov_nodes[0], &g_sub_rawov_nodes[1], &g_sub_rawov_nodes[2],
+    &g_sub_rawov_nodes[3], &g_sub_rawov_nodes[4], &g_sub_rawov_nodes[5]
+};
+static struct cmn_setting_node g_sub_rawov_page;
+static void *g_sub_rawov_page_ptrs[1] = { &g_sub_rawov_page };
+
 static struct cmn_setting_node g_sub_ev_nodes[2];
 static void *g_sub_ev_ptrs[2] = { &g_sub_ev_nodes[0], &g_sub_ev_nodes[1] };
 static struct cmn_setting_node g_sub_ev_page;
@@ -1661,7 +1723,7 @@ static void init_seq_opt_table(unsigned node_vptr,
 static void build_native_tree_nodes(unsigned node_vptr)
 {
     unsigned i;
-    static const struct cmn_setting_props *const onoff_props[48] = {
+    static const struct cmn_setting_props *const onoff_props[60] = {
         &g_opt_on_ev_props,        &g_opt_off_ev_props,
         &g_opt_on_dh_props,        &g_opt_off_dh_props,
         &g_opt_on_tch_props,       &g_opt_off_tch_props,
@@ -1686,9 +1748,15 @@ static void build_native_tree_nodes(unsigned node_vptr)
         &g_opt_on_laea5_props,     &g_opt_off_laea5_props,
         &g_opt_on_pbin_props,      &g_opt_off_pbin_props,
         &g_opt_on_ftp_props,       &g_opt_off_ftp_props,
+        &g_opt_on_rawov_all_props, &g_opt_off_rawov_all_props,
+        &g_opt_on_rawov_pga_props, &g_opt_off_rawov_pga_props,
+        &g_opt_on_rawov_lim28_props, &g_opt_off_rawov_lim28_props,
+        &g_opt_on_rawov_shd_props, &g_opt_off_rawov_shd_props,
+        &g_opt_on_rawov_lga_props, &g_opt_off_rawov_lga_props,
+        &g_opt_on_rawov_mxcm_props, &g_opt_off_rawov_mxcm_props,
     };
 
-    for (i = 0u; i < 48u; i++)
+    for (i = 0u; i < 60u; i++)
         zero_node(&g_opt_nodes_onoff[i], node_vptr, NULL, 0, onoff_props[i]);
 
     zero_node(&g_fb_dir_nodes[0], node_vptr, NULL, 0, &g_opt_fb_dir_far_props);
@@ -1972,7 +2040,8 @@ static void build_native_tree_nodes(unsigned node_vptr)
 
     zero_node(&g_p4_nodes[0], node_vptr, g_sub_ftp_page_ptrs,   2, &g_p4_ftp_menu_props);
     zero_node(&g_p4_nodes[1], node_vptr, g_sub_vtrig_page_ptrs, 1, &g_sub_vtrig_root_props);
-    zero_node(&g_p4_nodes[2], node_vptr, g_sub_ver_page_ptrs,   1, &g_p3_ver_props);
+    zero_node(&g_p4_nodes[2], node_vptr, g_sub_rawov_page_ptrs, 1, &g_sub_rawov_root_props);
+    zero_node(&g_p4_nodes[3], node_vptr, g_sub_ver_page_ptrs,   1, &g_p3_ver_props);
 
     zero_node(&g_sub_dexp_nodes[0], node_vptr, g_dexp_en_ptrs,    2,                     &g_dexp_en_props);
     zero_node(&g_sub_dexp_nodes[1], node_vptr, g_dexp_blend_ptrs, A7R3_DEXP_BLEND_COUNT, &g_dexp_blend_props);
@@ -2034,6 +2103,15 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_sub_pbe_nodes[0], node_vptr, g_pb_mode_ptrs,     3, &g_p1_pb_props);
     zero_node(&g_sub_pbe_nodes[1], node_vptr, g_pbwave_mode_ptrs, A7R3_PB_WAVE_MODE_COUNT, &g_p4_pbwave_props);
     zero_node(&g_sub_pbe_page, node_vptr, g_sub_pbe_ptrs, 2, &g_subpage_props);
+
+    /* Sub-menu: RAW 处理旁路 */
+    zero_node(&g_sub_rawov_nodes[0], node_vptr, g_rawov_opt_ptrs[0], 2, &g_rawov_all_props);
+    zero_node(&g_sub_rawov_nodes[1], node_vptr, g_rawov_opt_ptrs[1], 2, &g_rawov_pga_props);
+    zero_node(&g_sub_rawov_nodes[2], node_vptr, g_rawov_opt_ptrs[2], 2, &g_rawov_lim28_props);
+    zero_node(&g_sub_rawov_nodes[3], node_vptr, g_rawov_opt_ptrs[3], 2, &g_rawov_shd_props);
+    zero_node(&g_sub_rawov_nodes[4], node_vptr, g_rawov_opt_ptrs[4], 2, &g_rawov_lga_props);
+    zero_node(&g_sub_rawov_nodes[5], node_vptr, g_rawov_opt_ptrs[5], 2, &g_rawov_mxcm_props);
+    zero_node(&g_sub_rawov_page, node_vptr, g_sub_rawov_ptrs, 6, &g_subpage_props);
 
     /* Sub-menu: 曝光补偿波轮（屏蔽物理波轮 + 长按按键+波轮调EV） */
     zero_node(&g_sub_ev_nodes[0], node_vptr, g_ev_opt_ptrs,      2,                  &g_p1_ev_props);
@@ -2129,7 +2207,7 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_page_nodes[0], node_vptr, g_p1_ptrs, 6, &g_page1_props);
     zero_node(&g_page_nodes[1], node_vptr, g_p2_ptrs, 6, &g_page2_props);
     zero_node(&g_page_nodes[2], node_vptr, g_p3_ptrs, 6, &g_page3_props);
-    zero_node(&g_page_nodes[3], node_vptr, g_p4_ptrs, 3, &g_page4_props);
+    zero_node(&g_page_nodes[3], node_vptr, g_p4_ptrs, 4, &g_page4_props);
 
     zero_node(&g_tab7_node, node_vptr, g_tab7_page_ptrs, 4, &g_tab7_props);
 }
@@ -2188,6 +2266,19 @@ static int any_popup_open(void)
      * menu-update hook samples the popup flag while `self` is still valid;
      * the popup-open hook raises the cached flag immediately. */
     return (g_scan_popup_opening || g_mlt_popup_open) ? 1 : 0;
+}
+
+static const char *rawov_guide(const char *text)
+{
+    if (!a7r3_raw_overrides_has_kmod())
+        return A7R3_TR("未加载 a7r3_fl4.ko 内核模块，当前不可用", "Not available: a7r3_fl4.ko is not loaded");
+    if (!a7r3_raw_overrides_is_ready())
+        return A7R3_TR("固件或内存校验未通过，当前不可用；可用「恢复全部默认设置」恢复原厂处理",
+                       "Not available: a safety check failed. Reset All Defaults restores stock");
+    if (a7r3_raw_overrides_was_refused())
+        return A7R3_TR("上次切换未通过安全检查，请以当前显示的开关状态为准",
+                       "The last change was refused. The settings shown are the real ones");
+    return text;
 }
 
 static const char *lookup_synthetic_utf8(unsigned res_id)
@@ -2802,6 +2893,34 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
     case STR_SYN_FTP_MODE_RAW: return A7R3_TR("仅RAW", "RAW Only");
     case STR_SYN_FTP_MODE_RJ:  return "RAW+JPEG";
     case STR_SYN_FTP_MODE_JPG: return A7R3_TR("仅JPEG", "JPEG Only");
+    case STR_SYN_RAWOV_SUB_T: return A7R3_TR("RAW 处理旁路", "RAW correction bypass");
+    case STR_SYN_RAWOV_SUB_G:
+        return rawov_guide(A7R3_TR("进入二级菜单逐项跳过机内 RAW 处理（天文摄影用，纯内存，默认关，关机恢复）",
+                                   "On = the correction is skipped. Until power-off, never saved"));
+    case STR_SYN_RAWOV_ALL_T: return A7R3_TR("全部 RAW 旁路 (天文)", "Bypass all RAW (astro)");
+    case STR_SYN_RAWOV_ALL_G:
+        return rawov_guide(A7R3_TR("一次旁路或恢复下列五项；切换后先让实时取景运行片刻再拍摄",
+                                   "All five below. Let live view run for a moment, then shoot"));
+    case STR_SYN_RAWOV_PGA_T: return A7R3_TR("133/128 增益旁路 (PGA)", "133/128 gain bypass (PGA)");
+    case STR_SYN_RAWOV_PGA_G:
+        return rawov_guide(A7R3_TR("跳过 RAW 的 133/128 数字增益；平场须在相同设置下拍摄",
+                                   "On = no 133/128 gain. Flats need the same setting"));
+    case STR_SYN_RAWOV_LIM28_T: return A7R3_TR("吃星滤镜旁路 (Lim28)", "Star eater bypass (Lim28)");
+    case STR_SYN_RAWOV_LIM28_G:
+        return rawov_guide(A7R3_TR("跳过抹除星点的空间钳位滤镜（热像素同样会保留）",
+                                   "On = small stars are kept, and so are hot pixels"));
+    case STR_SYN_RAWOV_SHD_T: return A7R3_TR("镜头阴影旁路 (SHD)", "Lens shading bypass (SHD)");
+    case STR_SYN_RAWOV_SHD_G:
+        return rawov_guide(A7R3_TR("跳过 RAW 镜头阴影校正；平场须在相同设置下拍摄",
+                                   "On = no shading correction. Flats need the same setting"));
+    case STR_SYN_RAWOV_LGA_T: return A7R3_TR("左右半幅增益旁路 (LGA)", "L/R half gain bypass (LGA)");
+    case STR_SYN_RAWOV_LGA_G:
+        return rawov_guide(A7R3_TR("跳过左右半幅增益校正；平场须在相同设置下拍摄",
+                                   "On = no left/right correction. Flats need the same setting"));
+    case STR_SYN_RAWOV_MXCM_T: return A7R3_TR("PDAF 串扰旁路 (MXCM)", "PDAF pixel bypass (MXCM)");
+    case STR_SYN_RAWOV_MXCM_G:
+        return rawov_guide(A7R3_TR("跳过相位对焦点旁绿色像素的串扰校正；平场须在相同设置下拍摄",
+                                   "On = no correction next to PDAF pixels. Flats need the same"));
     case STR_SYN_VID_EN_T:     return a7r3_tr(MSG_T7_218);
     case STR_SYN_VID_EN_G:
         return a7r3_video_mod_is_ready()
@@ -3158,6 +3277,48 @@ static int is_ext_proc(int proc_id)
     return proc_id >= PROC_ID_EXT_BASE && proc_id <= PROC_ID_EXT_MAX;
 }
 
+/* Bits behind a menu row, 0 for any other proc_id. */
+static unsigned rawov_bits(int proc_id)
+{
+    switch (proc_id) {
+    case PROC_ID_EXT_RAWOV_ALL: return A7R3_RAW_OV_MASK_ALL;
+    case PROC_ID_EXT_RAWOV_PGA: return A7R3_RAW_OV_BIT_PGA;
+    case PROC_ID_EXT_RAWOV_LIM28: return A7R3_RAW_OV_BIT_LIM28;
+    case PROC_ID_EXT_RAWOV_SHD: return A7R3_RAW_OV_BIT_SHD;
+    case PROC_ID_EXT_RAWOV_LGA: return A7R3_RAW_OV_BIT_LGA;
+    case PROC_ID_EXT_RAWOV_MXCM: return A7R3_RAW_OV_BIT_MXCM;
+    default: return 0u;
+    }
+}
+
+static int is_rawov_proc(int proc_id)
+{
+    return proc_id >= PROC_ID_EXT_RAWOV_SUBMENU && proc_id <= PROC_ID_EXT_RAWOV_MXCM;
+}
+
+/* "All" and the five single rows change each other, but after a change Sony
+ * re-reads only the row that was edited (viewUnified2 0x215e04 -> 0x212c18)
+ * and then redraws the page from the nodes. So select the right option in all
+ * six rows here, with the method Sony uses when it opens the page (0x215162). */
+static void rawov_sync_rows(void)
+{
+    static const int procs[6] = {
+        PROC_ID_EXT_RAWOV_ALL, PROC_ID_EXT_RAWOV_PGA, PROC_ID_EXT_RAWOV_LIM28,
+        PROC_ID_EXT_RAWOV_SHD, PROC_ID_EXT_RAWOV_LGA, PROC_ID_EXT_RAWOV_MXCM
+    };
+    unsigned i;
+
+    for (i = 0u; i < 6u; i++) {
+        struct cmn_setting_node *n = &g_sub_rawov_nodes[i];
+        const unsigned long *vt = (const unsigned long *)(uintptr_t)n->vptr;
+
+        if (!n->parent || n->selected < 1) /* not yet set up by Sony's init() */
+            continue;
+        ((node_select_fn)(uintptr_t)vt[NODE_VT_SELECT_BY_SRNUM])(
+            n, a7r3_raw_overrides_get(rawov_bits(procs[i])) ? 1 : 2); /* On, Off */
+    }
+}
+
 static int is_lut_proc(int proc_id)
 {
     return (proc_id >= PROC_ID_EXT_LUT_SELECT && proc_id <= PROC_ID_EXT_LUT_RESCAN) ||
@@ -3438,6 +3599,14 @@ static int mgr_get_value_hook(void *mgr, int proc_id, int *out_val)
             return 1;
         case PROC_ID_EXT_FTP_MODE:
             *out_val = a7r3_ftp_sync_get_mode();
+            return 1;
+        case PROC_ID_EXT_RAWOV_ALL:
+        case PROC_ID_EXT_RAWOV_PGA:
+        case PROC_ID_EXT_RAWOV_LIM28:
+        case PROC_ID_EXT_RAWOV_SHD:
+        case PROC_ID_EXT_RAWOV_LGA:
+        case PROC_ID_EXT_RAWOV_MXCM:
+            *out_val = a7r3_raw_overrides_get(rawov_bits(proc_id)) ? 0 : 1;
             return 1;
         case PROC_ID_EXT_DISPLAY_CAL:
             *out_val = a7r3_display_cal_get_preset();
@@ -3802,6 +3971,15 @@ static int mgr_set_value_hook(void *mgr, int proc_id, int val)
         case PROC_ID_EXT_FTP_MODE:
             a7r3_ftp_sync_set_mode(val);
             break;
+        case PROC_ID_EXT_RAWOV_ALL:
+        case PROC_ID_EXT_RAWOV_PGA:
+        case PROC_ID_EXT_RAWOV_LIM28:
+        case PROC_ID_EXT_RAWOV_SHD:
+        case PROC_ID_EXT_RAWOV_LGA:
+        case PROC_ID_EXT_RAWOV_MXCM:
+            a7r3_raw_overrides_set(rawov_bits(proc_id), val == 0 ? 1 : 0);
+            rawov_sync_rows();
+            return 1; /* not a saved setting: no config write */
         case PROC_ID_EXT_DISPLAY_CAL:
             a7r3_display_cal_set_preset(val);
             break;
@@ -3934,6 +4112,8 @@ static int mgr_is_grayout_hook(void *mgr, int proc_id)
         return 1;
     if (proc_id == PROC_ID_EXT_PIXEL_BIN && !a7r3_pixel_bin_is_ready())
         return 1;
+    if (is_rawov_proc(proc_id) && !a7r3_raw_overrides_is_ready())
+        return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
         return 1;
     if (proc_id == PROC_ID_EXT_PERF_FIX && !a7r3_perf_fix_is_ready())
@@ -3991,6 +4171,8 @@ static int mgr_is_grayout_val_hook(void *mgr, int proc_id, int val)
     if (proc_id == PROC_ID_EXT_LAEA5 && !a7r3_laea5_is_ready())
         return 1;
     if (proc_id == PROC_ID_EXT_PIXEL_BIN && !a7r3_pixel_bin_is_ready())
+        return 1;
+    if (is_rawov_proc(proc_id) && !a7r3_raw_overrides_is_ready())
         return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
         return 1;
@@ -4169,6 +4351,7 @@ static int mgr_exec_hook(void *mgr, int proc_id)
             a7r3_ptp_raw_reset();
             a7r3_gyro_log_set_enabled(0);
             a7r3_vis_trig_reset();
+            a7r3_raw_overrides_reset();
             a7r3_config_mark_dirty();
             return 1;
         default:

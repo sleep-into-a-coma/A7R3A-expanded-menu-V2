@@ -1091,6 +1091,82 @@ static void process_one_tap(int x, int y)
         return;
     }
 
+    if (a7r3_pb_idx_is_open()) {
+        /* Calibrated from viewIndexPb.uxc:
+         *   25-up (5x5): x=[55..612], y=[41..418]
+         *   9-up  (3x3): x=[53..610], y=[39..418] */
+        if (is_bottom_right_back(x, y)) {
+            a7r3_pb_idx_req_action(18u); /* closeView("view/INDEX_PB") */
+            acted = 1;
+            dbg = 0x600000ffu;
+        } else {
+            int is25 = a7r3_pb_idx_is_25up();
+            int gx = is25 ? 55 : 53;
+            int gy = is25 ? 41 : 39;
+            int gw = 558;
+            int gh = is25 ? 378 : 380;
+            int n  = is25 ? 5 : 3;
+            if (x >= gx && x < gx + gw && y >= gy && y < gy + gh) {
+                int step = n, line = n, area = -1;
+                int has_cur = a7r3_pb_idx_get_cursor(&step, &line, &area);
+                int cols = (has_cur && step > 0) ? step : n;
+                int rows = (has_cur && line > 0) ? line : n;
+                int col = 0, row = 0;
+                int rx = (x - gx) * cols;
+                int ry = (y - gy) * rows;
+                while (col + 1 < cols && rx >= (col + 1) * gw)
+                    col++;
+                while (row + 1 < rows && ry >= (row + 1) * gh)
+                    row++;
+                a7r3_log_hex("SDK_MTOUCH_IDX_CELL=",
+                    ((unsigned long)(unsigned)is25 << 24) |
+                    ((unsigned long)(unsigned)col << 16) |
+                    ((unsigned long)(unsigned)row << 8) |
+                    (unsigned long)(has_cur ? (area & 0xff) : 0xff));
+                if (has_cur && area >= 0) {
+                    int cur_row = 0, cur_col = area;
+                    while (cur_col >= cols) {
+                        cur_col -= cols;
+                        cur_row++;
+                    }
+                    int dcol = col - cur_col;
+                    int drow = row - cur_row;
+                    while (dcol > 0) {
+                        a7r3_input_send_key_click(A7R3_KEY_RIGHT, 18u);
+                        a7r3_nanosleep_ms(24u);
+                        dcol--;
+                    }
+                    while (dcol < 0) {
+                        a7r3_input_send_key_click(A7R3_KEY_LEFT, 18u);
+                        a7r3_nanosleep_ms(24u);
+                        dcol++;
+                    }
+                    while (drow > 0) {
+                        a7r3_input_send_key_click(A7R3_KEY_DOWN, 18u);
+                        a7r3_nanosleep_ms(24u);
+                        drow--;
+                    }
+                    while (drow < 0) {
+                        a7r3_input_send_key_click(A7R3_KEY_UP, 18u);
+                        a7r3_nanosleep_ms(24u);
+                        drow++;
+                    }
+                    a7r3_nanosleep_ms(30u);
+                }
+                a7r3_input_send_key_click(A7R3_KEY_ENTER, 20u);
+                acted = 1;
+                dbg = 0x60000000u |
+                      (((unsigned)has_cur & 1u) << 20) |
+                      (((unsigned)is25 & 1u) << 16) |
+                      (((unsigned)col & 0xfu) << 8) |
+                      ((unsigned)row & 0xfu);
+            }
+        }
+        g_mt_actions += (unsigned)acted;
+        a7r3_log_hex("SDK_MTOUCH_IDX=", dbg);
+        return;
+    }
+
     if (setting_view_valid(&vsm)) {
         int state = *(const int *)(vsm + 0x04u);
         int level = *(const int *)(vsm + 0x130u);

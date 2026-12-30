@@ -236,6 +236,19 @@ int  a7r3_bulb14_get_enabled(void) { return 0; }
 void a7r3_bulb14_set_enabled(int on) { (void)on; }
 #endif
 
+#if !A7R3_FEAT_RAW_OVERRIDES
+#include "a7r3_raw_overrides.h"
+int  a7r3_raw_overrides_install(void) { return 0; }
+void a7r3_raw_overrides_remove(void) {}
+void a7r3_raw_overrides_reset(void) {}
+int  a7r3_raw_overrides_is_ready(void) { return 0; }
+int  a7r3_raw_overrides_has_kmod(void) { return 0; }
+int  a7r3_raw_overrides_was_refused(void) { return 0; }
+unsigned a7r3_raw_overrides_get_mask(void) { return 0u; }
+int  a7r3_raw_overrides_get(unsigned bits) { (void)bits; return 0; }
+void a7r3_raw_overrides_set(unsigned bits, int on) { (void)bits; (void)on; }
+#endif
+
 #if !A7R3_FEAT_ASPECT43
 #include "a7r3_aspect43.h"
 int  a7r3_aspect43_install(void) { return 0; }

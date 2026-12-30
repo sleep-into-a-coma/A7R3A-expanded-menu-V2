@@ -27,7 +27,9 @@ static const unsigned char A7R3_BULB14_ORIG12[A7R3_BULB14_HOOK_LEN] = {
 static inline void a7r3_bulb14_build_patch(unsigned char out[A7R3_BULB14_HOOK_LEN],
                                            uint32_t target_addr)
 {
-    uint32_t addr = target_addr | 1u;
+    /* The hook entry is ARM code (modules are built with -marm): bit 0 must stay clear,
+     * or bx r12 enters it in Thumb state. */
+    uint32_t addr = target_addr;
     uint32_t lo = addr & 0xffffu;
     uint32_t hi = (addr >> 16) & 0xffffu;
     uint32_t imm4 = (lo >> 12) & 0xfu;

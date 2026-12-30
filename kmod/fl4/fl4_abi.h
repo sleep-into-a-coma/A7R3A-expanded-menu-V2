@@ -129,6 +129,30 @@ typedef struct {
 #define A7R3_WB_LPF_VERY_SLOW   3u
 #define A7R3_WB_LPF_FREEZE      4u
 
+/* Upstream v3.6.2 RAW post-processing overrides (PGA/Lim28/SHD/LGA/MXCM).
+ * Upstream uses 0x7E66, but this A7R3A port already assigned 0x7E66 to WB;
+ * use the next free R3A fd.  count carries a command/bitmask, buf is unused.
+ * Bit set = correction bypassed; QUERY/APPLY/RESTORE return live mask or < 0. */
+#define A7R3_LUT_FD_RAW_OV      0x7E67u
+#define A7R3_RAW_OV_BIT_PGA      0x01u
+#define A7R3_RAW_OV_BIT_LIM28    0x02u
+#define A7R3_RAW_OV_BIT_SHD      0x04u
+#define A7R3_RAW_OV_BIT_LGA      0x08u
+#define A7R3_RAW_OV_BIT_MXCM     0x10u
+#define A7R3_RAW_OV_MASK_ALL     0x1Fu
+#define A7R3_RAW_OV_CMD_QUERY    0x100u
+#define A7R3_RAW_OV_CMD_CHECK    0x101u
+#define A7R3_RAW_OV_CMD_APPLY    0x200u
+#define A7R3_RAW_OV_CMD_RESTORE  0x300u
+#define A7R3_RAW_OV_ERR_PERM     (-1L)
+#define A7R3_RAW_OV_ERR_IO       (-5L)
+#define A7R3_RAW_OV_ERR_FAULT    (-14L)
+#define A7R3_RAW_OV_ERR_FW       (-19L)
+#define A7R3_RAW_OV_ERR_INVAL    (-22L)
+#define A7R3_RAW_OV_ERR_GUARD    (-71L)
+#define A7R3_RAW_OV_ERR_UNKNOWN  (-84L)
+#define A7R3_RAW_OV_ERR_ROLLBACK (-117L)
+
 typedef struct {
     uint32_t magic;
     uint32_t flags;

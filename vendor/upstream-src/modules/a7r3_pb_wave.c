@@ -117,6 +117,7 @@ static int pb_wave_key_cb(unsigned code, unsigned status)
         return 0;
     }
     if (status == 1u && g_mode != 0 && a7r3_pb_focus_in_playback() &&
+        !a7r3_pb_del_is_open() && !a7r3_pb_idx_is_open() &&
         !a7r3_pb_focus_in_group_cover() && !a7r3_pb_focus_is_movie() &&
         disp_now() == DISP_NO_INFO) {
         /*
@@ -1450,8 +1451,9 @@ void a7r3_pb_wave_tick(void)
         g_scope_page = 0;
 
     buf = pb_active_buf();
-    /* 只在：开启 + 独立示波器页(DISP_NO_INFO 后一档) + 单张回放 + 非连拍封面 + 非视频 时显示；否则撤掉 */
+    /* 只在：开启 + 独立示波器页(DISP_NO_INFO 后一档) + 单张回放 + 非连拍封面 + 非视频 + 非删除弹窗/索引页 时显示；否则撤掉 */
     if (g_mode == 0 || !g_scope_page || g_cover || buf == NULL || dn != DISP_NO_INFO ||
+        a7r3_pb_del_is_open() || a7r3_pb_idx_is_open() ||
         !a7r3_pb_focus_in_playback() || a7r3_pb_focus_in_group_cover() ||
         a7r3_pb_focus_is_movie() || a7r3_fb_pb_box_is_suppressed()) {
         wave_hide();

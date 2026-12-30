@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Guard the V2.22fix A7R3A behavior while carrying upstream v3.6.1.
+"""Guard the A7R3A port while carrying upstream v3.6.2.
 
 This is intentionally a source-marker check.  It does not replace camera
 validation; it prevents the most damaging failure mode from the earlier
-merge: silently losing V2.22fix fixes or compiling new v3.6.1 features as
+merge: silently losing A7R3A fixes or compiling new v3.6.2 features as
 no-op stubs while leaving their menu rows present.
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ def main() -> int:
     require("modules/a7r3_lv_wave.c", "LV_UI_SETTLE_MS")
     require("modules/a7r3_aspect43.c", "Do not free replaced sub-array entries")
 
-    # New v3.6.1 modules and their A7R3A runtime bases.  The VU3/VU5 playback
+    # New v3.6.1/v3.6.2 modules and their A7R3A runtime bases.  The VU3/VU5 playback
     # zoom/delete view hooks are intentionally guarded: the dumped A7R3A
     # fw1.00 library set contains viewUnified2/4/7, not the R3 v3.10 pair.
     require("modules/a7r3_pb_focus.c",
@@ -70,15 +70,28 @@ def main() -> int:
     require("modules/a7r3_gyro_log.c", "PA_GYRO_RING", "SDK_GYRO_LOG_READY")
     require("modules/a7r3_ftp_sync.c", "SDK_FTP=READY")
     require("modules/a7r3_vis_trig.c", "PA_GYRO_RING", "SDK_VTRIG_READY")
+    require("modules/a7r3_pb_focus.c", 'a7r3_mod_base("/libbackup.so")', "0x1205u")
+
+    # Upstream v3.6.2 PR #37: the RAW override module must be present in the
+    # source tree, menu, build and A7R3A entry point.  The FL4 decoder is
+    # implemented locally with A7R3A addresses; it must not fall back to R3
+    # VAs (the A7R3A firmware is a different build).
+    require("modules/a7r3_raw_overrides.c", "SDK_RAW_OV_READY", "SDK_RAW_OV_SET=")
+    require("modules/a7r3_raw_overrides.h", "a7r3_raw_overrides_install")
+    require("modules/a7r3_native_tab7.c",
+            "PROC_ID_EXT_RAWOV_SUBMENU", "PROC_ID_EXT_RAWOV_MXCM")
+    require("core/a7r3_features.h", "A7R3_FEAT_RAW_OVERRIDES")
 
     # No feature may be compiled as an upstream no-op stub in this port.
     build = (ROOT / "build.ps1").read_text(encoding="utf-8", errors="replace")
     if re.search(r"A7R3_FEAT_[A-Z0-9_]+=0", build):
         raise SystemExit("carry check failed: a v3.6.1 feature is disabled in build.ps1")
     for module in ("a7r3_gyro_log.c", "a7r3_laea5.c", "a7r3_pixel_bin.c",
-                   "a7r3_ftp_sync.c", "a7r3_vis_trig.c"):
+                   "a7r3_ftp_sync.c", "a7r3_vis_trig.c", "a7r3_raw_overrides.c"):
         if module not in build:
             raise SystemExit(f"carry check failed: {module} is not compiled")
+    if "'-DA7R3_FEAT_RAW_OVERRIDES=1'" not in build:
+        raise SystemExit("carry check failed: RAW override feature is not enabled")
 
     # Compiling a new module is not enough: the A7R3A entry point must really
     # install it before native_tab7_install(), otherwise its menu rows stay
@@ -87,9 +100,36 @@ def main() -> int:
     for install in (
         "a7r3_gyro_log_install", "a7r3_laea5_install", "a7r3_pixel_bin_install",
         "a7r3_ftp_sync_install", "a7r3_vis_trig_install",
+        "a7r3_raw_overrides_install",
     ):
         if f"{install}();" not in entry:
             raise SystemExit(f"carry check failed: {install} is not called by the A7R3A entry")
+    if "a7r3_raw_overrides_remove();" not in entry:
+        raise SystemExit("carry check failed: RAW overrides are never restored at unload")
+    if "SDK_PORT_UPSTREAM=v3.6.2" not in entry:
+        raise SystemExit("carry check failed: A7R3A entry does not report upstream v3.6.2")
+    if 'A7R3_EXT_VERSION       "V2.24-dev"' not in read("core/a7r3_version.h"):
+        raise SystemExit("carry check failed: version header is not V2.24-dev")
+
+    # A7R3A RAW override addresses and guards.  These values were derived from
+    # the A7R3A av-cam.bin, not copied from the R3 table in vendor/.
+    raw = (ROOT / "kmod" / "fl4" / "a7r3_raw_ov_data.h").read_text(
+        encoding="utf-8", errors="replace")
+    fl4 = (ROOT / "kmod" / "fl4" / "fl4.c").read_text(encoding="utf-8", errors="replace")
+    for marker in ("0x6465cb2du", "0x6467bf0bu", "0x6467bf0du", "0x6467bf0au",
+                   "0x64370e92u", "0x6474a3a8u", "0x6474d93cu",
+                   "0x640ffea0u", "0x641045c0u", "0x6435c944u", "0x6463687bu",
+                   "0x64680822u", "0x64680864u", "0x64351f98u"):
+        if marker not in raw:
+            raise SystemExit(f"carry check failed: A7R3A RAW table lacks {marker}")
+    for forbidden in ("0x646435f5u", "0x6466167bu", "0x6466167du", "0x6466167au",
+                      "0x6435778cu", "0x6466c4e3u", "0x64665f51u", "0x64665f93u"):
+        if forbidden in raw:
+            raise SystemExit(f"carry check failed: A7R3A RAW table still uses R3 {forbidden}")
+    for marker in ("a7r3_raw_ov_data.h", "A7R3_LUT_FD_RAW_OV", "raw_ov_control",
+                   "do_raw_ov_transition", "raw_ov_failing_guards"):
+        if marker not in fl4:
+            raise SystemExit(f"carry check failed: FL4 lacks RAW override marker {marker}")
 
     # The two upstream v3.6.1 kernel-side additions have A7R3A-specific
     # addresses.  Keep them from silently reverting to R3 constants.
@@ -99,7 +139,6 @@ def main() -> int:
                    "0x64747874u", "0x64744680u"):
         if marker not in b14:
             raise SystemExit(f"carry check failed: A7R3A BULB14 data lacks {marker}")
-    fl4 = (ROOT / "kmod" / "fl4" / "fl4.c").read_text(encoding="utf-8", errors="replace")
     if "build_movwt_jump(bulb14_patch" not in fl4:
         raise SystemExit("carry check failed: BULB14 does not use the A7R3A ARM jump builder")
     if "a7r3_bulb14_build_patch" in fl4:
@@ -134,7 +173,7 @@ def main() -> int:
     if missing:
         raise SystemExit(f"carry check failed: old config keys missing: {missing}")
 
-    print("[OK] V2.22fix carry markers, full v3.6.1 modules, and A7R3A bases present")
+    print("[OK] V2.22fix carry markers, full v3.6.2 modules, RAW overrides and A7R3A bases present")
     return 0
 
 

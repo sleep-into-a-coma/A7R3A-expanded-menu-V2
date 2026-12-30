@@ -26,6 +26,7 @@
 #define A7R3_LUT_FD_STAPLE      0x7E63u
 #define A7R3_LUT_FD_LONGEXP     0x7E64u
 #define A7R3_LUT_FD_WB          0x7E65u
+#define A7R3_LUT_FD_RAW_OV      0x7E66u
 
 #define A7R3_WB_MAGIC           0x57423130u /* 'WB10' */
 #define A7R3_WB_CMD_QUERY       0u
@@ -126,6 +127,27 @@ typedef struct {
 #define A7R3_LEXP_KCMD_BLOCK_OFF 1u /* patches 0x638d1b94: skips body S2_OFF (release, msg[9]=0) */
 #define A7R3_LEXP_KCMD_BLOCK_ON  2u /* patches 0x638d1c36: skips body S2_ON (press, msg[9]=1) */
 #define A7R3_LEXP_KCMD_QUERY     3u
+
+/* RAW post-processing overrides: scalar commands in count, buf is never read.
+ * Bit set = correction bypassed. QUERY / APPLY / RESTORE return the live mask or < 0. */
+#define A7R3_RAW_OV_BIT_PGA      0x01u
+#define A7R3_RAW_OV_BIT_LIM28    0x02u
+#define A7R3_RAW_OV_BIT_SHD      0x04u
+#define A7R3_RAW_OV_BIT_LGA      0x08u
+#define A7R3_RAW_OV_BIT_MXCM     0x10u
+#define A7R3_RAW_OV_MASK_ALL     0x1Fu
+#define A7R3_RAW_OV_CMD_QUERY    0x100u
+#define A7R3_RAW_OV_CMD_CHECK    0x101u /* failing enable guards, one bit per row; 0 = all fine */
+#define A7R3_RAW_OV_CMD_APPLY    0x200u /* | target mask */
+#define A7R3_RAW_OV_CMD_RESTORE  0x300u /* | bits to put back to stock, whatever else is odd */
+#define A7R3_RAW_OV_ERR_PERM     (-1L)
+#define A7R3_RAW_OV_ERR_IO       (-5L)   /* read-back failed, previous state is back */
+#define A7R3_RAW_OV_ERR_FAULT    (-14L)  /* memory not readable */
+#define A7R3_RAW_OV_ERR_FW       (-19L)  /* firmware anchors do not match */
+#define A7R3_RAW_OV_ERR_INVAL    (-22L)
+#define A7R3_RAW_OV_ERR_GUARD    (-71L)  /* an enable guard failed, nothing written */
+#define A7R3_RAW_OV_ERR_UNKNOWN  (-84L)  /* a byte is neither stock nor off, left alone */
+#define A7R3_RAW_OV_ERR_ROLLBACK (-117L) /* read-back and rollback both failed */
 
 #define A7R3_VID_CMD_QUERY      0u
 #define A7R3_VID_CMD_SET        1u
