@@ -1,4 +1,4 @@
-# test.ps1 - one command per device-test session.
+﻿# test.ps1 - one command per device-test session.
 #
 #   .\test.ps1 -Status     driver state only (no camera needed)
 #   .\test.ps1 -Log        read /tmp_bt/addon.log from the camera + verdict
