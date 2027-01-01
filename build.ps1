@@ -169,7 +169,7 @@ if ($LASTEXITCODE -ne 0) { throw "aspect43 fix regression check failed" }
 & $py (Join-Path $root "tools\check_liro_fix.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "LIRO build regression check failed" }
 & $py (Join-Path $root "tools\check_v361_carry.py")
-if ($LASTEXITCODE -ne 0) { throw "v3.6.2 / V2.22fix carry check failed" }
+if ($LASTEXITCODE -ne 0) { throw "v3.6.2 / V2.24 carry check failed" }
 
 Write-Host "[6/6] done" -ForegroundColor Cyan
 Write-Host "[OK] $Out ($((Get-Item -LiteralPath $Out).Length) B)" -ForegroundColor Green
