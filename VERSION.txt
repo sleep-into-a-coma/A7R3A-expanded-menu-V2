@@ -1,19 +1,12 @@
-发布状态：V2.22fix 为当前正式版，仍是 V2.22 的上游 v3.4 移植版并加 fix 后缀重建发布
-（恢复 A7R3A LIRO“插灯曝光模拟”并修复关闭时的菜单/取景切换卡死；同时包含 STAPLE
-瞬时 -EBUSY 容忍与 aspect43 启动延迟重建）。已重建主发布 ZIP、Android 2.0.2fix APK、
-可选固化 ZIP、校验和与公开 Release；安卓/固化 ZIP 本轮只做离线验证，未新增手机端真机
-或整套固化安装器真机验收。变更与验证边界见 docs/V2.22fix-RELEASE.md，历史移植记录见
-docs/PORT-V34-WIP.md。
+A7R3A 拓展菜单 V2.24（2027-01-01，上游 v3.6.2 移植版）
+适用机型 ILCE-7RM3A，fw 1.00 / build 37161_01.2021032401
+主包与 Android 2.0.3 默认纯 RAM 注入。单独的高风险可选固化包会写入 Flash。
+插件 3,006,684 B  SHA-256 48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f
+FL4 56,724 B  SHA-256 124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a
+发布内容及验证范围见 docs/V2.24-RELEASE.md。
 
-A7R3A 拓展菜单
-版本：V2.22fix（2026-12-30，上游 v3.4 移植版）
-项目名：A7R3A-拓展菜单（A7R3A Expanded Menu）
-性质：默认纯 RAM 注入（不写 Flash，拔电池即完全恢复）；另有单独的高风险可选固化包
-适用：ILCE-7RM3A（A7R3A），fw 1.00 / build 37161_01.2021032401
-日期：2026-12-30（V2.22fix）
-独立仓库：https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2
-作者：A7R3A port contributors
-许可：GPL-3.0-only（LICENSE / LICENSE.md / NOTICE.md）
+历史版本记录
+============
 
 V2.22fix（2026-12-30，上游 v3.4 移植版）—— LIRO 恢复 / 关闭安全路径 / STAPLE / aspect43
   一、版本定位与产物

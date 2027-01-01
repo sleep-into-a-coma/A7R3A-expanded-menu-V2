@@ -1,6 +1,6 @@
 # NOTICE — 两个上游项目与第三方声明
 
-A7R3A 拓展菜单 V2.22fix 是一个**独立、非官方**的第三方开源项目，面向
+A7R3A 拓展菜单 V2.24 是一个**独立、非官方**的第三方开源项目，面向
 ILCE-7RM3A（fw 1.00 / build `37161_01.2021032401`），只写入运行内存，不修改
 Sony 固件。本仓库与 Sony、两个上游项目均无从属或背书关系。
 
@@ -13,10 +13,10 @@ Sony 固件。本仓库与 Sony、两个上游项目均无从属或背书关系�
 ### 1. 核心菜单与功能上游
 
 - 项目：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
-- 版本/提交：`v3.4`，commit
-  `64902c8747856ae42a625230e4c238352fc3fff5`
+- 版本/提交：`v3.6.2`，commit
+  `89a99d379c49da510aa9f590b92491ea206d075a`
 - 许可：**GPL-3.0**
-- 本仓库中的使用：`vendor/upstream-src/` 是该 v3.4 源码树的 A7R3A 移植分支；
+- 本仓库中的使用：`vendor/upstream-src/` 是该 v3.6.2 源码树的 A7R3A 移植分支；
   `local/`、`tools/*latest*.py` 和构建产物的上游部分均源自此项目。
   本仓库对原树做了 R3A 偏移、界面、内核 ABI 和稳定性修补；上游版权归原项目
   作者所有，原始许可证和版权声明继续有效。
@@ -64,16 +64,16 @@ Sony 固件。本仓库与 Sony、两个上游项目均无从属或背书关系�
   `host/gen_dual_hud_payload.py` 在本地生成临时载荷；如果无法生成，该菜单项
   保持置灰。
 - 所有补丁仅作用于运行内存（`/tmp_bt` 或进程内存），拔电池/冷启动即恢复。
-- **默认流程**只做运行内存补丁，不写 Flash。V2.22fix Release 另附一个单独下载、默认不安装的
-  **高风险 PC 可选固化包**（`A7R3A-Persist-V2.22fix-Optional.zip`）；它使用上游固化思路与
-  ABI 2 loader 变体、V2.22fix clean addon/未变 FL4/DMA，会把加载器写入 `/etc/A7R3PRE.SO` 与
+- **默认流程**只做运行内存补丁，不写 Flash。V2.24 Release 另附一个单独下载、默认不安装的
+  **高风险 PC 可选固化包**（`A7R3A-Persist-V2.24-Optional.zip`）；它使用上游固化思路与
+  ABI 2 loader 变体、V2.24 addon、配套 FL4 和 DMA，会把加载器写入 `/etc/A7R3PRE.SO` 与
   `/etc/ld.so.preload`；启用干净相机的持久入口还可能需要经另行授权，用官方 `image_drop`
   接口失效 WBI 快照。**错误、兼容性问题、固件不匹配或中途断电可能导致相机无法开机/变砖，
   严重时需服务模式或维修；备份不能保证恢复所有故障。**
 - 实机固化成功记录：2026-12-28 使用较早的 `d89bde13…` 插件；2026-12-29 的历史 V2.21
   可选包以 `97c1bb31…`/`6b6c7564…` 组合完成真冷启动（`STATE=OK slot=B seq=3`、`ARMED_RC=0`）；
   2026-12-30 的 V2.22fix 最终 clean addon `5675fd9c…` + FL4 + loader 又从 A 槽 `seq=9`
-  完成真冷启动。新 V2.22fix 可选 ZIP 的安装器整套流程本轮未重新真机重跑。
+  完成真冷启动。新 V2.24 可选 ZIP 的安装器整套流程本轮未重新真机重跑。
   V2.20 的 `426be539…`/`1723b6bb…` 等中间组合保留为历史。详细警告、来源、备份与回滚步骤见
   [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md) 与可选包内文档。历史 V2.21 包仍保留。
   默认一键注入与手机

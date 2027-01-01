@@ -2,31 +2,23 @@
 
 状态：相机端注入测试通过（`armed=1`）；PC 端/手机端实际 RAW 传输尚待验证。
 
-> **2026-12-30 / V2.22fix 状态**：`dist/addon_lut.so` 的 USB RAW 菜单不再置灰，PTP 库尚未加载时
-> 也可先开启（`ON_PENDING_LIBS`），切到 PC Remote 加载 `libInfraUsbCmn.so`/`libptp.so` 后由
-> `ptp_raw_tick` 自动完成 DMA/hooks 激活；`ptp_raw=1` 配置也可预恢复。2026-12-29 固化冷启动
-> 日志已记录 `SDK_PTP_RAW=BURST15_OK`、`LIBS_READY`、`SDK_KMOD_DMA=LOADED`、`HOOK_OK`；
-> **实际拍照后拉帧、手机预览与 PC 传输仍无成功验收记录**。V2.22fix 当前 addon `5675fd9c…`
-> （2,434,076 B）恢复 LIRO 并包含关闭安全路径、STAPLE 与 aspect43 更新；FL4 `6b6c7564…`
-> 与 DMA 未变。手机 APK 已重建为 **2.0.2fix**（versionCode 19，1,543,374 B，
-> SHA-256 `02d30111…ecbd`），内置同一 clean addon `5675fd9c…`、FL4、DMA 与 loader；
-> 离线签名/载荷校验通过，未新增手机真机验收。2.0.0 及以上仍可通过 Git
-> `update/manifest.json` 取得当前载荷。
+V2.24 的 RAW 处理旁路与 USB RAW 传输是两项独立功能。候选版的实拍记录仅验证了 PGA 旁路。
+USB RAW 的传输和预览仍待复测。
 
-## 发布产物（当前 V2.22fix）
+## 发布产物（当前 V2.24）
 
-- addon（当前 dist 与 Git manifest）：`dist\addon_lut.so`，2,434,076 B，SHA-256
-  `5675fd9c1036c4f45c61df6442906a772e87d7146cbdf26c0010dbf894b00c39`。
-- WB FL4：`prebuilt\a7r3_fl4_r3a.ko` / `dist\a7r3_fl4_r3a.ko`，50,944 B，SHA-256
-  `6b6c7564a1d8e10b1197cfcc071b0dcad75d7ebeb8ff5c5157f386beab71fc32`。
+- addon（当前 dist 与 Git manifest）：`dist\addon_lut.so`，3,006,684 B，SHA-256
+  `48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f`。
+- WB FL4：`prebuilt\a7r3_fl4_r3a.ko` / `dist\a7r3_fl4_r3a.ko`，56,724 B，SHA-256
+  `124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a`。
 - DMA：`prebuilt\a7r3_dma.ko`（A7R3A 适配版，见下），10,512 B，SHA-256
   `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`（不变）。
 - PC GUI：`dist\A7R3_PTP_Raw_GUI.exe`（上游 v3.4 release 官方资产，SHA-256 `d62602a7…`；不变）。
-- 手机 APK（2.0.2fix，当前发布）：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.2fix.apk`，
-  1,543,374 B，SHA-256
-  `02d30111a1c35c10a6e9f5d68484033fe0a553c6f4fd4395db45d9ea78f7ecbd`（见下）。
-- `update/manifest.json`：`20261230-v222fix-5675fd9c`，`menu_version=V2.22fix`，提供
-  V2.22fix addon、未变的 FL4/DMA，与 2.0.2fix APK 内置载荷一致。
+- 手机 APK（2.0.3，当前发布）：`A7R3A-Injector-Mobile-2.0.3.apk`，
+  1,797,326 B，SHA-256
+  `77c874949bbc4a07ebe0cf15bcf08839f4dd56de6b2cb228da46d642bd5bd6ab`（见下）。
+- `update/manifest.json`：`20270101-v224-48acfc31`，`menu_version=V2.24`，提供
+  V2.24 addon、新版 FL4 与原 DMA，与 2.0.3 APK 内置载荷一致。
 
 ### V2.20 及更早历史产物
 
@@ -129,24 +121,24 @@ digest 一致）。PyInstaller 内主脚本 `pc_ptp_raw_gui`，CustomTkinter 6.0
 
 使用：
 
-1. 注入 V2.22fix 正式版（`dist/addon_lut.so` + WB FL4 + A7R3A DMA；一键注入仍用
+1. 注入 V2.24 正式版（`dist/addon_lut.so` + WB FL4 + A7R3A DMA；一键注入仍用
    `prebuilt/` 的配套模块），打开「USB RAW直出」。
 2. 相机 USB 连接切 PC Remote（**A7R3A=054C:0D9B**；R3=0C33），Windows 需临时绑定
    libusb-win32；本机 `libusb0.dll` 已在 System32。
 3. 运行 `dist\A7R3_PTP_Raw_GUI.exe`，选连接/信息，确认 `slot_track` 标志和
    slots `armed=1`，然后开始监听连拍并导出。
 
-## Android 2.0.2fix：内置 V2.22fix clean addon（当前发布）
+## Android 2.0.3：内置 V2.24 addon（当前发布）
 
-`A7R3A-OTG-Injector` 2.0.2fix（versionCode 19，versionName `2.0.2fix`，同 debug 签名）：
+`A7R3A-OTG-Injector` 2.0.3（versionCode 20，versionName `2.0.3`，同 debug 签名）：
 
-- APK：`..\A7R3A-OTG-Injector\dist\A7R3A-Injector-Mobile-2.0.2fix.apk`，1,543,374 B，
-  SHA-256 `02d30111a1c35c10a6e9f5d68484033fe0a553c6f4fd4395db45d9ea78f7ecbd`
-- 内置 addon `5675fd9c…`（2,434,076 B）与 FL4 `6b6c7564…`（50,944 B），DMA 与
-  loader 未变；`MENU_VERSION=V2.22fix`，与 `update/manifest.json` 一致
+- APK：`A7R3A-Injector-Mobile-2.0.3.apk`，1,797,326 B，
+  SHA-256 `77c874949bbc4a07ebe0cf15bcf08839f4dd56de6b2cb228da46d642bd5bd6ab`
+- 内置 addon `48acfc31…`（3,006,684 B）与 FL4 `124ede28…`（56,724 B），DMA 与
+  loader 未变；`MENU_VERSION=V2.24`，与 `update/manifest.json` 一致
 - 包体构造、签名 v2/v3、zipalign、badging、包内四个载荷 SHA-256 均通过离线校验；
   本轮没有手机安装/UI/更新器/实际 RAW 拉帧与预览验收
-- 详见 `..\A7R3A-OTG-Injector\docs\MOBILE-2.0.2fix.md`
+- 详见 [手机注入](MOBILE-INJECT.md)。
 
 ## Android 2.0.2：内置 V2.21 addon/FL4（历史发布）
 
@@ -266,11 +258,11 @@ Android 端的限制/待验证：
 
 ## 待办
 
-- 在 Windows 上用 GUI 或 Android 2.0.2fix 实测实际 RAW 传输（拍照后 watch / 实时监看 + 手机预览），
+- 在 Windows 上用 GUI 或 Android 2.0.3 实测实际 RAW 传输（拍照后 watch / 实时监看 + 手机预览），
   以及 USB RAW 先开启→切 PC Remote 自动激活、相册删除确认弹窗上键行为；另复测 UI、Git 更新、
   SAF 资源写入与 RAM LUT 加载；并在真实 A7R3A 上复测原生 4:3 + JPEG 单独拍摄不再误报空间不足。
-- V2.22fix 已同步 `dist/addon_lut.so`、FL4、DMA、`dist/README.md` 与 SHA256SUMS，并已
-  重建 Android 2.0.2fix APK 与可选固化 ZIP；安卓/固化只做离线验证。上列真机项完成后
+- V2.24 已同步 `dist/addon_lut.so`、FL4、DMA、`dist/README.md` 与 SHA256SUMS，并已
+  重建 Android 2.0.3 APK 与可选固化 ZIP；安卓/固化只做离线验证。上列真机项完成后
   只更新验证记录，不把未测项写成通过。
 - WB LPF 阻尼已在 V2.21 FL4 实现并由用户真机复测通过（日志不记录各档视觉差异）；
   V2.22fix 已恢复 LIRO“插灯曝光模拟”，弃用的 Shot Result Preview 直接命令与探针已删除。
