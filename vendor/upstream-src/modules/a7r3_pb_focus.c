@@ -68,7 +68,6 @@
 #define VU3_VZP_EXIT_REAL       0x0003d591UL /* Thumb */
 #define VU3_VZP_EV_REAL         0x000435c5UL /* Thumb */
 #define VU3_VZP_ACT_REAL        0x00044825UL /* Thumb */
-#define VU3_REQ_EXEC_GOT        0x000af160UL /* _ZN8ViewBase19requestModelExecuteEPKcmP9ParamList */
 
 /* Playback delete confirmation dialog — verified A7R3 v3.10 viewUnified5.so */
 #define VU5_DELTHIS_SLOT_DTOR1  0x000b7ce0UL /* vptr[8] */
@@ -216,7 +215,6 @@ typedef int  (*vzp_init_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
 typedef int  (*vzp_exit_fn)(void *self);
 typedef int  (*vzp_ev_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
 typedef int  (*vzp_act_fn)(void *self, unsigned a1, unsigned a2, unsigned a3);
-typedef int  (*vzp_req_exec_fn)(void *self, const char *model_id, unsigned long action, void *ps);
 
 static int g_pbz_api_ready;
 static pbz_open_view_fn g_pbz_open_view;
@@ -242,14 +240,9 @@ static unsigned g_last_pbz_open_seq;
 static volatile unsigned g_pbz_exit_seq;
 static unsigned g_last_pbz_exit_seq;
 
-/* One-shot intercept of ViewBase::requestModelExecute("@M059", 2, ps) in
- * viewUnified3.so so ONLY the initial ratio (0x102=0, 0x103=110) is forced
- * without altering TARGET_SETS_val or ShiftMode (preserves single-finger drag). */
+/* Legacy force-min flag retained only as a safe no-op fallback when zoom_scale is unhooked. */
 static volatile int g_pbz_force_min_once;
 static volatile unsigned g_pbz_force_min_ms;
-static volatile unsigned long *g_vzp_req_exec_slot;
-static unsigned long g_orig_vzp_req_exec;
-static vzp_req_exec_fn g_real_vzp_req_exec;
 
 /* Playback Zoom Scale record hook — verified A7R3 v3.10 libObj.so (PB-ZOOM-SCALE-V310.md).
  * Leaves Sony's native 0x102 mode intact so reference/bounds/clip/60fps drag stay 100%
@@ -1145,26 +1138,6 @@ void a7r3_pb_zoom_arm_min_entry(void)
     a7r3_log_hex("SDK_PBZ_ARM_MIN=", 1UL);
 }
 
-static int pbz_is_m059(const char *s)
-{
-    return s && s[0] == '@' && s[1] == 'M' && s[2] == '0' &&
-           s[3] == '5' && s[4] == '9' && s[5] == '\0';
-}
-
-__attribute__((noinline))
-static int vzp_req_exec_hook(void *self, const char *model_id, unsigned long action, void *ps)
-{
-    if (g_pbz_force_min_once && action == 2UL && g_pbz_api_ready && ps && pbz_is_m059(model_id)) {
-        /* Confirmed on hardware (addon_ram_4/5/6): forcing InitRatioType (0x102) = 0
-         * disables Sony's native 60fps touch-drag in ViewZoomPb regardless of iniRatio
-         * (tested 110 and 150). Pass stock action=2 params untouched so native drag
-         * stays 100% functional. */
-        g_pbz_force_min_once = 0;
-        a7r3_dsb();
-    }
-    return g_real_vzp_req_exec(self, model_id, action, ps);
-}
-
 __attribute__((noinline))
 static int vzp_act_hook(void *self, unsigned a1, unsigned a2, unsigned a3)
 {
@@ -1554,17 +1527,10 @@ static void pbz_try_hook_vu3(void)
     g_vzp_exit_slot  = exit_slot;
     g_vzp_ev_slot    = ev_slot;
     g_vzp_act_slot   = act_slot;
-    {
-        volatile unsigned long *req_slot = (volatile unsigned long *)(vu3_base + VU3_REQ_EXEC_GOT);
-        if (a7r3_pm_writable((const void *)req_slot, 4u)) {
-            g_orig_vzp_req_exec = *req_slot;
-            g_real_vzp_req_exec = (vzp_req_exec_fn)(uintptr_t)(*req_slot);
-            a7r3_dsb();
-            *req_slot = (unsigned long)(uintptr_t)&vzp_req_exec_hook;
-            a7r3_dsb();
-            g_vzp_req_exec_slot = req_slot;
-        }
-    }
+    /* Do NOT hook VU3_REQ_EXEC_GOT (0x000af160): on cold boot before the first
+     * ViewZoomPb action runs, that R_ARM_JUMP_SLOT still holds the lazy PLT0
+     * resolver stub; calling it through a C hook corrupts _dl_runtime_resolve
+     * and freezes the UI. Initial zoom ratio is handled solely by zoom_scale. */
     g_vzp_hooked = 1;
     a7r3_dsb();
     a7r3_log_hex("SDK_PBZ_VU3_HOOK=", 1UL);
@@ -1910,10 +1876,6 @@ void a7r3_pb_focus_remove(void)
         if (g_vzp_exit_slot)  { *g_vzp_exit_slot  = g_orig_vzp_exit;  g_vzp_exit_slot  = NULL; }
         if (g_vzp_ev_slot)    { *g_vzp_ev_slot    = g_orig_vzp_ev;    g_vzp_ev_slot    = NULL; }
         if (g_vzp_act_slot)   { *g_vzp_act_slot   = g_orig_vzp_act;   g_vzp_act_slot   = NULL; }
-        if (g_vzp_req_exec_slot) {
-            *g_vzp_req_exec_slot = g_orig_vzp_req_exec;
-            g_vzp_req_exec_slot = NULL;
-        }
         g_vzp_hooked = 0;
     }
     if (g_idx_hooked) {
@@ -2073,6 +2035,15 @@ int a7r3_pb_focus_is_movie(void)
     return g_pb_is_movie ? 1 : 0;
 }
 
+unsigned a7r3_pb_focus_ui_state(void)
+{
+    unsigned st = 0u;
+    uint8_t enl = 0u, mov = 0u;
+    if (!read_pb_flags(&st, &enl, &mov))
+        return 0u;
+    return st;
+}
+
 int a7r3_pb_focus_is_liveview(void)
 {
     unsigned st;
@@ -2101,11 +2072,22 @@ void a7r3_pb_focus_tick(int md3_open)
         return;
 
     if (!g_vzp_hooked) {
-        pbz_try_hook_vu3();
-        pbz_try_hook_zoom_scale(g_obj_base);
+        static unsigned last_vu3_probe_ms;
+        unsigned now_p = a7r3_now_ms();
+        if ((unsigned)(now_p - last_vu3_probe_ms) >= 1000u) {
+            last_vu3_probe_ms = now_p;
+            pbz_try_hook_vu3();
+            pbz_try_hook_zoom_scale(g_obj_base);
+        }
     }
-    if (!g_del_hooked)
-        pbz_try_hook_vu5();
+    if (!g_del_hooked) {
+        static unsigned last_vu5_probe_ms;
+        unsigned now_p = a7r3_now_ms();
+        if ((unsigned)(now_p - last_vu5_probe_ms) >= 1000u) {
+            last_vu5_probe_ms = now_p;
+            pbz_try_hook_vu5();
+        }
+    }
 
     if (g_pbz_open_seq != g_last_pbz_open_seq) {
         g_last_pbz_open_seq = g_pbz_open_seq;

@@ -105,7 +105,8 @@ $moduleNames = @(
     "a7r3_long_exp.c", "a7r3_kmod.c",
     "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_wb_ext.c", "a7r3_ptp_raw.c", "a7r3_liro.c",
     "a7r3_gyro_log.c", "a7r3_laea5.c", "a7r3_pixel_bin.c", "a7r3_ftp_sync.c", "a7r3_vis_trig.c",
-    "a7r3_raw_overrides.c",
+    "a7r3_raw_overrides.c", "a7r3_remote_transfer.c", "a7r3_af_limit.c",
+    "a7r3_aed_switcher.c", "a7r3_aed_boost.c",
     "a7r3_feature_stubs.c"
 )
 $sources = @((Join-Path $root "local\a7r3a_entry.c"),
@@ -128,7 +129,8 @@ $zargs = @(
     # A7R3A FL4 WB port plus the reconstructed DMA ABI.
     '-DA7R3_FEAT_LIRO=1', '-DA7R3_FEAT_WB_EXT=1', '-DA7R3_FEAT_PTP_RAW=1',
     '-DA7R3_FEAT_RAW_OVERRIDES=1',
-    '-Wl,-Bsymbolic',
+    # Remove debug info to fit ABI 2. Dynamic imports are checked below.
+    '-Wl,-Bsymbolic', '-Wl,--strip-debug',
     '-include', (Join-Path $src "core\a7r3_rt.h"),
     '-I', $src, '-I', (Join-Path $src "core"), '-I', (Join-Path $src "modules"),
     '-I', (Join-Path $src "legacy"), '-I', (Join-Path $src "kmod"),
@@ -169,7 +171,8 @@ if ($LASTEXITCODE -ne 0) { throw "aspect43 fix regression check failed" }
 & $py (Join-Path $root "tools\check_liro_fix.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "LIRO build regression check failed" }
 & $py (Join-Path $root "tools\check_v361_carry.py")
-if ($LASTEXITCODE -ne 0) { throw "v3.6.2 / V2.24 carry check failed" }
+if ($LASTEXITCODE -ne 0) { throw "v3.7.3 / V2.25-dev carry check failed" }
 
+if ((Get-Item -LiteralPath $Out).Length -gt 3MB) { throw "addon exceeds the 3 MiB persistence limit" }
 Write-Host "[6/6] done" -ForegroundColor Cyan
 Write-Host "[OK] $Out ($((Get-Item -LiteralPath $Out).Length) B)" -ForegroundColor Green

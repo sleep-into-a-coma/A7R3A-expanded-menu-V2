@@ -509,6 +509,14 @@
     "MSG_LV_HINT": "OK确认  MENU取消",
     "MSG_GYRO_LOG_T": "Gyroflow 陀螺仪日志",
     "MSG_GYRO_LOG_G": "开:录影时以60Hz自动保存 GYRO\\Cxxxx.AGYR(含变焦/防抖霍尔)+.GCSV+.gyroflow 供Gyroflow增稳",
-    "MSG_T7_PTP_PENDING": "已开启；切换到电脑遥控(PC Remote)加载 PTP 库后自动生效"
+    "MSG_T7_PTP_PENDING": "已开启；切换到电脑遥控(PC Remote)加载 PTP 库后自动生效",
+    "MSG_DCAL_GAMMA": "伽马",
+    "MSG_DCAL_CONTRAST": "对比度",
+    "MSG_DCAL_BRIGHT": "亮度",
+    "MSG_DCAL_BLACK": "黑位",
+    "MSG_DCAL_WHITE": "白位",
+    "MSG_DCAL_RGAMMA": "红伽马",
+    "MSG_DCAL_GGAMMA": "绿伽马",
+    "MSG_DCAL_BGAMMA": "蓝伽马"
   }
 }

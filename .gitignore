@@ -90,3 +90,5 @@ extract/
 firmware/
 dumps*/
 A7R3A-dumps*/
+kmod/laea5/build/
+kmod/aed/build/

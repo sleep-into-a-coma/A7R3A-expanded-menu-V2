@@ -312,11 +312,11 @@
     "value": 1428085
   },
   "VU2_PARAM_GETINT_REAL": {
-    "source": "r3a-libs 2026-12-13: +0x48",
+    "source": "A7R3A v3.10 viewUnified2: Thumb function",
     "value": 1428085
   },
   "VU2_PS_FIND_REAL": {
-    "source": "r3a-libs 2026-12-13: +0x48",
+    "source": "A7R3A v3.10 viewUnified2: Thumb function",
     "value": 1428093
   },
   "VU2_STEP_FOCUS_NEAR": {
@@ -591,14 +591,6 @@
     "source": "A7R3A v3.10 viewUnified2: getModelInfo/getParam PLT",
     "value": 1413876
   },
-  "VU2_PS_FIND_REAL": {
-    "source": "A7R3A v3.10 viewUnified2: Thumb function",
-    "value": 1428093
-  },
-  "VU2_PARAM_GETINT_REAL": {
-    "source": "A7R3A v3.10 viewUnified2: Thumb function",
-    "value": 1428085
-  },
   "VU2_PS_DTOR_PLT": {
     "source": "A7R3A v3.10 viewUnified2: ParamList::D1Ev PLT",
     "value": 1408576
@@ -684,19 +676,115 @@
     "value": 67909360
   },
   "PA_CAM_CTX": {
-    "source": "A7R3A fw1.00: shared Bonobo camera context map; on-camera validation required",
-    "value": 73367536
+    "source": "A7R3A fw1.00: movie context; verify sample data on camera",
+    "value": 73471608
   },
   "PA_GYRO_RING": {
-    "source": "A7R3A fw1.00: shared Bonobo 60 Hz gyro ring map; on-camera validation required",
-    "value": 73451392
+    "source": "A7R3A fw1.00 Bonobo gyro ring, paired PC-relative references at 0x63867f4e and 0x63867f5a in R3",
+    "value": 73555464
   },
   "PA_FLEN_01MM": {
-    "source": "A7R3A fw1.00: shared live focal-length map; on-camera validation required",
-    "value": 73471918
+    "source": "A7R3A fw1.00: focal length field in the lens parameter block; verify sample data on camera",
+    "value": 73575990
   },
   "PA_LENS_STR": {
-    "source": "A7R3A fw1.00: shared live LensModel map; on-camera validation required",
-    "value": 73751681
+    "source": "A7R3A fw1.00: lens model, three references; verify sample data on camera",
+    "value": 73860369
+  },
+  "AED_FSYS_GET_DRV": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 92913
+  },
+  "AED_FSYS_GET_MUTEX": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 92689
+  },
+  "AED_FSYS_UNLOCK_DEV": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 151305
+  },
+  "AED_FSYS_SET_CTX": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 151581
+  },
+  "AED_FSYS_MOUNT_DRVS": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 97649
+  },
+  "AED_FSYS_PF_FSFIRST": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 131901
+  },
+  "AED_FSYS_PF_FSNEXT": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 132401
+  },
+  "AED_FSYS_PF2_FOPEN": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 183173
+  },
+  "AED_FSYS_PF2_FREAD": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 183345
+  },
+  "AED_FSYS_PF2_FCLOSE": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 182777
+  },
+  "AED_MC_TNTFS_OPENDIR": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 107185
+  },
+  "AED_MC_TNTFS_CLOSEDIR": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 107445
+  },
+  "AED_MC_TNTFS_READDIR": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 107633
+  },
+  "AED_MC_TNTFS_FOPEN": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 109193
+  },
+  "AED_MC_TNTFS_FCLOSE": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 109489
+  },
+  "AED_MC_TNTFS_FREAD": {
+    "source": "A7R3A fw1.00: checked exported symbol for aed_switcher",
+    "value": 109677
+  },
+  "LIBOBJ_UPM_GEN_ID": {
+    "source": "A7R3A fw1.00: checked exported symbol for display_cal",
+    "value": 12727711
+  },
+  "LIBOBJ_UPM_SET_DAPO": {
+    "source": "A7R3A fw1.00: checked exported symbol for display_cal",
+    "value": 12727645
+  },
+  "LIBOBJ_UPM_CLR_DAPO": {
+    "source": "A7R3A fw1.00: checked exported symbol for display_cal",
+    "value": 12727601
+  },
+  "LIBOBJ_UPM_REL_ID": {
+    "source": "A7R3A fw1.00: checked exported symbol for display_cal",
+    "value": 12727689
+  },
+  "RT_PTP_CHECK_HDR_OFF": {
+    "source": "A7R3A fw1.00: checked exported symbol for remote_transfer",
+    "value": 46431
+  },
+  "RT_PTP_MAKE_RES_P_OFF": {
+    "source": "A7R3A fw1.00: checked exported symbol for remote_transfer",
+    "value": 46743
+  },
+  "RT_PTP_MAKE_RES_0_OFF": {
+    "source": "A7R3A fw1.00: checked exported symbol for remote_transfer",
+    "value": 46837
+  },
+  "RT_PTP_MAKE_DAT_HDR_OFF": {
+    "source": "A7R3A fw1.00: checked exported symbol for remote_transfer",
+    "value": 46891
   }
 }

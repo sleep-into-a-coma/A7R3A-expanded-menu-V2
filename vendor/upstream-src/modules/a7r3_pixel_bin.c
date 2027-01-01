@@ -372,7 +372,8 @@ static void pbin_process(uint8_t *raw_info_area)
 
     if (in_w < 64u || in_w > PBIN_MAX_IN_W || (in_w & 3u) != 0u ||
         in_h < 16u || in_h > PBIN_MAX_IN_H || (in_h & 3u) != 0u ||
-        (in_comp != 32767u && in_comp != 1u) || (in_bps != 14u && in_bps != 16u)) {
+        (in_comp != 32767u && in_comp != 1u) ||
+        (in_bps != 12u && in_bps != 14u && in_bps != 16u)) {
         a7r3_log_str("SDK_PBIN=SKIP_GEOM\n");
         return;
     }

@@ -2,6 +2,8 @@
 #include "a7r3_vtrig_font.h"
 #include "a7r3_sys.h"
 #include "a7r3_fb.h"
+#include "a7r3_i18n.h"
+#include "a7r3_draw_latin4.h"
 #include "a7r3_input.h"
 #include "a7r3_shutter_sfx.h"
 #include "a7r3_menu_touch.h"
@@ -507,6 +509,13 @@ static void pill_clear_transparent(volatile uint16_t *fb_a, volatile uint16_t *f
     g_pill_visible = 0;
 }
 
+static int pill_draw_l4(int x, const char *s, uint16_t fg)
+{
+    int baseline_y = (int)(PILL_H / 2u) + (int)(g_a7r3_l4_body_13r.cap_height / 2u);
+    return x + a7r3_l4_draw_s(g_pill_pix, (int)PILL_MAX_W, (int)PILL_MAX_W, (int)PILL_H,
+                              x, baseline_y, &g_a7r3_l4_body_13r, s, fg);
+}
+
 static void render_pill(volatile uint16_t *fb_a, volatile uint16_t *fb_b,
                         volatile uint16_t *fb_r, int mode, int sens,
                         int mf_ok, int armed, int recent_fire)
@@ -519,9 +528,11 @@ static void render_pill(volatile uint16_t *fb_a, volatile uint16_t *fb_b,
     };
     static const uint16_t s_captured[]  = { 0x5df2, 0x6293, 0x62cd }; /* 已抓拍 */
     static const uint16_t sens_code[3]  = { 0x4f4e, 0x4e2d, 0x9ad8 }; /* 低, 中, 高 */
+    static const char *const sens_en[3] = { "Low", "Med", "High" };
 
     uint16_t bg, border, fg, dot_c;
     const uint16_t *icon = (mode == A7R3_VTRIG_MODE_FLASH) ? g_icon_flash : g_icon_motion;
+    int is_en = (a7r3_i18n_get_lang() == A7R3_LANG_EN);
     int cur_w, x0, x;
 
     for (unsigned i = 0u; i < PILL_MAX_W * PILL_H; i++)
@@ -531,33 +542,69 @@ static void render_pill(volatile uint16_t *fb_a, volatile uint16_t *fb_b,
         bg     = VTRIG_RGBA4444(0x1, 0x3, 0x1, 0xD);
         border = VTRIG_RGBA4444(0x3, 0xE, 0x3, 0xF);
         fg     = VTRIG_RGBA4444(0x4, 0xF, 0x6, 0xF);
-        cur_w  = 146;
-        x0     = ((int)PILL_MAX_W - cur_w) / 2;
-        draw_pill_frame(x0, cur_w, bg, border);
-        pill_blit16(x0 + 12, 7, g_icon_check, fg);
-        x = pill_draw_u16_str(x0 + 34, 7, s_captured, 3u, fg);
-        (void)pill_draw_count2(x + 8, 7, g_fire_count, fg);
+        if (is_en) {
+            const char *lbl = "Captured";
+            int tw = a7r3_l4_measure_w(&g_a7r3_l4_body_13r, lbl);
+            cur_w  = 34 + tw + 8 + 27 + 12;
+            if (cur_w > (int)PILL_MAX_W) cur_w = (int)PILL_MAX_W;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_blit16(x0 + 12, 7, g_icon_check, fg);
+            x = pill_draw_l4(x0 + 34, lbl, fg);
+            (void)pill_draw_count2(x + 8, 7, g_fire_count, fg);
+        } else {
+            cur_w  = 146;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_blit16(x0 + 12, 7, g_icon_check, fg);
+            x = pill_draw_u16_str(x0 + 34, 7, s_captured, 3u, fg);
+            (void)pill_draw_count2(x + 8, 7, g_fire_count, fg);
+        }
     } else if (!armed) {
         bg     = VTRIG_RGBA4444(0x0, 0x0, 0x0, 0xB);
         border = VTRIG_RGBA4444(0x8, 0x8, 0x8, 0xD);
         fg     = VTRIG_RGBA4444(0xC, 0xC, 0xC, 0xF);
-        cur_w  = 134;
-        x0     = ((int)PILL_MAX_W - cur_w) / 2;
-        draw_pill_frame(x0, cur_w, bg, border);
-        pill_dot(x0 + 14, 15, VTRIG_RGBA4444(0x8, 0x8, 0x8, 0xF));
-        pill_blit16(x0 + 24, 7, icon, fg);
-        (void)pill_draw_u16_str(x0 + 46, 7, s_prep, 6u, fg);
+        if (is_en) {
+            const char *lbl = "Preparing...";
+            int tw = a7r3_l4_measure_w(&g_a7r3_l4_body_13r, lbl);
+            cur_w  = 46 + tw + 14;
+            if (cur_w > (int)PILL_MAX_W) cur_w = (int)PILL_MAX_W;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_dot(x0 + 14, 15, VTRIG_RGBA4444(0x8, 0x8, 0x8, 0xF));
+            pill_blit16(x0 + 24, 7, icon, fg);
+            (void)pill_draw_l4(x0 + 46, lbl, fg);
+        } else {
+            cur_w  = 134;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_dot(x0 + 14, 15, VTRIG_RGBA4444(0x8, 0x8, 0x8, 0xF));
+            pill_blit16(x0 + 24, 7, icon, fg);
+            (void)pill_draw_u16_str(x0 + 46, 7, s_prep, 6u, fg);
+        }
     } else if (mode == A7R3_VTRIG_MODE_FLASH && !mf_ok) {
         bg     = VTRIG_RGBA4444(0x1, 0x1, 0x0, 0xC);
         border = VTRIG_RGBA4444(0xF, 0xA, 0x1, 0xF);
         fg     = VTRIG_RGBA4444(0xF, 0xC, 0x2, 0xF);
         dot_c  = VTRIG_RGBA4444(0xF, 0x9, 0x0, 0xF);
-        cur_w  = 244;
-        x0     = ((int)PILL_MAX_W - cur_w) / 2;
-        draw_pill_frame(x0, cur_w, bg, border);
-        pill_dot(x0 + 12, 15, dot_c);
-        pill_blit16(x0 + 20, 7, icon, fg);
-        (void)pill_draw_u16_str(x0 + 40, 7, s_switch_mf, 11u, fg);
+        if (is_en) {
+            const char *lbl = "Switch to MF";
+            int tw = a7r3_l4_measure_w(&g_a7r3_l4_body_13r, lbl);
+            cur_w  = 40 + tw + 14;
+            if (cur_w > (int)PILL_MAX_W) cur_w = (int)PILL_MAX_W;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_dot(x0 + 12, 15, dot_c);
+            pill_blit16(x0 + 20, 7, icon, fg);
+            (void)pill_draw_l4(x0 + 40, lbl, fg);
+        } else {
+            cur_w  = 244;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_dot(x0 + 12, 15, dot_c);
+            pill_blit16(x0 + 20, 7, icon, fg);
+            (void)pill_draw_u16_str(x0 + 40, 7, s_switch_mf, 11u, fg);
+        }
     } else {
         int s_idx = (sens >= 0 && sens < A7R3_VTRIG_SENS_COUNT) ? sens : A7R3_VTRIG_SENS_MID;
         uint16_t sens_tag[2] = { sens_code[s_idx], 0x654fu }; /* 低敏 / 中敏 / 高敏 */
@@ -568,21 +615,41 @@ static void render_pill(volatile uint16_t *fb_a, volatile uint16_t *fb_b,
         border = VTRIG_RGBA4444(0xA, 0xA, 0xA, 0xE);
         fg     = VTRIG_RGBA4444(0xF, 0xF, 0xF, 0xF);
         dot_c  = VTRIG_RGBA4444(0x3, 0xE, 0x3, 0xF);
-        cur_w  = g_tripod ? 192 : 170;
-        x0     = ((int)PILL_MAX_W - cur_w) / 2;
-        draw_pill_frame(x0, cur_w, bg, border);
-        pill_dot(x0 + 13, 15, dot_c);
-        pill_blit16(x0 + 22, 7, icon, fg);
-        if (mode == A7R3_VTRIG_MODE_FLASH)
-            x = pill_draw_u16_str(x0 + 42, 7, s_flash, 2u, fg);
-        else
-            x = pill_draw_u16_str(x0 + 42, 7, s_motion, 2u, fg);
-        x = pill_draw_u16_str(x + 6, 7, sens_tag, 2u, sens_col);
-        if (g_tripod) {
-            pill_blit16(x + 6, 7, g_icon_tripod, VTRIG_RGBA4444(0x4, 0xF, 0x6, 0xF));
-            x += 22;
+        if (is_en) {
+            const char *mode_lbl = (mode == A7R3_VTRIG_MODE_FLASH) ? "Lightning" : "Motion";
+            const char *sens_lbl = sens_en[s_idx];
+            int mw = a7r3_l4_measure_w(&g_a7r3_l4_body_13r, mode_lbl);
+            int sw = a7r3_l4_measure_w(&g_a7r3_l4_body_13r, sens_lbl);
+            cur_w  = 42 + mw + 6 + sw + (g_tripod ? 22 : 0) + 8 + 27 + 12;
+            if (cur_w > (int)PILL_MAX_W) cur_w = (int)PILL_MAX_W;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_dot(x0 + 13, 15, dot_c);
+            pill_blit16(x0 + 22, 7, icon, fg);
+            x = pill_draw_l4(x0 + 42, mode_lbl, fg);
+            x = pill_draw_l4(x + 6, sens_lbl, sens_col);
+            if (g_tripod) {
+                pill_blit16(x + 6, 7, g_icon_tripod, VTRIG_RGBA4444(0x4, 0xF, 0x6, 0xF));
+                x += 22;
+            }
+            (void)pill_draw_count2(x + 8, 7, g_fire_count, fg);
+        } else {
+            cur_w  = g_tripod ? 192 : 170;
+            x0     = ((int)PILL_MAX_W - cur_w) / 2;
+            draw_pill_frame(x0, cur_w, bg, border);
+            pill_dot(x0 + 13, 15, dot_c);
+            pill_blit16(x0 + 22, 7, icon, fg);
+            if (mode == A7R3_VTRIG_MODE_FLASH)
+                x = pill_draw_u16_str(x0 + 42, 7, s_flash, 2u, fg);
+            else
+                x = pill_draw_u16_str(x0 + 42, 7, s_motion, 2u, fg);
+            x = pill_draw_u16_str(x + 6, 7, sens_tag, 2u, sens_col);
+            if (g_tripod) {
+                pill_blit16(x + 6, 7, g_icon_tripod, VTRIG_RGBA4444(0x4, 0xF, 0x6, 0xF));
+                x += 22;
+            }
+            (void)pill_draw_count2(x + 8, 7, g_fire_count, fg);
         }
-        (void)pill_draw_count2(x + 8, 7, g_fire_count, fg);
     }
 
     for (unsigned y = 0u; y < PILL_H; y++) {

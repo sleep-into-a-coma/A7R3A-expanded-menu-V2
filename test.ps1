@@ -10,7 +10,7 @@
 #   .\test.ps1 -Restore    hand the driver back to Windows
 #
 #   -Build picks the module by name instead of hunting for a file:
-#     lut      build\addon_lut.so      current V2.24 build (default)
+#     lut      build\addon_lut.so      current V2.25-dev build (default)
 #     v11-lut  prebuilt\addon_lut_v1.1.so  historical V1.1 LUT build
 #   Both -OneClick and the plain path honour it; an explicit -So always wins.
 
@@ -157,7 +157,7 @@ Update-EmbeddedPth $py
 # reliable than a .cmd with Chinese paths and escaped quotes).
 if ($OneClick) {
     try { Start-Transcript -Path (Join-Path $root "inject-log.txt") -Append -Force | Out-Null } catch { }
-Write-Host "=== A7R3A 拓展菜单 V2.24（上游 v3.6.2 移植版） ===" -ForegroundColor Cyan
+Write-Host "=== A7R3A 拓展菜单 V2.25-dev 分支（请核对选用的插件） ===" -ForegroundColor Cyan
     Write-Host "    纯 RAM 注入 · 低风险 · 未固化（拔电池即恢复）" -ForegroundColor DarkGray
     Write-Host ""
 
@@ -257,7 +257,11 @@ Write-Host "=== A7R3A 拓展菜单 V2.24（上游 v3.6.2 移植版） ===" -Fore
     # 显式给的 -So / -Kmod / -Gates 一律优先；-Build 用来在各构建之间切换，
     # 这样“换一份 .so 再注入”不需要去覆盖 build\ 里的文件。
     $So = Resolve-ModulePath $So $Build -DefaultLut
-    if (-not $Kmod) { $Kmod = Join-Path $root "prebuilt\a7r3_fl4_r3a.ko" }
+    if (-not $Kmod) {
+        # Keep the V2.24 dist fallback paired with its own FL4.
+        $folder = if ([IO.Path]::GetFullPath($So) -eq (Join-Path $root "dist\addon_lut.so")) { "dist" } else { "prebuilt" }
+        $Kmod = Join-Path $root "$folder\a7r3_fl4_r3a.ko"
+    }
 }
 
 # $py 已在文件开头解析（找不到时会提示自动下载嵌入式版）

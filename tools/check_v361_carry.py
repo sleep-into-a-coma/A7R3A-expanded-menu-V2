@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Guard the A7R3A port while carrying upstream v3.6.2.
+"""Guard the A7R3A port while carrying upstream v3.7.3.
 
 This is intentionally a source-marker check.  It does not replace camera
 validation; it prevents the most damaging failure mode from the earlier
-merge: silently losing A7R3A fixes or compiling new v3.6.2 features as
+merge: silently losing A7R3A fixes or compiling new v3.7.3 features as
 no-op stubs while leaving their menu rows present.
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ def main() -> int:
     require("modules/a7r3_lv_wave.c", "LV_UI_SETTLE_MS")
     require("modules/a7r3_aspect43.c", "Do not free replaced sub-array entries")
 
-    # New v3.6.1/v3.6.2 modules and their A7R3A runtime bases.  The VU3/VU5 playback
+    # New v3.6.1/v3.7.3 modules and their A7R3A runtime bases.  The VU3/VU5 playback
     # zoom/delete view hooks are intentionally guarded: the dumped A7R3A
     # fw1.00 library set contains viewUnified2/4/7, not the R3 v3.10 pair.
     require("modules/a7r3_pb_focus.c",
@@ -106,10 +106,10 @@ def main() -> int:
             raise SystemExit(f"carry check failed: {install} is not called by the A7R3A entry")
     if "a7r3_raw_overrides_remove();" not in entry:
         raise SystemExit("carry check failed: RAW overrides are never restored at unload")
-    if "SDK_PORT_UPSTREAM=v3.6.2" not in entry:
-        raise SystemExit("carry check failed: A7R3A entry does not report upstream v3.6.2")
-    if 'A7R3_EXT_VERSION       "V2.24"' not in read("core/a7r3_version.h"):
-        raise SystemExit("carry check failed: version header is not V2.24")
+    if "SDK_PORT_UPSTREAM=v3.7.3" not in entry:
+        raise SystemExit("carry check failed: A7R3A entry does not report upstream v3.7.3")
+    if 'A7R3_EXT_VERSION       "V2.25-dev"' not in read("core/a7r3_version.h"):
+        raise SystemExit("carry check failed: version header is not V2.25-dev")
 
     # A7R3A RAW override addresses and guards.  These values were derived from
     # the A7R3A av-cam.bin, not copied from the R3 table in vendor/.
@@ -135,14 +135,24 @@ def main() -> int:
     # addresses.  Keep them from silently reverting to R3 constants.
     b14 = (ROOT / "kmod" / "fl4" / "a7r3_bulb14_data.h").read_text(
         encoding="utf-8", errors="replace")
-    for marker in ("0x6391A3A2u", "0x6391A3AFu", "0x638E2351u",
-                   "0x64747874u", "0x64744680u"):
-        if marker not in b14:
-            raise SystemExit(f"carry check failed: A7R3A BULB14 data lacks {marker}")
-    if "build_movwt_jump(bulb14_patch" not in fl4:
-        raise SystemExit("carry check failed: BULB14 does not use the A7R3A ARM jump builder")
-    if "a7r3_bulb14_build_patch" in fl4:
-        raise SystemExit("carry check failed: BULB14 uses upstream's Thumb-bit helper")
+    if "0x6391A56Eu" not in b14 or "A7R3_BULB14_CLEAN_PATCH" not in b14:
+        raise SystemExit("missing A7R3A clean BULB14 tail")
+    if "a7r3_bulb14_write_clean(want_on)" not in fl4 or "fl4_bulb14_entry" in fl4:
+        raise SystemExit("BULB14 must use the clean tail, without the legacy entry hook")
+    for module, prefix in (("remote_transfer", "rt"), ("af_limit", "af_limit"),
+                           ("aed_switcher", "aed_switcher"), ("aed_boost", "aed_boost")):
+        if f"a7r3_{module}.c" not in build:
+            raise SystemExit(f"missing build unit {module}")
+        for action in ("install", "remove"):
+            if f"a7r3_{prefix}_{action}();" not in entry:
+                raise SystemExit(f"missing {prefix} {action}")
+    require("modules/a7r3_lv_wave.c", "0x00297d10UL", "0x00284978UL", "0x00295ab0UL",
+            "lv_any_shortcut_open()", "a7r3_af_limit_is_open()")
+    require("modules/a7r3_display_cal.c", "0x04641000UL", "0x043b3000UL", "0x043b1000UL")
+    require("modules/a7r3_native_tab7.c", "0x7f0108ffu", "STR_SYN_AED_M_SCAN")
+    require("modules/a7r3_config.c", '"af_limit.mask"', '"aed_boost"')
+    require("modules/a7r3_remote_transfer.c", 'a7r3_rt_func("libInfraRemote.so"', 'orig[16].code')
+    require("modules/a7r3_vis_trig.c", "0x04625E08")
 
     laea5 = (ROOT / "kmod" / "laea5" / "a7r3_laea5_af.c").read_text(
         encoding="utf-8", errors="replace")
@@ -173,7 +183,7 @@ def main() -> int:
     if missing:
         raise SystemExit(f"carry check failed: old config keys missing: {missing}")
 
-    print("[OK] V2.24 carry markers, full v3.6.2 modules, RAW overrides and A7R3A bases present")
+    print("[OK] V2.25-dev carry markers, full v3.7.3 modules, RAW overrides and A7R3A bases present")
     return 0
 
 

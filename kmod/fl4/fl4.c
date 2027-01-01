@@ -1178,102 +1178,42 @@ static long catalog_control(unsigned long command, uint32_t digest)
 /* ------------------------------------------------------------------ */
 /* Verified against the A7R3A fw1.00 av-cam image: the 96 bytes at this
  * address are byte-identical to the A7R3 v3.10 block upstream patches. */
-/* ---- BULB14 scheme A (upstream v3.6.1 state rules, A7R3A addresses) ----
- *
- * The upstream v3.6.1 implementation hooks the pre-checksum site at
- * 0x6391A3A2 and remaps 12-bit BULB IDs to native paired 14-bit IDs before
- * the stock checks.  The old 96-byte tail is still cleaned up automatically
- * if a previous FL4 session left it patched.
- *
- * The entry is ARM (fl4_stubs.S), so build the 12-byte jump with the local
- * ARM-targeting build_movwt_jump(); do not use upstream's Thumb-bit-setting
- * helper on this module.
- */
-extern void fl4_bulb14_entry(void);
-
-static volatile int bulb14_state = -1; /* -1 unknown, 0 off, 1 on */
-static unsigned char bulb14_patch[A7R3_BULB14_HOOK_LEN];
-volatile uint32_t a7r3_bulb14_enabled;
+static volatile int bulb14_state = -1;
 
 static int bulb14_probe_live(void)
 {
-    const unsigned char *live =
-        (const unsigned char *)(uintptr_t)A7R3_BULB14_HOOK_VA;
-
-    if (bytes_equal(live, A7R3_BULB14_ORIG12, A7R3_BULB14_HOOK_LEN))
+    const unsigned char *tail = (const unsigned char *)(uintptr_t)A7R3_BULB14_VA;
+    if (a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_ORIG, A7R3_BULB14_LEN))
         return 0;
-    if (bytes_equal(live, bulb14_patch, A7R3_BULB14_HOOK_LEN))
+    if (a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_CLEAN_PATCH, A7R3_BULB14_LEN))
         return 1;
+    if (a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_PATCH, A7R3_BULB14_LEN))
+        return 1; /* legacy tail also reports ON */
     return -1;
 }
 
-static int bulb14_write12(const unsigned char *src)
-{
-    int rc = safe_write((void *)(uintptr_t)A7R3_BULB14_HOOK_VA,
-                        src, A7R3_BULB14_HOOK_LEN);
-    a7r3_bulb14_flush_hook_caches();
-    return rc;
-}
-
-static int do_bulb14_switch(void *arg)
+static int do_bulb14_toggle(void *arg)
 {
     int want_on = *(const int *)arg;
-    const unsigned char *live =
-        (const unsigned char *)(uintptr_t)A7R3_BULB14_HOOK_VA;
-    const unsigned char *tail =
-        (const unsigned char *)(uintptr_t)A7R3_BULB14_VA;
-    const unsigned char *target =
-        want_on ? bulb14_patch : A7R3_BULB14_ORIG12;
-    int cur, rc;
-
-    /* Leave no doubt if a legacy 96-byte session is still live. */
-    if (a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_PATCH, A7R3_BULB14_LEN)) {
-        a7r3_bulb14_write_legacy_tail(0);
-        a7r3_bulb14_flush_legacy_caches();
-        if (!a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_ORIG, A7R3_BULB14_LEN))
-            return -5;
-    }
+    const unsigned char *tail = (const unsigned char *)(uintptr_t)A7R3_BULB14_VA;
+    const unsigned char *target = want_on ? A7R3_BULB14_CLEAN_PATCH : A7R3_BULB14_ORIG;
+    int cur;
 
     cur = bulb14_probe_live();
     if (cur < 0)
         return -22;
-    if (cur == want_on)
+    if (want_on && a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_CLEAN_PATCH, A7R3_BULB14_LEN))
+        return 0;
+    if (!want_on && a7r3_bulb14_bytes_eq(tail, A7R3_BULB14_ORIG, A7R3_BULB14_LEN))
         return 0;
 
-    rc = bulb14_write12(target);
-    if (rc != 0 || !bytes_equal(live, target, A7R3_BULB14_HOOK_LEN)) {
-        (void)bulb14_write12(cur ? bulb14_patch : A7R3_BULB14_ORIG12);
+    a7r3_bulb14_write_clean(want_on);
+    a7r3_bulb14_flush_caches();
+    if (!a7r3_bulb14_bytes_eq(tail, target, A7R3_BULB14_LEN)) {
+        a7r3_bulb14_write_clean(cur ? 1 : 0);
+        a7r3_bulb14_flush_caches();
         return -5;
     }
-    return 0;
-}
-
-static int bulb14_apply(int on)
-{
-    int want_on = on ? 1 : 0;
-    uint32_t prev_enabled = a7r3_bulb14_enabled;
-    int rc;
-
-    if ((A7R3_BULB14_HOOK_VA & 1u) != 0u ||
-        ((uintptr_t)&fl4_bulb14_entry & 1u) != 0u)
-        return -22;
-
-    /* Set before stop_machine so the freshly installed hook observes the
-     * requested state as soon as other CPUs resume. */
-    a7r3_bulb14_enabled = (uint32_t)want_on;
-    rc = stop_machine(do_bulb14_switch, &want_on, 0);
-    if (rc != 0) {
-        a7r3_bulb14_enabled = prev_enabled;
-        return rc;
-    }
-    on_each_cpu(invalidate_instructions, 0, 1);
-    bulb14_state = bulb14_probe_live();
-    if (bulb14_state != want_on) {
-        a7r3_bulb14_enabled = prev_enabled;
-        return -5;
-    }
-    printk("a7r3_fl4: bulb14 %s (schemeA @%08x)\n",
-           want_on ? "on" : "off", (unsigned int)A7R3_BULB14_HOOK_VA);
     return 0;
 }
 
@@ -1282,9 +1222,15 @@ static void bulb14_note_state(void)
     bulb14_state = bulb14_probe_live();
 }
 
-void fl4_bulb14_hook_c(uint32_t th)
+static int bulb14_apply(int on)
 {
-    a7r3_bulb14_remap_id(th, (int)a7r3_bulb14_enabled);
+    int want_on = on ? 1 : 0;
+    int rc = stop_machine(do_bulb14_toggle, &want_on, 0);
+    on_each_cpu(invalidate_instructions, 0, 1);
+    bulb14_note_state();
+    if (rc != 0)
+        return rc;
+    return bulb14_state == want_on ? 0 : -5;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2115,16 +2061,25 @@ static int do_aspect43_toggle(void *arg)
             A7R3_SA_ASPECT_HW_PATCH;
         for (i = 0u; i < 3u; i++)
             bc[i * 2u + 1u] = A7R3_BASECROP_43_DIMS[i];
+        flush_aspect43_caches();
+        if (*(const volatile uint16_t *)(uintptr_t)A7R3_SA_ASPECT_HW_VA != A7R3_SA_ASPECT_HW_PATCH ||
+            bc[1] != A7R3_BASECROP_43_DIMS[0] ||
+            bc[3] != A7R3_BASECROP_43_DIMS[1] ||
+            bc[5] != A7R3_BASECROP_43_DIMS[2]) {
+            *(volatile uint16_t *)(uintptr_t)A7R3_SA_ASPECT_HW_VA = A7R3_SA_ASPECT_HW_ORIG;
+            for (i = 0u; i < 3u; i++)
+                bc[i * 2u + 1u] = aspect43_bc_orig[i];
+            flush_aspect43_caches();
+            return -5;
+        }
         a7r3_aspect43_enabled = 1u;
     } else {
         a7r3_aspect43_enabled = 0u;
-        *(volatile uint16_t *)(uintptr_t)A7R3_SA_ASPECT_HW_VA =
-            A7R3_SA_ASPECT_HW_ORIG;
+        *(volatile uint16_t *)(uintptr_t)A7R3_SA_ASPECT_HW_VA = A7R3_SA_ASPECT_HW_ORIG;
         for (i = 0u; i < 3u; i++)
             bc[i * 2u + 1u] = aspect43_bc_orig[i];
+        flush_aspect43_caches();
     }
-
-    flush_aspect43_caches();
     return 0;
 }
 
@@ -2823,8 +2778,6 @@ int init_module(void)
     publish(0u, 15u);
 
     setup_sites();
-    /* BULB14 scheme A targets this module's ARM trampoline (no Thumb bit). */
-    build_movwt_jump(bulb14_patch, (uint32_t)(uintptr_t)&fl4_bulb14_entry, 0);
     video_prepare_patches();
     wb_prepare_patches();
     /* The 4:3 BackupRead trampoline is installed later, only when the user

@@ -139,6 +139,7 @@ struct ftp_pending {
     char     drive;     /* e.g. 'E' */
     uint8_t  is_tntfs;
     uint8_t  stable;
+    uint8_t  fail_cnt;
     uint32_t last_sz;
 };
 
@@ -1430,8 +1431,10 @@ static void ftp_hud_render(void)
         return;
     }
 
-    is_err = (g_ftp_state && (f_streq(g_ftp_state, A7R3_TR("失败待重试", "Retry")) ||
-                              f_streq(g_ftp_state, A7R3_TR("Wi-Fi未就绪", "No Wi-Fi")))) ? 1u : 0u;
+    is_err = (g_ftp_state && (f_streq(g_ftp_state, "失败待重试") ||
+                              f_streq(g_ftp_state, "Retry") ||
+                              f_streq(g_ftp_state, "Wi-Fi未就绪") ||
+                              f_streq(g_ftp_state, "No Wi-Fi"))) ? 1u : 0u;
     digest = (g_wifi_up ? 1u : 0u) |
              (is_err << 1) |
              (((unsigned)g_upload_mode & 3u) << 2) |
@@ -1447,7 +1450,7 @@ static void ftp_hud_render(void)
 
     /* Status dot: green=connected, red=error, amber=busy/connecting */
     dot = g_wifi_up ? c_ok : (g_pend_cnt > 0u ? c_accent : c_dim);
-    if (g_ftp_state && (f_streq(g_ftp_state, A7R3_TR("失败待重试", "Retry")) || f_streq(g_ftp_state, A7R3_TR("Wi-Fi未就绪", "No Wi-Fi"))))
+    if (is_err)
         dot = c_err;
     a7r3_draw_fill_rect_s(g_ftp_hud_img, W, W, H, W - 11, 5, 6, 6, dot);
 
@@ -1576,6 +1579,19 @@ static void *ftp_worker(void *arg)
                     ftp_hud_render();
                     break;
                 } else {
+                    g_pend[i].fail_cnt++;
+                    if (g_pend[i].fail_cnt >= 3u) {
+                        /* Poison/corrupt/unreadable file: skip without marking FTP.DON
+                         * so subsequent valid photos keep uploading instead of stalling. */
+                        seen_add(g_pend[i].rel);
+                        a7r3_log_str("SDK_FTP=SKIP_BAD_FILE\n");
+                        for (unsigned j = i + 1u; j < g_pend_cnt; j++)
+                            g_pend[j - 1u] = g_pend[j];
+                        g_pend_cnt--;
+                        g_ftp_state = g_pend_cnt > 0u ? A7R3_TR("已跳过异常文件", "Skipped bad") : A7R3_TR("待机", "Idle");
+                        ftp_hud_render();
+                        break;
+                    }
                     g_ftp_state = A7R3_TR("失败待重试", "Retry");
                     a7r3_log_str("SDK_FTP=RETRY_LATER\n");
                     backoff_until = a7r3_now_ms() + FTP_RETRY_BACKOFF_MS;
@@ -1588,7 +1604,8 @@ static void *ftp_worker(void *arg)
             last_hud_ms = now;
             ftp_hud_render();
         }
-        a7r3_nanosleep_ms(250u);
+        /* Adaptive idle backoff: drop polling from 4 Hz to 1 Hz when idle. */
+        a7r3_nanosleep_ms((g_pend_cnt == 0u && g_auto_scan_pass == 0 && !g_scan_requested) ? 1000u : 250u);
     }
     return NULL;
 }

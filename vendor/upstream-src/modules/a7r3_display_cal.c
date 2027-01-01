@@ -6,31 +6,66 @@
 #include "a7r3_menu_touch.h"
 #include "a7r3_fb.h"
 #include "a7r3_draw.h"
+#include "a7r3_draw_latin4.h"
+#include "a7r3_i18n.h"
 #include "a7r3_input.h"
 #include "a7r3_sys.h"
 
-/* CXD90045 VPH output 3x3 CCM MMIO (shared between Rear LCD & OLED EVF, av-cam.bin 0x47ae34) */
-#define VPH_CCM_PAGE_PA     0xF3445000UL
-#define VPH_CCM_OFF         0x300u
-#define VPH_MAP_BYTES       4096u
-#define VPH_MAP_SHARED      1
+/* ILCE-7RM3A fw1.00: panel and control fields were resolved independently
+ * from the 36 LCD template pairs. Each template has a matching firmware
+ * reference. The page-aligned template window includes a 0x688 bias. */
+#define VPH_PAGE_BYTES       4096u
+#define VPH_MAP_SHARED       1
 
-/* 3x33 gamma LUT lives in the same 4 KB page at +0x400 (reg base is +0x300 -> +0x40 words).
- * Each channel bank = 17 32-bit words (stride 20 words): even node in bits[10:0], odd node in bits[26:16]. */
-#define VPH_LUT_REL_WORD    0x40u
-#define VPH_LUT_WORDS       57u
-#define VPH_LUT_BANK_STRIDE 20
-#define VPH_LUT_BANK_WORDS  17
+#define VPH_PANEL_PAGE_PA    0x043b1000UL
+#define VPH_PANEL_OFF        0x564u
 
-/* Active display device in RTOS RAM (av-cam.bin 0x7a0982 / VA 0x64399A8C) */
-#define VPH_DEV_PAGE_PA     0x04399000UL
-#define VPH_DEV_OFF         0xA8Cu
+#define VPH_CTRL_PAGE_PA     0x043b3000UL
+#define VPH_DIRTY_OFF        0x440u
+#define VPH_APPLIED_OFF      0x444u
+#define VPH_SRC_OFF          0x44Cu
+#define VPH_SLOT_OFF         0x45Cu
 
-#define VPH_SNAP_PATH_V3    "/tmp_bt/vph_lcd_stock3.bin"
-#define VPH_SNAP_PATH_V2    "/tmp_bt/vph_lcd_stock.bin"
-#define VPH_SNAP_MAGIC_V3   0x56504833u /* "VPH3": magic + 6 CCM words + 57 LUT words */
-#define VPH_SNAP_MAGIC_V2   0x56504832u /* "VPH2": legacy magic + 6 CCM words only */
-#define VPH_SNAP_REC_V3     (1u + 6u + VPH_LUT_WORDS)
+#define VPH_TPL_BASE_PA      0x04641000UL
+#define VPH_TPL_MAP_BYTES    (9u * VPH_PAGE_BYTES) /* 0x04641000..0x04649FFF */
+#define VPH_TPL_COUNT        36
+#define VPH_TPL_SLOT4_IDX    35
+
+/* Inside each 112-byte MTX template: Matrix A is 9 x u16 (11-bit signed Q2.9,
+ * [R, G, B] order) at +0x2A..+0x3A.
+ * Inside each 256-byte LUT template: 3 channels ([R, G, B]) at +0x00/+0x50/+0xA0,
+ * each 33 x u16 (11-bit unsigned 0..2047). */
+#define VPH_MTXA_OFF         0x2Au
+#define VPH_LUT_CH_STRIDE    0x50u
+#define VPH_LUT_NODES        33
+
+#define VPH_SNAP_PATH_V4     "/tmp_bt/vph_lcd_stock4.bin"
+#define VPH_SNAP_MAGIC_V4    0x56504834u /* "VPH4": 36 Rear LCD MTX+LUT baselines */
+
+struct vph_tpl_stock {
+    uint16_t mtx[9];
+    uint16_t lut[3][VPH_LUT_NODES];
+};
+
+/* Byte offsets from VPH_TPL_BASE_PA (0x04641000) for all 36 PANEL=0 templates:
+ *   [0..15]  Slot 0 Live View (F_E954 == 0, SRC 0..15)
+ *   [16..31] Slot 0 Live View alt bank (F_E954 != 0, SRC 0..15)
+ *   [32..35] Fixed Slot 1..4 (35 = Slot 4 MENU / Playback / USB) */
+static const uint16_t k_lcd_mtx_off[VPH_TPL_COUNT] = {
+    0x45B2u, 0x4622u, 0x4692u, 0x4702u, 0x6DCEu, 0x6E3Eu, 0x7762u, 0x77D2u,
+    0x7842u, 0x7FB2u, 0x8022u, 0x597Au, 0x8092u, 0x8102u, 0x8172u, 0x81E2u,
+    0x1376u, 0x6C24u, 0x13E6u, 0x1456u, 0x14C6u, 0x1536u, 0x15A6u, 0x6CEEu,
+    0x1686u, 0x292Au, 0x299Au, 0x2A0Au, 0x2A7Au, 0x2AEAu, 0x2B5Au, 0x2BCAu,
+    0x1114u, 0x1184u, 0x6FAEu, 0x6AE4u,
+};
+
+static const uint16_t k_lcd_lut_off[VPH_TPL_COUNT] = {
+    0x0F10u, 0x78B2u, 0x79B2u, 0x7AB2u, 0x1012u, 0x7BB2u, 0x7CB2u, 0x7DB2u,
+    0x7EB2u, 0x8252u, 0x1276u, 0x8352u, 0x8452u, 0x8552u, 0x8652u, 0x8752u,
+    0x1A2Au, 0x1B2Au, 0x1C2Au, 0x1D2Au, 0x1E2Au, 0x5DD4u, 0x1F2Au, 0x5ED4u,
+    0x5FD4u, 0x3036u, 0x3136u, 0x3236u, 0x3336u, 0x3436u, 0x3536u, 0x3636u,
+    0x7144u, 0x7244u, 0x7044u, 0x0E10u,
+};
 
 /* Sidebar geometry & timing */
 #define DC_PANEL_W          168
@@ -100,16 +135,16 @@ static volatile int g_preset;
 static int g_params[A7R3_DCAL_PARAM_COUNT];
 static volatile int g_compare_stock;
 static int g_stock_saved;
-static uint32_t g_stock_regs[6];
-static uint32_t g_want_regs[6];
-static int g_lut_saved;
-static uint32_t g_stock_lut[VPH_LUT_WORDS];
-static uint32_t g_want_lut[VPH_LUT_WORDS];
-static int g_want_preset = -1;
+static struct vph_tpl_stock g_stock_tpl[VPH_TPL_COUNT];
+static uint16_t g_want_s0_mtx0;
+static uint16_t g_want_s0_lut16;
+static int g_tpl_dirty;
+static int g_lut_modified;
+static int g_commit_pending;
 static uint32_t g_rearm_cnt;
 static volatile unsigned g_dcal_lock;
-static long g_dev_mmap_err;
-static uint32_t g_last_dev = 0xFFFFFFFFu;
+static uint32_t g_last_panel = 0xFFFFFFFFu;
+static uint32_t g_last_slot = 0xFFFFFFFFu;
 
 /* Live sidebar UI state */
 static volatile int g_view_open;
@@ -142,10 +177,84 @@ static volatile unsigned g_rep_next_ms;
 
 static uint16_t g_stage[DC_PANEL_W * DC_PANEL_H];
 
-static int is_lcd_dev(uint32_t dev)
+/* Sony libObj.so UpmWrapper native Auto-Power-Off lock (A7R3 v3.10, Thumb) */
+#define LIBOBJ_UPM_GEN_ID    0x00c2359fUL /* UpmWrapper::GenerateId(uint, uint*) */
+#define LIBOBJ_UPM_SET_DAPO  0x00c2355dUL /* UpmWrapper::SetDisableAutoPowerOff(uint) */
+#define LIBOBJ_UPM_CLR_DAPO  0x00c23531UL /* UpmWrapper::ClearDisableAutoPowerOff(uint) */
+#define LIBOBJ_UPM_REL_ID    0x00c23589UL /* UpmWrapper::ReleaseId(uint) */
+#define LIBOBJ_UPM_KIND_DCAL 0x37u
+#define DC_APO_IDLE_MAX_MS   180000u /* release wake lock if idle in sidebar > 3 min */
+
+typedef int (*upm_gen_id_fn)(uint32_t kind, uint32_t *out_id);
+typedef int (*upm_id_fn)(uint32_t id);
+
+static upm_gen_id_fn g_upm_gen_id;
+static upm_id_fn     g_upm_set_dapo;
+static upm_id_fn     g_upm_clr_dapo;
+static upm_id_fn     g_upm_rel_id;
+static uint32_t      g_upm_id;
+static int           g_upm_has_id;
+static int           g_upm_held;
+static unsigned      g_view_act_ms;
+
+static void dcal_upm_init(void)
 {
-    /* 0 = default/USB/LCD standby, 1..2 = Rear LCD active; 3..4 = OLED EVF, 0xFFFFFFFF = error */
-    return (dev <= 2u);
+    unsigned long obj_base = a7r3_mod_base("/libObj.so");
+
+    g_upm_gen_id = NULL;
+    g_upm_set_dapo = NULL;
+    g_upm_clr_dapo = NULL;
+    g_upm_rel_id = NULL;
+    g_upm_id = 0u;
+    g_upm_has_id = 0;
+    g_upm_held = 0;
+    if (!obj_base)
+        return;
+    if (!a7r3_pm_readable((const void *)(obj_base + 0x00c23530UL), 0x90u))
+        return;
+    g_upm_gen_id   = (upm_gen_id_fn)(uintptr_t)(obj_base + LIBOBJ_UPM_GEN_ID);
+    g_upm_set_dapo = (upm_id_fn)(uintptr_t)(obj_base + LIBOBJ_UPM_SET_DAPO);
+    g_upm_clr_dapo = (upm_id_fn)(uintptr_t)(obj_base + LIBOBJ_UPM_CLR_DAPO);
+    g_upm_rel_id   = (upm_id_fn)(uintptr_t)(obj_base + LIBOBJ_UPM_REL_ID);
+}
+
+static void dcal_apo_hold(void)
+{
+    if (!g_upm_set_dapo)
+        return;
+    if (!g_upm_has_id && g_upm_gen_id) {
+        uint32_t id = 0u;
+        if (g_upm_gen_id(LIBOBJ_UPM_KIND_DCAL, &id) == 0 && id != 0u) {
+            g_upm_id = id;
+            g_upm_has_id = 1;
+        }
+    }
+    if (g_upm_has_id && !g_upm_held) {
+        if (g_upm_set_dapo(g_upm_id) == 0)
+            g_upm_held = 1;
+    }
+}
+
+static void dcal_apo_release(void)
+{
+    if (g_upm_has_id && g_upm_held && g_upm_clr_dapo) {
+        (void)g_upm_clr_dapo(g_upm_id);
+        g_upm_held = 0;
+    }
+}
+
+static void dcal_upm_shutdown(void)
+{
+    dcal_apo_release();
+    if (g_upm_has_id && g_upm_rel_id) {
+        (void)g_upm_rel_id(g_upm_id);
+        g_upm_has_id = 0;
+        g_upm_id = 0u;
+    }
+    g_upm_gen_id = NULL;
+    g_upm_set_dapo = NULL;
+    g_upm_clr_dapo = NULL;
+    g_upm_rel_id = NULL;
 }
 
 static int clamp_int(int v, int lo, int hi)
@@ -179,38 +288,17 @@ static int open_dev_mem(void)
     return fd;
 }
 
-static volatile uint32_t *map_vph_regs(int fd, void **out_map)
+static uint32_t read_panel_type(int fd)
 {
-    void *m = a7r3_mmap2(NULL, VPH_MAP_BYTES,
-                         A7R3_PROT_READ | A7R3_PROT_WRITE,
-                         VPH_MAP_SHARED, fd,
-                         VPH_CCM_PAGE_PA >> 12);
+    void *m = a7r3_mmap2(NULL, VPH_PAGE_BYTES, A7R3_PROT_READ,
+                         VPH_MAP_SHARED, fd, VPH_PANEL_PAGE_PA >> 12);
+    uint32_t panel;
+
     if (!m)
-        return NULL;
-    *out_map = m;
-    return (volatile uint32_t *)((uint8_t *)m + VPH_CCM_OFF);
-}
-
-static uint32_t read_disp_dev(int fd)
-{
-    long mr = a7r3_sys4(A7R3_SYS_MMAP2, 0, VPH_MAP_BYTES,
-                        A7R3_PROT_READ, VPH_MAP_SHARED, fd,
-                        VPH_DEV_PAGE_PA >> 12);
-    uint32_t dev;
-
-    if (mr < 0 && mr > -4096) {
-        g_dev_mmap_err = -mr;
         return 0xFFFFFFFFu;
-    }
-    g_dev_mmap_err = 0;
-    dev = *(const volatile uint32_t *)((const uint8_t *)(uintptr_t)mr + VPH_DEV_OFF);
-    a7r3_munmap((void *)(uintptr_t)mr, VPH_MAP_BYTES);
-    return dev;
-}
-
-static int is_dead_bus(const volatile uint32_t *reg)
-{
-    return (reg[0] == 0xFFFFFFFFu && reg[5] == 0xFFFFFFFFu);
+    panel = *(const volatile uint32_t *)((const uint8_t *)m + VPH_PANEL_OFF);
+    a7r3_munmap(m, VPH_PAGE_BYTES);
+    return panel;
 }
 
 static int16_t unpack_s11(uint32_t u)
@@ -221,23 +309,9 @@ static int16_t unpack_s11(uint32_t u)
     return (int16_t)u;
 }
 
-static void extract_stock_matrix(const uint32_t regs[6], int16_t out[9])
+static uint16_t pack_s11(int16_t v)
 {
-    if ((regs[5] & 1u) == 0u) {
-        out[0] = 512; out[1] = 0;   out[2] = 0;
-        out[3] = 0;   out[4] = 512; out[5] = 0;
-        out[6] = 0;   out[7] = 0;   out[8] = 512;
-        return;
-    }
-    out[0] = unpack_s11(regs[0] >> 16);
-    out[1] = unpack_s11(regs[0]);
-    out[2] = unpack_s11(regs[1] >> 16);
-    out[3] = unpack_s11(regs[1]);
-    out[4] = unpack_s11(regs[2] >> 16);
-    out[5] = unpack_s11(regs[2]);
-    out[6] = unpack_s11(regs[3] >> 16);
-    out[7] = unpack_s11(regs[3]);
-    out[8] = unpack_s11(regs[4]);
+    return (uint16_t)((uint16_t)v & 0x7FFu);
 }
 
 static void compose_ccm(const int16_t rel[9], const int16_t stk[9], int16_t out[9])
@@ -324,297 +398,331 @@ static void build_manual_rel_ccm(int16_t out[9])
     compose_ccm(m_wb, t1, out);
 }
 
-static uint32_t pack_pair_11(uint32_t orig, int16_t hi11, int16_t lo11)
+static uint32_t fnv1a_bytes(const void *buf, size_t len)
 {
-    uint32_t keep = orig & ~((0x7FFu << 16) | 0x7FFu);
-    return keep | (((uint32_t)((uint16_t)hi11 & 0x7FFu)) << 16) |
-           ((uint32_t)((uint16_t)lo11 & 0x7FFu));
-}
+    const uint8_t *p = (const uint8_t *)buf;
+    uint32_t h = 2166136261u;
+    size_t i;
 
-static uint32_t pack_lo_11(uint32_t orig, int16_t lo11)
-{
-    return (orig & ~0x7FFu) | ((uint32_t)((uint16_t)lo11 & 0x7FFu));
-}
-
-static uint32_t pack_lut_word(uint32_t orig, uint32_t even11, int has_odd, uint32_t odd11)
-{
-    uint32_t keep = orig & ~(0x7FFu | (0x7FFu << 16));
-    uint32_t v = keep | (even11 & 0x7FFu);
-    if (has_odd)
-        v |= (odd11 & 0x7FFu) << 16;
-    return v;
-}
-
-static void build_want_regs(int preset)
-{
-    int16_t m_stk[9];
-    int16_t m_man[9];
-    int16_t m_out[9];
-    const int16_t *rel;
-
-    if (preset <= A7R3_DCAL_PRESET_STOCK || preset >= A7R3_DCAL_PRESET_COUNT || !g_stock_saved)
-        return;
-
-    extract_stock_matrix(g_stock_regs, m_stk);
-    if (preset == A7R3_DCAL_PRESET_RED) {
-        /* Astrophotography night-vision red mode (monochrome red in YCbCr space). */
-        m_out[0] = 153;  m_out[1] = 0; m_out[2] = 0;
-        m_out[3] = 256;  m_out[4] = 0; m_out[5] = 0;
-        m_out[6] = -86;  m_out[7] = 0; m_out[8] = 0;
-    } else if (preset == A7R3_DCAL_PRESET_CUSTOM) {
-        build_manual_rel_ccm(m_man);
-        rel = m_man;
-        compose_ccm(rel, m_stk, m_out);
-    } else {
-        rel = g_rel_ccm[preset - 1];
-        compose_ccm(rel, m_stk, m_out);
+    for (i = 0; i < len; i++) {
+        h ^= (uint32_t)p[i];
+        h *= 16777619u;
     }
-
-    g_want_regs[0] = pack_pair_11(g_stock_regs[0], m_out[0], m_out[1]);
-    g_want_regs[1] = pack_pair_11(g_stock_regs[1], m_out[2], m_out[3]);
-    g_want_regs[2] = pack_pair_11(g_stock_regs[2], m_out[4], m_out[5]);
-    g_want_regs[3] = pack_pair_11(g_stock_regs[3], m_out[6], m_out[7]);
-    g_want_regs[4] = pack_lo_11(g_stock_regs[4], m_out[8]);
-    g_want_regs[5] = (g_stock_regs[5] & ~1u) | 1u;
+    return h;
 }
 
-/* Build the 3x33 gamma LUT output words from the stock snapshot + tone sliders.
- * Presets 1..4 and STOCK keep the factory LUT untouched. Only CUSTOM CPU-remaps the nodes. */
-static void build_want_lut(int preset)
+static int read_full(int fd, void *buf, size_t len)
 {
-    int i, bank, j;
+    uint8_t *p = (uint8_t *)buf;
+    size_t done = 0;
 
-    for (i = 0; i < (int)VPH_LUT_WORDS; i++)
-        g_want_lut[i] = g_stock_lut[i];
-    if (!g_lut_saved || preset != A7R3_DCAL_PRESET_CUSTOM)
-        return;
-
-    {
-        int gamma = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        int contrast = clamp_int(g_params[A7R3_DCAL_PARAM_CONTRAST], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        int bright = clamp_int(g_params[A7R3_DCAL_PARAM_BRIGHT], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        int black = clamp_int(g_params[A7R3_DCAL_PARAM_BLACK], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        int white = clamp_int(g_params[A7R3_DCAL_PARAM_WHITE], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        int ch_gamma[3];
-
-        ch_gamma[0] = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA_R], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        ch_gamma[1] = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA_G], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-        ch_gamma[2] = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA_B], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
-
-        /* Exact identity at neutral tone settings: keep snapshot bytes bit-for-bit. */
-        if (gamma == 0 && contrast == 0 && bright == 0 && black == 0 && white == 0 &&
-            ch_gamma[0] == 0 && ch_gamma[1] == 0 && ch_gamma[2] == 0)
-            return;
-
-        for (bank = 0; bank < 3; bank++) {
-            uint32_t out11[33];
-            int wbase = bank * VPH_LUT_BANK_STRIDE;
-
-            for (j = 0; j < VPH_LUT_BANK_WORDS; j++) {
-                uint32_t w = g_stock_lut[wbase + j];
-                uint32_t v0 = w & 0x7FFu;
-                uint32_t v1 = (w >> 16) & 0x7FFu;
-                int i0 = j * 2;
-                int32_t q, y;
-
-                q = (int32_t)((v0 * 65536u + 1023u) / 2047u);
-                y = dc_tone_point(q, gamma, ch_gamma[bank], contrast, bright, black, white);
-                i = clamp_int((int)((y * 2047 + 32768) >> 16), 0, 2047);
-                out11[i0] = (uint32_t)i;
-
-                if (i0 + 1 < 33) {
-                    q = (int32_t)((v1 * 65536u + 1023u) / 2047u);
-                    y = dc_tone_point(q, gamma, ch_gamma[bank], contrast, bright, black, white);
-                    i = clamp_int((int)((y * 2047 + 32768) >> 16), 0, 2047);
-                    out11[i0 + 1] = (uint32_t)i;
-                }
-            }
-            for (j = 0; j < VPH_LUT_BANK_WORDS; j++) {
-                int i0 = j * 2;
-                g_want_lut[wbase + j] = pack_lut_word(g_stock_lut[wbase + j],
-                                                      out11[i0],
-                                                      i0 + 1 < 33,
-                                                      (i0 + 1 < 33) ? out11[i0 + 1] : 0u);
-            }
-        }
+    while (done < len) {
+        long r = a7r3_read(fd, p + done, len - done);
+        if (r <= 0)
+            return 0;
+        done += (size_t)r;
     }
-}
-
-static void build_want_outputs(int preset)
-{
-    build_want_regs(preset);
-    build_want_lut(preset);
-    g_want_preset = preset;
-}
-
-static int load_stock_snap_v3(void)
-{
-    uint32_t rec[VPH_SNAP_REC_V3];
-    int fd = a7r3_open(VPH_SNAP_PATH_V3, A7R3_O_RDONLY, 0);
-    long r;
-    int i;
-
-    if (fd < 0)
-        return 0;
-    r = a7r3_read(fd, rec, sizeof(rec));
-    a7r3_close(fd);
-    if (r != (long)sizeof(rec) || rec[0] != VPH_SNAP_MAGIC_V3)
-        return 0;
-    for (i = 0; i < 6; i++)
-        g_stock_regs[i] = rec[i + 1];
-    for (i = 0; i < (int)VPH_LUT_WORDS; i++)
-        g_stock_lut[i] = rec[7 + i];
-    g_stock_saved = 1;
-    g_lut_saved = 1;
     return 1;
 }
 
-static int load_stock_snap_v2(void)
+static int write_full(int fd, const void *buf, size_t len)
 {
-    uint32_t rec[7];
-    int fd = a7r3_open(VPH_SNAP_PATH_V2, A7R3_O_RDONLY, 0);
-    long r;
-    int i;
+    const uint8_t *p = (const uint8_t *)buf;
+    size_t done = 0;
+
+    while (done < len) {
+        long w = a7r3_write(fd, p + done, len - done);
+        if (w <= 0)
+            return 0;
+        done += (size_t)w;
+    }
+    return 1;
+}
+
+static int load_stock_snap_v4(void)
+{
+    uint32_t hdr[3];
+    int fd = a7r3_open(VPH_SNAP_PATH_V4, A7R3_O_RDONLY, 0);
+    int ok;
 
     if (fd < 0)
         return 0;
-    r = a7r3_read(fd, rec, sizeof(rec));
+    ok = read_full(fd, hdr, sizeof(hdr));
+    if (ok && hdr[0] == VPH_SNAP_MAGIC_V4 && hdr[1] == VPH_TPL_COUNT)
+        ok = read_full(fd, g_stock_tpl, sizeof(g_stock_tpl));
+    else
+        ok = 0;
     a7r3_close(fd);
-    if (r != (long)sizeof(rec) || rec[0] != VPH_SNAP_MAGIC_V2)
+    if (!ok || fnv1a_bytes(g_stock_tpl, sizeof(g_stock_tpl)) != hdr[2])
         return 0;
-    for (i = 0; i < 6; i++)
-        g_stock_regs[i] = rec[i + 1];
     g_stock_saved = 1;
     return 1;
 }
 
-static void save_stock_snap_v3(void)
+static void save_stock_snap_v4(void)
 {
-    uint32_t rec[VPH_SNAP_REC_V3];
+    uint32_t hdr[3];
     int fd;
-    int i;
 
-    if (!g_stock_saved || !g_lut_saved)
+    if (!g_stock_saved)
         return;
-    rec[0] = VPH_SNAP_MAGIC_V3;
-    for (i = 0; i < 6; i++)
-        rec[i + 1] = g_stock_regs[i];
-    for (i = 0; i < (int)VPH_LUT_WORDS; i++)
-        rec[7 + i] = g_stock_lut[i];
-    fd = a7r3_open(VPH_SNAP_PATH_V3, A7R3_O_WRONLY | A7R3_O_CREAT | A7R3_O_TRUNC, 0644);
+    hdr[0] = VPH_SNAP_MAGIC_V4;
+    hdr[1] = VPH_TPL_COUNT;
+    hdr[2] = fnv1a_bytes(g_stock_tpl, sizeof(g_stock_tpl));
+
+    fd = a7r3_open(VPH_SNAP_PATH_V4, A7R3_O_WRONLY | A7R3_O_CREAT | A7R3_O_TRUNC, 0644);
     if (fd >= 0) {
-        (void)a7r3_write(fd, rec, sizeof(rec));
+        if (write_full(fd, hdr, sizeof(hdr)))
+            (void)write_full(fd, g_stock_tpl, sizeof(g_stock_tpl));
         a7r3_close(fd);
     }
 }
 
-static void log_stock_regs_once(void)
+static int is_tpl_region_sane(const uint8_t *tpl_base)
 {
-    static int logged;
-    static const char *const tags[6] = {
-        "SDK_DCAL_STK0=", "SDK_DCAL_STK1=", "SDK_DCAL_STK2=",
-        "SDK_DCAL_STK3=", "SDK_DCAL_STK4=", "SDK_DCAL_STK5="
-    };
-    int i;
-    if (logged)
-        return;
-    logged = 1;
-    for (i = 0; i < 6; i++)
-        a7r3_log_hex(tags[i], (unsigned long)g_stock_regs[i]);
-    if (g_lut_saved)
-        a7r3_log_hex("SDK_DCAL_LUT0=", (unsigned long)g_stock_lut[0]);
+    /* Verify every LCD matrix and LUT in RTOS RAM before enabling writes. */
+    int k;
+
+    for (k = 0; k < VPH_TPL_COUNT; k++) {
+        int idx = k;
+        const volatile uint16_t *mtx = (const volatile uint16_t *)(tpl_base + k_lcd_mtx_off[idx] + VPH_MTXA_OFF);
+        const volatile uint16_t *lut = (const volatile uint16_t *)(tpl_base + k_lcd_lut_off[idx]);
+        uint16_t d0 = mtx[0], d4 = mtx[4], d8 = mtx[8];
+        uint16_t mid = lut[16];
+
+        if ((d0 == 0u && d4 == 0u && d8 == 0u) || (d0 == 0xFFFFu && d4 == 0xFFFFu))
+            return 0;
+        if (mid == 0u || mid > 2047u)
+            return 0;
+    }
+    return 1;
 }
 
-/* Caller must verify is_lcd_dev(dev) and !is_dead_bus(reg). */
-static void capture_lcd_stock_locked(const volatile uint32_t *reg)
+static void capture_lcd_stock_locked(const uint8_t *tpl_base)
 {
-    int i;
+    int t, i, ch;
 
-    if (!g_stock_saved) {
-        if (!load_stock_snap_v3()) {
-            (void)load_stock_snap_v2();
-            if (!g_stock_saved) {
-                for (i = 0; i < 6; i++)
-                    g_stock_regs[i] = reg[i];
-                g_stock_saved = 1;
-            }
+    for (t = 0; t < VPH_TPL_COUNT; t++) {
+        const volatile uint16_t *mtx = (const volatile uint16_t *)(tpl_base + k_lcd_mtx_off[t] + VPH_MTXA_OFF);
+        const uint8_t *lut_base = tpl_base + k_lcd_lut_off[t];
+
+        for (i = 0; i < 9; i++)
+            g_stock_tpl[t].mtx[i] = mtx[i];
+        for (ch = 0; ch < 3; ch++) {
+            const volatile uint16_t *chp = (const volatile uint16_t *)(lut_base + (unsigned)ch * VPH_LUT_CH_STRIDE);
+            for (i = 0; i < VPH_LUT_NODES; i++)
+                g_stock_tpl[t].lut[ch][i] = chp[i];
         }
     }
-    if (g_stock_saved && !g_lut_saved) {
-        for (i = 0; i < (int)VPH_LUT_WORDS; i++)
-            g_stock_lut[i] = reg[VPH_LUT_REL_WORD + i];
-        g_lut_saved = 1;
-        save_stock_snap_v3();
-        g_want_preset = -1;
-    } else if (g_stock_saved && g_lut_saved && g_want_preset < 0) {
-        /* fresh V3 load - snapshot already complete */
-    }
-    log_stock_regs_once();
+    g_stock_saved = 1;
+    save_stock_snap_v4();
 }
 
-static void write_lut_to_regs(volatile uint32_t *reg, const uint32_t words[VPH_LUT_WORDS])
+static void log_stock_summary_once(void)
 {
-    int bank, j;
-    for (bank = 0; bank < 3; bank++) {
-        int wbase = bank * VPH_LUT_BANK_STRIDE;
-        for (j = 0; j < VPH_LUT_BANK_WORDS; j++)
-            reg[VPH_LUT_REL_WORD + wbase + j] = words[wbase + j];
+    static int logged;
+    if (logged || !g_stock_saved)
+        return;
+    logged = 1;
+    a7r3_log_hex("SDK_DCAL_S0_M0=", (unsigned long)g_stock_tpl[6].mtx[0]);
+    a7r3_log_hex("SDK_DCAL_S0_L16=", (unsigned long)g_stock_tpl[6].lut[0][16]);
+    a7r3_log_hex("SDK_DCAL_S4_L16=", (unsigned long)g_stock_tpl[VPH_TPL_SLOT4_IDX].lut[0][16]);
+}
+
+static int tone_is_active(int eff_preset)
+{
+    if (eff_preset != A7R3_DCAL_PRESET_CUSTOM)
+        return 0;
+    return (g_params[A7R3_DCAL_PARAM_GAMMA] != 0 ||
+            g_params[A7R3_DCAL_PARAM_CONTRAST] != 0 ||
+            g_params[A7R3_DCAL_PARAM_BRIGHT] != 0 ||
+            g_params[A7R3_DCAL_PARAM_BLACK] != 0 ||
+            g_params[A7R3_DCAL_PARAM_WHITE] != 0 ||
+            g_params[A7R3_DCAL_PARAM_GAMMA_R] != 0 ||
+            g_params[A7R3_DCAL_PARAM_GAMMA_G] != 0 ||
+            g_params[A7R3_DCAL_PARAM_GAMMA_B] != 0);
+}
+
+static void trigger_rtos_commit_locked(int fd, uint8_t *ctrl_page, int wait_dirty)
+{
+    uint32_t panel = read_panel_type(fd);
+    volatile uint32_t *p_dirty   = (volatile uint32_t *)(ctrl_page + VPH_DIRTY_OFF);
+    volatile uint32_t *p_applied = (volatile uint32_t *)(ctrl_page + VPH_APPLIED_OFF);
+    volatile uint32_t *p_src     = (volatile uint32_t *)(ctrl_page + VPH_SRC_OFF);
+    uint32_t dirty, src;
+
+    if (panel != 0u) {
+        /* OLED EVF (or non-LCD) is active: Rear LCD templates are already updated
+         * in RAM and will be loaded natively by RTOS upon returning to Rear LCD. */
+        g_commit_pending = 0;
+        return;
+    }
+
+    dirty = *p_dirty;
+    if (wait_dirty && dirty != 0u) {
+        int tries;
+        for (tries = 0; tries < 15 && dirty != 0u; tries++) {
+            a7r3_nanosleep_ms(20u);
+            dirty = *p_dirty;
+        }
+    }
+
+    src = *p_src;
+    if (dirty == 0u && src <= 15u) {
+        *p_applied = (src == 0u) ? 1u : 0u;
+        a7r3_dsb();
+        g_commit_pending = 0;
+    } else {
+        g_commit_pending = 1;
     }
 }
 
-static int apply_current_locked(void)
+static int apply_current_locked(int force_lut_write, int wait_dirty)
 {
     int fd;
-    uint32_t dev;
-    void *m = NULL;
-    volatile uint32_t *reg;
-    int i;
+    uint8_t *tpl_base;
+    uint8_t *ctrl_page;
     int eff_preset = g_compare_stock ? A7R3_DCAL_PRESET_STOCK : g_preset;
+    int want_tone = tone_is_active(eff_preset);
+    int write_lut = want_tone || g_lut_modified || force_lut_write;
+    int16_t m_rel[9];
+    int use_rel = 0;
+    int gamma = 0, contrast = 0, bright = 0, black = 0, white = 0;
+    int ch_gamma[3] = { 0, 0, 0 };
+    int t, i, ch;
+
+    if (!g_stock_saved)
+        return -4;
+
+    /* Avoid unnecessary RTOS RAM writes & commit nudges when already at stock. */
+    if (eff_preset <= A7R3_DCAL_PRESET_STOCK && !g_tpl_dirty && !force_lut_write)
+        return 0;
+
+    if (eff_preset == A7R3_DCAL_PRESET_CUSTOM) {
+        build_manual_rel_ccm(m_rel);
+        use_rel = 1;
+    } else if (eff_preset >= 1 && eff_preset <= 4) {
+        for (i = 0; i < 9; i++)
+            m_rel[i] = g_rel_ccm[eff_preset - 1][i];
+        use_rel = 1;
+    }
+
+    if (want_tone) {
+        gamma    = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA],    A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        contrast = clamp_int(g_params[A7R3_DCAL_PARAM_CONTRAST], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        bright   = clamp_int(g_params[A7R3_DCAL_PARAM_BRIGHT],   A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        black    = clamp_int(g_params[A7R3_DCAL_PARAM_BLACK],    A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        white    = clamp_int(g_params[A7R3_DCAL_PARAM_WHITE],    A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        ch_gamma[0] = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA_R], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        ch_gamma[1] = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA_G], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+        ch_gamma[2] = clamp_int(g_params[A7R3_DCAL_PARAM_GAMMA_B], A7R3_DCAL_SLIDER_MIN, A7R3_DCAL_SLIDER_MAX);
+    }
 
     fd = open_dev_mem();
     if (fd < 0)
         return -1;
 
-    dev = read_disp_dev(fd);
-    if (!is_lcd_dev(dev)) {
-        /* Never overwrite VPH CCM / gamma LUT while OLED EVF (or mmap error) is active */
-        a7r3_close(fd);
-        return 0;
-    }
-
-    reg = map_vph_regs(fd, &m);
-    if (!reg) {
+    tpl_base = (uint8_t *)a7r3_mmap2(NULL, VPH_TPL_MAP_BYTES,
+                                     A7R3_PROT_READ | A7R3_PROT_WRITE,
+                                     VPH_MAP_SHARED, fd,
+                                     VPH_TPL_BASE_PA >> 12);
+    if (!tpl_base) {
         a7r3_close(fd);
         return -2;
     }
 
-    if (is_dead_bus(reg)) {
-        a7r3_munmap(m, VPH_MAP_BYTES);
+    ctrl_page = (uint8_t *)a7r3_mmap2(NULL, VPH_PAGE_BYTES,
+                                      A7R3_PROT_READ | A7R3_PROT_WRITE,
+                                      VPH_MAP_SHARED, fd,
+                                      VPH_CTRL_PAGE_PA >> 12);
+    if (!ctrl_page) {
+        a7r3_munmap(tpl_base, VPH_TPL_MAP_BYTES);
         a7r3_close(fd);
         return -3;
     }
 
-    if (!g_stock_saved)
-        capture_lcd_stock_locked(reg);
+    /* Update all 36 Rear LCD (PANEL=0) .data source templates in RTOS RAM.
+     * Hardware Matrix A (0xF3445300) is COLUMN-MAJOR in verified [R, G, B] order:
+     *   mtx[0..2] = R_in -> [R_out, G_out, B_out]
+     *   mtx[3..5] = G_in -> [R_out, G_out, B_out]
+     *   mtx[6..8] = B_in -> [R_out, G_out, B_out]
+     * Therefore row-major m_out[r*3 + c] maps to hardware mtx_w[c*3 + r]. */
+    for (t = 0; t < VPH_TPL_COUNT; t++) {
+        volatile uint16_t *mtx_dst = (volatile uint16_t *)(tpl_base + k_lcd_mtx_off[t] + VPH_MTXA_OFF);
+        uint16_t mtx_w[9];
 
-    if (eff_preset <= A7R3_DCAL_PRESET_STOCK) {
-        if (g_stock_saved) {
-            for (i = 0; i < 6; i++)
-                reg[i] = g_stock_regs[i];
-            if (g_lut_saved)
-                write_lut_to_regs(reg, g_stock_lut);
-            a7r3_dsb();
+        if (eff_preset <= A7R3_DCAL_PRESET_STOCK) {
+            for (i = 0; i < 9; i++)
+                mtx_w[i] = g_stock_tpl[t].mtx[i];
+        } else if (eff_preset == A7R3_DCAL_PRESET_RED) {
+            /* Astrophotography night-vision red mode in column-major [R, G, B]:
+             * R_out = (109*R + 366*G + 37*B) / 512, G_out = 0, B_out = 0. */
+            mtx_w[0] = pack_s11(109); mtx_w[1] = 0u; mtx_w[2] = 0u;
+            mtx_w[3] = pack_s11(366); mtx_w[4] = 0u; mtx_w[5] = 0u;
+            mtx_w[6] = pack_s11(37);  mtx_w[7] = 0u; mtx_w[8] = 0u;
+        } else if (use_rel) {
+            int16_t m_stk[9], m_out[9];
+            int r, c;
+            for (r = 0; r < 3; r++) {
+                for (c = 0; c < 3; c++)
+                    m_stk[r * 3 + c] = unpack_s11(g_stock_tpl[t].mtx[c * 3 + r]);
+            }
+            compose_ccm(m_rel, m_stk, m_out);
+            for (r = 0; r < 3; r++) {
+                for (c = 0; c < 3; c++)
+                    mtx_w[c * 3 + r] = pack_s11(m_out[r * 3 + c]);
+            }
+        } else {
+            for (i = 0; i < 9; i++)
+                mtx_w[i] = g_stock_tpl[t].mtx[i];
         }
-    } else if (g_stock_saved) {
-        build_want_outputs(eff_preset);
-        for (i = 0; i < 6; i++)
-            reg[i] = g_want_regs[i];
-        if (g_lut_saved)
-            write_lut_to_regs(reg, g_want_lut);
-        a7r3_dsb();
-    }
 
-    a7r3_munmap(m, VPH_MAP_BYTES);
+        for (i = 0; i < 9; i++)
+            mtx_dst[i] = mtx_w[i];
+        if (t == 6)
+            g_want_s0_mtx0 = mtx_w[0];
+
+        if (write_lut) {
+            uint8_t *lut_base = tpl_base + k_lcd_lut_off[t];
+            for (ch = 0; ch < 3; ch++) {
+                volatile uint16_t *ch_dst = (volatile uint16_t *)(lut_base + (unsigned)ch * VPH_LUT_CH_STRIDE);
+                if (!want_tone) {
+                    for (i = 0; i < VPH_LUT_NODES; i++)
+                        ch_dst[i] = g_stock_tpl[t].lut[ch][i];
+                } else {
+                    for (i = 0; i < VPH_LUT_NODES; i++) {
+                        uint32_t v0 = (uint32_t)(g_stock_tpl[t].lut[ch][i] & 0x7FFu);
+                        int32_t q, y;
+                        int outv;
+
+                        /* Preserve zero sentinel endpoint on templates leaving node 32 = 0 (e.g. Slot 0). */
+                        if (i == VPH_LUT_NODES - 1 && v0 == 0u) {
+                            ch_dst[i] = 0u;
+                            continue;
+                        }
+                        q = (int32_t)((v0 * 65536u + 1023u) / 2047u);
+                        y = dc_tone_point(q, gamma, ch_gamma[ch], contrast, bright, black, white);
+                        outv = clamp_int((int)((y * 2047 + 32768) >> 16), 0, 2047);
+                        ch_dst[i] = (uint16_t)outv;
+                    }
+                }
+            }
+        }
+        if (t == 6) {
+            if (!want_tone)
+                g_want_s0_lut16 = g_stock_tpl[6].lut[0][16];
+            else
+                g_want_s0_lut16 = *(const volatile uint16_t *)(tpl_base + k_lcd_lut_off[6] + 16u * sizeof(uint16_t));
+        }
+    }
+    a7r3_dsb();
+    g_tpl_dirty = (eff_preset > A7R3_DCAL_PRESET_STOCK) ? 1 : 0;
+    g_lut_modified = want_tone;
+
+    trigger_rtos_commit_locked(fd, ctrl_page, wait_dirty);
+
+    a7r3_munmap(ctrl_page, VPH_PAGE_BYTES);
+    a7r3_munmap(tpl_base, VPH_TPL_MAP_BYTES);
     a7r3_close(fd);
     return 0;
 }
@@ -639,6 +747,24 @@ static const struct dc_glyph *const k_row_glyphs[A7R3_DCAL_PARAM_COUNT] = {
     &DC_GLYPH_GAMMA_R,
     &DC_GLYPH_GAMMA_G,
     &DC_GLYPH_GAMMA_B,
+};
+
+static const enum a7r3_msg_id k_row_msg_ids[A7R3_DCAL_PARAM_COUNT] = {
+    MSG_DCAL_TEMP,
+    MSG_DCAL_TINT,
+    MSG_DCAL_SAT,
+    MSG_DCAL_HUE,
+    MSG_DCAL_RGAIN,
+    MSG_DCAL_GGAIN,
+    MSG_DCAL_BGAIN,
+    MSG_DCAL_GAMMA,
+    MSG_DCAL_CONTRAST,
+    MSG_DCAL_BRIGHT,
+    MSG_DCAL_BLACK,
+    MSG_DCAL_WHITE,
+    MSG_DCAL_RGAMMA,
+    MSG_DCAL_GGAMMA,
+    MSG_DCAL_BGAMMA,
 };
 
 static int str_len_max(const char *s, int limit)
@@ -706,6 +832,7 @@ static void draw_right_ascii(int right_x, int y, const char *s, uint16_t color, 
 static void render_and_present(void)
 {
     int i, px_x, page, nrows;
+    int is_en = (a7r3_i18n_get_lang() == A7R3_LANG_EN);
     const char *badge;
     uint16_t badge_col;
 
@@ -717,7 +844,12 @@ static void render_and_present(void)
                           0, 0, DC_PANEL_W, 30, COL_HDR_BG);
     a7r3_draw_fill_rect_s(g_stage, DC_PANEL_W, DC_PANEL_W, DC_PANEL_H,
                           0, 30, DC_PANEL_W, 1, COL_BORDER);
-    draw_glyph(10, 5, &DC_GLYPH_TITLE, COL_TEXT);
+    if (is_en) {
+        a7r3_l4_draw_s(g_stage, DC_PANEL_W, DC_PANEL_W, DC_PANEL_H,
+                       10, 20, &g_a7r3_l4_title_15b, a7r3_tr(MSG_DCAL_TITLE), COL_TEXT);
+    } else {
+        draw_glyph(10, 5, &DC_GLYPH_TITLE, COL_TEXT);
+    }
 
     if (g_compare_stock) {
         badge = "ORIG";
@@ -793,7 +925,13 @@ static void render_and_present(void)
                                     rx, ry, rw, rh, 1, COL_BORDER);
         }
 
-        draw_glyph(10, ry + 5, k_row_glyphs[param], fg);
+        if (is_en) {
+            a7r3_l4_draw_s(g_stage, DC_PANEL_W, DC_PANEL_W, DC_PANEL_H,
+                           10, ry + 17, &g_a7r3_l4_body_13r,
+                           a7r3_tr(k_row_msg_ids[param]), fg);
+        } else {
+            draw_glyph(10, ry + 5, k_row_glyphs[param], fg);
+        }
         format_param_value(param, val, vbuf);
         draw_right_ascii(DC_PANEL_W - 10, ry + 6, vbuf, fg, 2);
 
@@ -819,7 +957,13 @@ static void render_and_present(void)
     /* Footer hint */
     a7r3_draw_fill_rect_s(g_stage, DC_PANEL_W, DC_PANEL_W, DC_PANEL_H,
                           0, 389, DC_PANEL_W, 1, COL_BORDER);
-    draw_glyph((DC_PANEL_W - (int)DC_GLYPH_HINT.w) >> 1, 396, &DC_GLYPH_HINT, COL_DIM);
+    if (is_en) {
+        a7r3_l4_draw_centered_s(g_stage, DC_PANEL_W, DC_PANEL_W, DC_PANEL_H,
+                                DC_PANEL_W / 2, 402, &g_a7r3_l4_ui_11s,
+                                a7r3_tr(MSG_DCAL_HINT), COL_DIM);
+    } else {
+        draw_glyph((DC_PANEL_W - (int)DC_GLYPH_HINT.w) >> 1, 396, &DC_GLYPH_HINT, COL_DIM);
+    }
 
     /* Outer border & live-view side gold accent edge */
     a7r3_draw_stroke_rect_s(g_stage, DC_PANEL_W, DC_PANEL_W, DC_PANEL_H,
@@ -964,9 +1108,11 @@ static void open_view(void)
     g_req_yield_close = 0;
     g_yield_code = 0u;
     g_view_dirty = 0;
+    g_view_act_ms = a7r3_now_ms();
     g_view_open = 1;
     a7r3_dsb();
 
+    dcal_apo_hold();
     render_and_present();
     a7r3_log_hex("SDK_DCAL_VIEW_OPEN=", (unsigned long)g_preset);
 }
@@ -981,10 +1127,11 @@ static void close_view(int commit)
         g_req_yield_close = 0;
         g_yield_code = 0u;
         a7r3_dsb();
+        dcal_apo_release();
         if (g_compare_stock) {
             dcal_lock_acquire();
             g_compare_stock = 0;
-            (void)apply_current_locked();
+            (void)apply_current_locked(0, 0);
             dcal_lock_release();
         }
         if (save)
@@ -1005,6 +1152,7 @@ static void close_view(int commit)
     g_nav_head = g_nav_tail;
     a7r3_dsb();
 
+    dcal_apo_release();
     a7r3_fb_panel_hide();
 
     dcal_lock_acquire();
@@ -1013,9 +1161,8 @@ static void close_view(int commit)
         g_preset = g_snap_preset;
         for (i = 0; i < A7R3_DCAL_PARAM_COUNT; i++)
             g_params[i] = g_snap_params[i];
-        g_want_preset = -1;
     }
-    (void)apply_current_locked();
+    (void)apply_current_locked(0, 0);
     dcal_lock_release();
 
     if (commit)
@@ -1035,10 +1182,11 @@ static void handle_view_key(unsigned code)
         g_req_yield_close = 0;
         g_yield_code = 0u;
         a7r3_dsb();
+        dcal_apo_release();
         if (g_compare_stock) {
             dcal_lock_acquire();
             g_compare_stock = 0;
-            (void)apply_current_locked();
+            (void)apply_current_locked(0, 0);
             dcal_lock_release();
         }
         if (save)
@@ -1048,6 +1196,10 @@ static void handle_view_key(unsigned code)
 
     if (!g_view_open)
         return;
+
+    g_view_act_ms = a7r3_now_ms();
+    if (!g_upm_held)
+        dcal_apo_hold();
 
     page = clamp_int(g_view_page, 0, A7R3_DCAL_PAGE_COUNT - 1);
     nrows = (int)k_page_count[page];
@@ -1100,7 +1252,7 @@ static void handle_view_key(unsigned code)
     case A7R3_KEY_FN:
         dcal_lock_acquire();
         g_compare_stock = g_compare_stock ? 0 : 1;
-        (void)apply_current_locked();
+        (void)apply_current_locked(0, 0);
         dcal_lock_release();
         g_view_dirty = 1;
         break;
@@ -1131,9 +1283,9 @@ static void handle_view_key(unsigned code)
 int a7r3_display_cal_install(void)
 {
     int fd, i;
-    uint32_t dev;
-    void *m = NULL;
-    volatile uint32_t *reg;
+    uint32_t panel, slot;
+    uint8_t *tpl_base;
+    uint8_t *ctrl_page;
 
     if (g_dcal_installed)
         return g_dcal_ready ? 0 : -1;
@@ -1159,14 +1311,13 @@ int a7r3_display_cal_install(void)
     g_nav_tail = 0u;
     g_rearm_cnt = 0u;
     g_stock_saved = 0;
-    g_lut_saved = 0;
-    g_want_preset = -1;
+    g_want_s0_mtx0 = 0u;
+    g_want_s0_lut16 = 0u;
+    g_tpl_dirty = 0;
+    g_lut_modified = 0;
+    g_commit_pending = 0;
     for (i = 0; i < A7R3_DCAL_PARAM_COUNT; i++)
         g_params[i] = 0;
-    for (i = 0; i < (int)VPH_LUT_WORDS; i++) {
-        g_stock_lut[i] = 0u;
-        g_want_lut[i] = 0u;
-    }
 
     dcal_lock_acquire();
     fd = open_dev_mem();
@@ -1176,42 +1327,53 @@ int a7r3_display_cal_install(void)
         return -1;
     }
 
-    reg = map_vph_regs(fd, &m);
-    if (!reg) {
+    tpl_base = (uint8_t *)a7r3_mmap2(NULL, VPH_TPL_MAP_BYTES,
+                                     A7R3_PROT_READ, VPH_MAP_SHARED,
+                                     fd, VPH_TPL_BASE_PA >> 12);
+    if (!tpl_base) {
         a7r3_close(fd);
         dcal_lock_release();
-        a7r3_log_str("SDK_DCAL_READY=0 (mmap)\n");
+        a7r3_log_str("SDK_DCAL_READY=0 (tpl_mmap)\n");
         return -1;
     }
 
-    if (is_dead_bus(reg)) {
-        a7r3_munmap(m, VPH_MAP_BYTES);
+    ctrl_page = (uint8_t *)a7r3_mmap2(NULL, VPH_PAGE_BYTES,
+                                      A7R3_PROT_READ, VPH_MAP_SHARED,
+                                      fd, VPH_CTRL_PAGE_PA >> 12);
+    if (!ctrl_page) {
+        a7r3_munmap(tpl_base, VPH_TPL_MAP_BYTES);
         a7r3_close(fd);
         dcal_lock_release();
-        a7r3_log_str("SDK_DCAL_READY=0 (deadbus)\n");
+        a7r3_log_str("SDK_DCAL_READY=0 (ctrl_mmap)\n");
         return -1;
     }
 
-    dev = read_disp_dev(fd);
-    g_last_dev = dev;
-    a7r3_log_hex("SDK_DCAL_DEV=", (unsigned long)dev);
-    if (g_dev_mmap_err)
-        a7r3_log_hex("SDK_DCAL_DEV_ERR=", (unsigned long)g_dev_mmap_err);
+    panel = read_panel_type(fd);
+    slot = *(const volatile uint32_t *)(ctrl_page + VPH_SLOT_OFF);
+    g_last_panel = panel;
+    g_last_slot = slot;
+    a7r3_log_hex("SDK_DCAL_PANEL=", (unsigned long)panel);
+    a7r3_log_hex("SDK_DCAL_SLOT=", (unsigned long)slot);
 
-    /* Load previous LCD snapshot (V3 includes gamma LUT, legacy V2 only CCM).
-     * Capture live only when Rear LCD is active; gamma is captured lazily if needed. */
-    if (load_stock_snap_v3()) {
-        log_stock_regs_once();
-    } else {
-        (void)load_stock_snap_v2();
-        if (is_lcd_dev(dev))
-            capture_lcd_stock_locked(reg);
-        else if (g_stock_saved)
-            log_stock_regs_once();
+    /* Load persisted VPH4 36-template Rear LCD baseline, or capture directly from
+     * RTOS RAM (always populated for PANEL=0 regardless of active LCD/EVF state). */
+    if (panel > 1u || slot > 4u || !is_tpl_region_sane(tpl_base)) {
+        a7r3_munmap(ctrl_page, VPH_PAGE_BYTES);
+        a7r3_munmap(tpl_base, VPH_TPL_MAP_BYTES);
+        a7r3_close(fd);
+        dcal_lock_release();
+        a7r3_log_str("SDK_DCAL_READY=0 (tpl_insane)\n");
+        return -1;
     }
+    if (!load_stock_snap_v4()) {
+        capture_lcd_stock_locked(tpl_base);
+    }
+    log_stock_summary_once();
 
-    a7r3_munmap(m, VPH_MAP_BYTES);
+    a7r3_munmap(ctrl_page, VPH_PAGE_BYTES);
+    a7r3_munmap(tpl_base, VPH_TPL_MAP_BYTES);
     a7r3_close(fd);
+    dcal_upm_init();
     g_dcal_ready = 1;
     dcal_lock_release();
 
@@ -1243,19 +1405,23 @@ void a7r3_display_cal_remove(void)
         a7r3_fb_panel_hide();
         a7r3_nanosleep_ms(60u);
     }
+    dcal_upm_shutdown();
 
     dcal_lock_acquire();
     g_compare_stock = 0;
-    if (g_dcal_ready && (g_stock_saved || g_lut_saved)) {
+    if (g_dcal_ready && g_stock_saved && (g_tpl_dirty || g_lut_modified)) {
         g_preset = A7R3_DCAL_PRESET_STOCK;
-        (void)apply_current_locked();
+        (void)apply_current_locked(1, 1);
     }
     g_preset = A7R3_DCAL_PRESET_STOCK;
     for (i = 0; i < A7R3_DCAL_PARAM_COUNT; i++)
         g_params[i] = 0;
-    g_want_preset = -1;
     g_stock_saved = 0;
-    g_lut_saved = 0;
+    g_want_s0_mtx0 = 0u;
+    g_want_s0_lut16 = 0u;
+    g_tpl_dirty = 0;
+    g_lut_modified = 0;
+    g_commit_pending = 0;
     g_dcal_ready = 0;
     g_dcal_installed = 0;
     dcal_lock_release();
@@ -1284,8 +1450,7 @@ void a7r3_display_cal_set_preset(int preset)
     dcal_lock_acquire();
     g_compare_stock = 0;
     g_preset = preset;
-    g_want_preset = -1;
-    rc = apply_current_locked();
+    rc = apply_current_locked(0, 0);
     dcal_lock_release();
 
     if (rc == 0)
@@ -1313,8 +1478,7 @@ void a7r3_display_cal_set_param(int param, int val)
     g_params[param] = val;
     g_compare_stock = 0;
     g_preset = A7R3_DCAL_PRESET_CUSTOM;
-    g_want_preset = -1;
-    rc = apply_current_locked();
+    rc = apply_current_locked(0, 0);
     dcal_lock_release();
 
     if (rc != 0)
@@ -1329,7 +1493,6 @@ void a7r3_display_cal_set_param_noapply(int param, int val)
 
     dcal_lock_acquire();
     g_params[param] = val;
-    g_want_preset = -1;
     dcal_lock_release();
 }
 
@@ -1439,8 +1602,7 @@ void a7r3_display_cal_reset(void)
         g_params[i] = 0;
     g_compare_stock = 0;
     g_preset = A7R3_DCAL_PRESET_STOCK;
-    g_want_preset = -1;
-    (void)apply_current_locked();
+    (void)apply_current_locked(1, 0);
     dcal_lock_release();
 
     a7r3_log_hex("SDK_DCAL_SET=", 0UL);
@@ -1449,70 +1611,62 @@ void a7r3_display_cal_reset(void)
 void a7r3_display_cal_tick(void)
 {
     int fd;
-    uint32_t dev;
-    void *m = NULL;
-    volatile uint32_t *reg;
-    int i;
+    uint32_t panel, slot;
+    uint8_t *ctrl_page;
+    uint8_t *tpl_base;
+    int need_reapply = 0;
 
-    if (!g_dcal_ready || g_preset <= A7R3_DCAL_PRESET_STOCK || g_compare_stock)
+    if (!g_dcal_ready)
+        return;
+    if (!g_commit_pending && (g_preset <= A7R3_DCAL_PRESET_STOCK || g_compare_stock))
         return;
     if (__sync_lock_test_and_set(&g_dcal_lock, 1u) != 0u)
         return;
 
-    if (g_dcal_ready && g_preset > A7R3_DCAL_PRESET_STOCK && !g_compare_stock) {
+    if (g_dcal_ready && (g_commit_pending || (g_preset > A7R3_DCAL_PRESET_STOCK && !g_compare_stock))) {
         fd = open_dev_mem();
         if (fd >= 0) {
-            dev = read_disp_dev(fd);
-            if (dev != g_last_dev) {
-                g_last_dev = dev;
-                a7r3_log_hex("SDK_DCAL_DEV_CHG=", (unsigned long)dev);
+            panel = read_panel_type(fd);
+            if (panel != g_last_panel) {
+                g_last_panel = panel;
+                a7r3_log_hex("SDK_DCAL_PANEL_CHG=", (unsigned long)panel);
             }
-            if (is_lcd_dev(dev)) {
-                reg = map_vph_regs(fd, &m);
-                if (reg) {
-                    if (!is_dead_bus(reg)) {
-                        if (!g_stock_saved || !g_lut_saved) {
-                            capture_lcd_stock_locked(reg);
-                            g_want_preset = -1;
-                        }
-                        if (g_preset != g_want_preset)
-                            build_want_outputs(g_preset);
-                        if (g_stock_saved) {
-                            int mismatch = 0;
-                            for (i = 0; i < 6; i++) {
-                                if (reg[i] != g_want_regs[i]) {
-                                    mismatch = 1;
-                                    break;
-                                }
-                            }
-                            if (!mismatch && (g_want_regs[5] & 1u) != 1u)
-                                mismatch = 1;
-                            if (!mismatch && g_lut_saved) {
-                                int bank, j;
-                                for (bank = 0; bank < 3 && !mismatch; bank++) {
-                                    int wbase = bank * VPH_LUT_BANK_STRIDE;
-                                    for (j = 0; j < VPH_LUT_BANK_WORDS; j++) {
-                                        if (reg[VPH_LUT_REL_WORD + wbase + j] != g_want_lut[wbase + j]) {
-                                            mismatch = 1;
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
-                            if (mismatch) {
-                                for (i = 0; i < 6; i++)
-                                    reg[i] = g_want_regs[i];
-                                if (g_lut_saved)
-                                    write_lut_to_regs(reg, g_want_lut);
-                                a7r3_dsb();
-                                g_rearm_cnt++;
-                            }
-                        }
-                    }
-                    a7r3_munmap(m, VPH_MAP_BYTES);
+
+            ctrl_page = (uint8_t *)a7r3_mmap2(NULL, VPH_PAGE_BYTES,
+                                              A7R3_PROT_READ | A7R3_PROT_WRITE,
+                                              VPH_MAP_SHARED, fd,
+                                              VPH_CTRL_PAGE_PA >> 12);
+            if (ctrl_page) {
+                slot = *(const volatile uint32_t *)(ctrl_page + VPH_SLOT_OFF);
+                if (slot != g_last_slot) {
+                    g_last_slot = slot;
+                    a7r3_log_hex("SDK_DCAL_SLOT_CHG=", (unsigned long)slot);
+                }
+                if (g_commit_pending)
+                    trigger_rtos_commit_locked(fd, ctrl_page, 0);
+                a7r3_munmap(ctrl_page, VPH_PAGE_BYTES);
+            }
+
+            /* Lightweight sentinel check: if RTOS ever reloads .data templates
+             * (e.g. after power-save resume), re-apply all 36 Rear LCD templates. */
+            if (g_preset > A7R3_DCAL_PRESET_STOCK && !g_compare_stock && g_stock_saved) {
+                tpl_base = (uint8_t *)a7r3_mmap2(NULL, VPH_TPL_MAP_BYTES,
+                                                 A7R3_PROT_READ, VPH_MAP_SHARED,
+                                                 fd, VPH_TPL_BASE_PA >> 12);
+                if (tpl_base) {
+                    uint16_t cur_m0 = *(const volatile uint16_t *)(tpl_base + k_lcd_mtx_off[6] + VPH_MTXA_OFF);
+                    uint16_t cur_l16 = *(const volatile uint16_t *)(tpl_base + k_lcd_lut_off[6] + 16u * sizeof(uint16_t));
+                    if (cur_m0 != g_want_s0_mtx0 || cur_l16 != g_want_s0_lut16)
+                        need_reapply = 1;
+                    a7r3_munmap(tpl_base, VPH_TPL_MAP_BYTES);
                 }
             }
             a7r3_close(fd);
+        }
+
+        if (need_reapply) {
+            (void)apply_current_locked(1, 0);
+            g_rearm_cnt++;
         }
     }
 
@@ -1555,10 +1709,11 @@ void a7r3_display_cal_view_tick(void)
         g_req_yield_close = 0;
         g_yield_code = 0u;
         a7r3_dsb();
+        dcal_apo_release();
         if (g_compare_stock) {
             dcal_lock_acquire();
             g_compare_stock = 0;
-            (void)apply_current_locked();
+            (void)apply_current_locked(0, 0);
             dcal_lock_release();
         }
         if (save)
@@ -1568,6 +1723,9 @@ void a7r3_display_cal_view_tick(void)
 
     if (!g_view_open)
         return;
+
+    if (g_upm_held && (unsigned)(now - g_view_act_ms) >= DC_APO_IDLE_MAX_MS)
+        dcal_apo_release();
 
     if (g_req_s1_close) {
         g_req_s1_close = 0;

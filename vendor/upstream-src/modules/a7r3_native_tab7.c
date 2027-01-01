@@ -26,10 +26,14 @@
 #include "a7r3_liro.h"
 #include "a7r3_wb_ext.h"
 #include "a7r3_ptp_raw.h"
+#include "a7r3_af_limit.h"
 #include "a7r3_gyro_log.h"
 #include "a7r3_laea5.h"
 #include "a7r3_pixel_bin.h"
 #include "a7r3_ftp_sync.h"
+#include "a7r3_aed_switcher.h"
+#include "a7r3_fb.h"
+#include "a7r3_aed_boost.h"
 #include "a7r3_vis_trig.h"
 #include "a7r3_version.h"
 #include "a7r3_raw_overrides.h"
@@ -222,6 +226,9 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define PROC_ID_EXT_VER_DATE         0x7f84
 #define PROC_ID_EXT_VER_AUTHOR       0x7f85
 #define PROC_ID_EXT_VER_NOTE         0x7f86
+#define PROC_ID_EXT_VER_LOADER       0x7f96
+#define PROC_ID_EXT_AF_LIMIT         0x7f98
+#define PROC_ID_EXT_AED_MODEL        0x7f97
 #define PROC_ID_EXT_FTP_SYNC         0x7f87
 #define PROC_ID_EXT_FTP_SCAN         0x7f88
 #define PROC_ID_EXT_FTP_SUBMENU      0x7f89
@@ -245,7 +252,8 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define PROC_ID_EXT_GRP_BODY         0x7f7c
 #define PROC_ID_EXT_GRP_CFG          0x7f7d
 #define PROC_ID_EXT_GYRO_LOG         0x7f7f
-#define PROC_ID_EXT_MAX              0x7f95
+#define PROC_ID_EXT_AED_BOOST        0x7f99
+#define PROC_ID_EXT_MAX              0x7f99
 
 /* Custom synthetic string resource IDs */
 #define STR_SYN_BASE              0x7f010000u
@@ -384,8 +392,8 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define STR_SYN_LUTVIEW_S1_G      0x7f0102bbu
 #define STR_SYN_FB_OPEN_T         0x7f0102bcu
 #define STR_SYN_FB_OPEN_G         0x7f0102bdu
-#define STR_SYN_DCAL_OPT_BASE     0x7f0102c0u /* 6 items */
-#define STR_SYN_LUTVIEW_KEY_BASE  0x7f0102d0u /* 7 shared shortcut labels */
+#define STR_SYN_DCAL_OPT_BASE     0x7f0102c0u /* 7 items */
+#define STR_SYN_LUTVIEW_KEY_BASE  0x7f0102d0u /* 7 items */
 #define STR_SYN_LUTVIEW_SIDE_BASE 0x7f0102d8u /* 2 items */
 #define STR_SYN_VID_PRESET_BASE   0x7f010300u /* up to 64 preset title/guide pairs */
 #define STR_SYN_DCAL_SUB_T        0x7f010400u
@@ -501,6 +509,9 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define STR_SYN_VER_DATE_T        0x7f010747u
 #define STR_SYN_VER_AUTHOR_T      0x7f010748u
 #define STR_SYN_VER_NOTE_T        0x7f010749u
+#define STR_SYN_VER_LOADER_T      0x7f01074au
+#define STR_SYN_AFLIM_T           0x7f01074bu
+#define STR_SYN_AFLIM_G           0x7f01074cu
 #define STR_SYN_GYRO_LOG_T        0x7f010710u
 #define STR_SYN_GYRO_LOG_G        0x7f010711u
 #define STR_SYN_FTP_SYNC_T        0x7f010720u
@@ -520,6 +531,13 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define STR_SYN_FTP_MODE_JPG      0x7f01072eu
 #define STR_SYN_FTP_CLEAR_T       0x7f01072fu
 #define STR_SYN_FTP_CLEAR_G       0x7f010730u
+#define STR_SYN_AED_MODEL_T       0x7f010731u
+#define STR_SYN_AED_MODEL_G       0x7f010732u
+#define STR_SYN_AED_M_SCAN        0x7f01080fu
+#define STR_SYN_AED_M_FAC         0x7f010733u
+#define STR_SYN_AED_M_DYN_BASE    0x7f010810u /* 12 dynamic slots: 0x7f010810..0x7f01081b */
+#define STR_SYN_AED_BST_T         0x7f010737u
+#define STR_SYN_AED_BST_G         0x7f010738u
 #define STR_SYN_RAWOV_SUB_T       0x7f010780u
 #define STR_SYN_RAWOV_SUB_G       0x7f010781u
 #define STR_SYN_RAWOV_ALL_T       0x7f010782u
@@ -877,11 +895,15 @@ DECL_EXEC_ITEM   (g_ftp_row_wifi, STR_SYN_FTP_SWIFI_T, STR_SYN_FTP_MENU_G,  PROC
 DECL_EXEC_ITEM   (g_ftp_row_ip,   STR_SYN_FTP_SIP_T,   STR_SYN_FTP_MENU_G,  PROC_ID_EXT_FTP_STAT_IP)
 DECL_EXEC_ITEM   (g_ftp_row_ftp,  STR_SYN_FTP_SFTP_T,  STR_SYN_FTP_MENU_G,  PROC_ID_EXT_FTP_STAT_FTP)
 DECL_TOGGLE_ITEM (g_p4_ftp_mode,  STR_SYN_FTP_MODE_T,  STR_SYN_FTP_MODE_G,  PROC_ID_EXT_FTP_MODE)
+DECL_TOGGLE_ITEM (g_p4_aed_model, STR_SYN_AED_MODEL_T, STR_SYN_AED_MODEL_G, PROC_ID_EXT_AED_MODEL)
+DECL_TOGGLE_ITEM (g_p4_aed_boost, STR_SYN_AED_BST_T,   STR_SYN_AED_BST_G,   PROC_ID_EXT_AED_BOOST)
 DECL_SUBMENU_ITEM(g_p3_ver,       STR_SYN_VER_T,        STR_SYN_VER_G, PROC_ID_EXT_VERSION)
 DECL_EXEC_ITEM   (g_ver_row_ver,  STR_SYN_VER_VER_T,    STR_SYN_VER_G, PROC_ID_EXT_VER_VER)
 DECL_EXEC_ITEM   (g_ver_row_date, STR_SYN_VER_DATE_T,   STR_SYN_VER_G, PROC_ID_EXT_VER_DATE)
 DECL_EXEC_ITEM   (g_ver_row_auth, STR_SYN_VER_AUTHOR_T, STR_SYN_VER_G, PROC_ID_EXT_VER_AUTHOR)
 DECL_EXEC_ITEM   (g_ver_row_note, STR_SYN_VER_NOTE_T,   STR_SYN_VER_G, PROC_ID_EXT_VER_NOTE)
+DECL_EXEC_ITEM   (g_ver_row_ldr,  STR_SYN_VER_LOADER_T, STR_SYN_VER_G, PROC_ID_EXT_VER_LOADER)
+DECL_EXEC_ITEM   (g_p4_af_limit,  STR_SYN_AFLIM_T,      STR_SYN_AFLIM_G, PROC_ID_EXT_AF_LIMIT)
 DECL_TOGGLE_ITEM(g_p4_cfg_auto, STR_SYN_CFG_AUTO_T, STR_SYN_CFG_AUTO_G, PROC_ID_EXT_CFG_AUTOSAVE)
 DECL_EXEC_ITEM  (g_p4_cfg_save, STR_SYN_CFG_SAVE_T, STR_SYN_CFG_SAVE_G, PROC_ID_EXT_CFG_SAVE)
 DECL_TOGGLE_ITEM(g_p4_ui_lang, STR_SYN_LANG_TITLE, STR_SYN_LANG_GUIDE, PROC_ID_EXT_UI_LANG)
@@ -1015,11 +1037,27 @@ DECL_OPT_REC(g_opt_on_laea5,    SONY_STR_ON,  STR_SYN_LAEA5_G,      SONY_ICON_ON
 DECL_OPT_REC(g_opt_off_laea5,   SONY_STR_OFF, STR_SYN_LAEA5_G,      SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_on_pbin,     SONY_STR_ON,  STR_SYN_PBIN_G,       SONY_ICON_ON,  SONY_STAT_ON,  0u)
 DECL_OPT_REC(g_opt_off_pbin,    SONY_STR_OFF, STR_SYN_PBIN_G,       SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_aed_boost,  SONY_STR_ON,  STR_SYN_AED_BST_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_aed_boost, SONY_STR_OFF, STR_SYN_AED_BST_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_on_ftp,      SONY_STR_ON,  STR_SYN_FTP_SYNC_G,   SONY_ICON_ON,  SONY_STAT_ON,  0u)
 DECL_OPT_REC(g_opt_off_ftp,     SONY_STR_OFF, STR_SYN_FTP_SYNC_G,   SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_ftp_m_raw,   STR_SYN_FTP_MODE_RAW, STR_SYN_FTP_MODE_G, 0u, 0u, 0u)
 DECL_OPT_REC(g_opt_ftp_m_rj,    STR_SYN_FTP_MODE_RJ,  STR_SYN_FTP_MODE_G, 0u, 0u, 1u)
 DECL_OPT_REC(g_opt_ftp_m_jpg,   STR_SYN_FTP_MODE_JPG, STR_SYN_FTP_MODE_G, 0u, 0u, 2u)
+DECL_OPT_REC(g_opt_aed_m_scan,  STR_SYN_AED_M_SCAN,          STR_SYN_AED_MODEL_G, 0u, 0u, 0u)
+DECL_OPT_REC(g_opt_aed_m_fac,   STR_SYN_AED_M_FAC,           STR_SYN_AED_MODEL_G, 0u, 0u, 1u)
+DECL_OPT_REC(g_opt_aed_m_d0,    STR_SYN_AED_M_DYN_BASE + 0u, STR_SYN_AED_MODEL_G, 0u, 0u, 2u)
+DECL_OPT_REC(g_opt_aed_m_d1,    STR_SYN_AED_M_DYN_BASE + 1u, STR_SYN_AED_MODEL_G, 0u, 0u, 3u)
+DECL_OPT_REC(g_opt_aed_m_d2,    STR_SYN_AED_M_DYN_BASE + 2u, STR_SYN_AED_MODEL_G, 0u, 0u, 4u)
+DECL_OPT_REC(g_opt_aed_m_d3,    STR_SYN_AED_M_DYN_BASE + 3u, STR_SYN_AED_MODEL_G, 0u, 0u, 5u)
+DECL_OPT_REC(g_opt_aed_m_d4,    STR_SYN_AED_M_DYN_BASE + 4u, STR_SYN_AED_MODEL_G, 0u, 0u, 6u)
+DECL_OPT_REC(g_opt_aed_m_d5,    STR_SYN_AED_M_DYN_BASE + 5u, STR_SYN_AED_MODEL_G, 0u, 0u, 7u)
+DECL_OPT_REC(g_opt_aed_m_d6,    STR_SYN_AED_M_DYN_BASE + 6u, STR_SYN_AED_MODEL_G, 0u, 0u, 8u)
+DECL_OPT_REC(g_opt_aed_m_d7,    STR_SYN_AED_M_DYN_BASE + 7u, STR_SYN_AED_MODEL_G, 0u, 0u, 9u)
+DECL_OPT_REC(g_opt_aed_m_d8,    STR_SYN_AED_M_DYN_BASE + 8u, STR_SYN_AED_MODEL_G, 0u, 0u, 10u)
+DECL_OPT_REC(g_opt_aed_m_d9,    STR_SYN_AED_M_DYN_BASE + 9u, STR_SYN_AED_MODEL_G, 0u, 0u, 11u)
+DECL_OPT_REC(g_opt_aed_m_d10,   STR_SYN_AED_M_DYN_BASE + 10u, STR_SYN_AED_MODEL_G, 0u, 0u, 12u)
+DECL_OPT_REC(g_opt_aed_m_d11,   STR_SYN_AED_M_DYN_BASE + 11u, STR_SYN_AED_MODEL_G, 0u, 0u, 13u)
 DECL_OPT_REC(g_opt_on_rawov_all,  SONY_STR_ON,  STR_SYN_RAWOV_ALL_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
 DECL_OPT_REC(g_opt_off_rawov_all, SONY_STR_OFF, STR_SYN_RAWOV_ALL_G, SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_on_rawov_pga,  SONY_STR_ON,  STR_SYN_RAWOV_PGA_G, SONY_ICON_ON,  SONY_STAT_ON,  0u)
@@ -1246,7 +1284,7 @@ static struct cmn_setting_props g_ev_hold_opt_props[A7R3_EV_HOLD_COUNT];
 static struct cmn_setting_node g_ev_hold_opt_nodes[A7R3_EV_HOLD_COUNT];
 static void *g_ev_hold_opt_ptrs[A7R3_EV_HOLD_COUNT];
 
-static struct cmn_setting_node g_opt_nodes_onoff[60];
+static struct cmn_setting_node g_opt_nodes_onoff[62];
 static void *g_ev_opt_ptrs[2]         = { &g_opt_nodes_onoff[0],  &g_opt_nodes_onoff[1] };
 static void *g_dh_opt_ptrs[2]         = { &g_opt_nodes_onoff[2],  &g_opt_nodes_onoff[3] };
 static void *g_tch_opt_ptrs[2]        = { &g_opt_nodes_onoff[4],  &g_opt_nodes_onoff[5] };
@@ -1269,6 +1307,7 @@ static void *g_rawov_opt_ptrs[6][2] = {
     { &g_opt_nodes_onoff[56], &g_opt_nodes_onoff[57] },
     { &g_opt_nodes_onoff[58], &g_opt_nodes_onoff[59] },
 };
+static void *g_aed_boost_opt_ptrs[2]  = { &g_opt_nodes_onoff[60], &g_opt_nodes_onoff[61] };
 static void *g_vid_en_opt_ptrs[2]     = { &g_opt_nodes_onoff[14], &g_opt_nodes_onoff[15] };
 static void *g_perf_opt_ptrs[2]       = { &g_opt_nodes_onoff[16], &g_opt_nodes_onoff[17] };
 static void *g_lutview_s1_opt_ptrs[2] = { &g_opt_nodes_onoff[18], &g_opt_nodes_onoff[19] };
@@ -1339,8 +1378,19 @@ static void *g_p3_ptrs[6] = {
     &g_p3_nodes[0], &g_p3_nodes[1], &g_p3_nodes[2],
     &g_p3_nodes[3], &g_p3_nodes[4], &g_p3_nodes[5]
 };
-static struct cmn_setting_node g_p4_nodes[4];
-static void *g_p4_ptrs[4] = { &g_p4_nodes[0], &g_p4_nodes[1], &g_p4_nodes[2], &g_p4_nodes[3] };
+static struct cmn_setting_node g_p4_nodes[6];
+static void *g_p4_ptrs[6] = {
+    &g_p4_nodes[0], &g_p4_nodes[1], &g_p4_nodes[2], &g_p4_nodes[3], &g_p4_nodes[4], &g_p4_nodes[5]
+};
+
+static struct cmn_setting_node g_opt_nodes_aed_model[1 + A7R3_AED_SLOT_COUNT];
+static void *g_aed_model_ptrs[1 + A7R3_AED_SLOT_COUNT] = {
+    &g_opt_nodes_aed_model[0],  &g_opt_nodes_aed_model[1],  &g_opt_nodes_aed_model[2],
+    &g_opt_nodes_aed_model[3],  &g_opt_nodes_aed_model[4],  &g_opt_nodes_aed_model[5],
+    &g_opt_nodes_aed_model[6],  &g_opt_nodes_aed_model[7],  &g_opt_nodes_aed_model[8],
+    &g_opt_nodes_aed_model[9],  &g_opt_nodes_aed_model[10], &g_opt_nodes_aed_model[11],
+    &g_opt_nodes_aed_model[12], &g_opt_nodes_aed_model[13]
+};
 
 static struct cmn_setting_node g_opt_nodes_ftp_mode[3];
 static void *g_ftp_mode_ptrs[3] = {
@@ -1364,14 +1414,14 @@ static void *g_grp_disp_ptrs[5] = {
 static struct cmn_setting_node g_grp_disp_page;
 static void *g_grp_disp_page_ptrs[1] = { &g_grp_disp_page };
 
-/* Group 2: 拍摄功能增强 (2 pages: 6 + 1 items — max 6 items/page) */
-static struct cmn_setting_node g_grp_shoot_nodes[7];
+/* Group 2: 拍摄功能增强 (2 pages: 6 + 2 items — max 6 items/page) */
+static struct cmn_setting_node g_grp_shoot_nodes[8];
 static void *g_grp_shoot_p1_ptrs[6] = {
     &g_grp_shoot_nodes[0], &g_grp_shoot_nodes[1], &g_grp_shoot_nodes[2],
     &g_grp_shoot_nodes[3], &g_grp_shoot_nodes[4], &g_grp_shoot_nodes[5]
 };
-static void *g_grp_shoot_p2_ptrs[1] = {
-    &g_grp_shoot_nodes[6]
+static void *g_grp_shoot_p2_ptrs[2] = {
+    &g_grp_shoot_nodes[6], &g_grp_shoot_nodes[7]
 };
 static struct cmn_setting_node g_grp_shoot_pages[2];
 static void *g_grp_shoot_page_ptrs[2] = { &g_grp_shoot_pages[0], &g_grp_shoot_pages[1] };
@@ -1391,10 +1441,11 @@ static struct cmn_setting_node g_grp_cfg_page;
 static void *g_grp_cfg_page_ptrs[1] = { &g_grp_cfg_page };
 
 /* Sub-menu: 版本信息 (native Sony style read-only info card) */
-static struct cmn_setting_node g_sub_ver_nodes[4];
-static void *g_sub_ver_ptrs[4] = {
+static struct cmn_setting_node g_sub_ver_nodes[5];
+static void *g_sub_ver_ptrs[5] = {
     &g_sub_ver_nodes[0], &g_sub_ver_nodes[1],
-    &g_sub_ver_nodes[2], &g_sub_ver_nodes[3]
+    &g_sub_ver_nodes[2], &g_sub_ver_nodes[3],
+    &g_sub_ver_nodes[4]
 };
 static struct cmn_setting_node g_sub_ver_page;
 static void *g_sub_ver_page_ptrs[1] = { &g_sub_ver_page };
@@ -1723,7 +1774,7 @@ static void init_seq_opt_table(unsigned node_vptr,
 static void build_native_tree_nodes(unsigned node_vptr)
 {
     unsigned i;
-    static const struct cmn_setting_props *const onoff_props[60] = {
+    static const struct cmn_setting_props *const onoff_props[62] = {
         &g_opt_on_ev_props,        &g_opt_off_ev_props,
         &g_opt_on_dh_props,        &g_opt_off_dh_props,
         &g_opt_on_tch_props,       &g_opt_off_tch_props,
@@ -1754,9 +1805,10 @@ static void build_native_tree_nodes(unsigned node_vptr)
         &g_opt_on_rawov_shd_props, &g_opt_off_rawov_shd_props,
         &g_opt_on_rawov_lga_props, &g_opt_off_rawov_lga_props,
         &g_opt_on_rawov_mxcm_props, &g_opt_off_rawov_mxcm_props,
+        &g_opt_on_aed_boost_props, &g_opt_off_aed_boost_props,
     };
 
-    for (i = 0u; i < 60u; i++)
+    for (i = 0u; i < 62u; i++)
         zero_node(&g_opt_nodes_onoff[i], node_vptr, NULL, 0, onoff_props[i]);
 
     zero_node(&g_fb_dir_nodes[0], node_vptr, NULL, 0, &g_opt_fb_dir_far_props);
@@ -1965,7 +2017,7 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_grp_disp_nodes[4], node_vptr, g_lvwave_mode_ptrs,  A7R3_LV_WAVE_MODE_COUNT, &g_p4_lvwave_props);
     zero_node(&g_grp_disp_page,     node_vptr, g_grp_disp_ptrs,     5,                       &g_subpage_props);
 
-    /* Group 2: 拍摄功能增强 (2 pages: 6 + 1 items) */
+    /* Group 2: 拍摄功能增强 (2 pages: 6 + 2 items) */
     zero_node(&g_grp_shoot_nodes[0], node_vptr, g_aspect43_opt_ptrs, 2,                      &g_p4_aspect43_props);
     zero_node(&g_grp_shoot_nodes[1], node_vptr, g_bulb14_opt_ptrs,   2,                      &g_p4_bulb14_props);
     zero_node(&g_grp_shoot_nodes[2], node_vptr, g_lexp_opt_ptrs,     A7R3_LEXP_PRESET_COUNT, &g_p4_lexp_props);
@@ -1974,7 +2026,8 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_grp_shoot_nodes[5], node_vptr, g_laea5_opt_ptrs,    2,                      &g_p4_laea5_props);
     zero_node(&g_grp_shoot_pages[0], node_vptr, g_grp_shoot_p1_ptrs, 6,                      &g_subpage_props);
     zero_node(&g_grp_shoot_nodes[6], node_vptr, g_pbin_opt_ptrs,     2,                      &g_p4_pbin_props);
-    zero_node(&g_grp_shoot_pages[1], node_vptr, g_grp_shoot_p2_ptrs, 1,                      &g_subpage_props);
+    zero_node(&g_grp_shoot_nodes[7], node_vptr, g_aed_boost_opt_ptrs, 2,                     &g_p4_aed_boost_props);
+    zero_node(&g_grp_shoot_pages[1], node_vptr, g_grp_shoot_p2_ptrs, 2,                      &g_subpage_props);
 
     /* Group 3: 设定保存与重置 (1 page, 3 items) */
     zero_node(&g_grp_cfg_nodes[0], node_vptr, g_cfg_auto_opt_ptrs, 2, &g_p4_cfg_auto_props);
@@ -2013,7 +2066,8 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_sub_ver_nodes[1], node_vptr, NULL, 0, &g_ver_row_date_props);
     zero_node(&g_sub_ver_nodes[2], node_vptr, NULL, 0, &g_ver_row_auth_props);
     zero_node(&g_sub_ver_nodes[3], node_vptr, NULL, 0, &g_ver_row_note_props);
-    zero_node(&g_sub_ver_page,     node_vptr, g_sub_ver_ptrs, 4, &g_subpage_props);
+    zero_node(&g_sub_ver_nodes[4], node_vptr, NULL, 0, &g_ver_row_ldr_props);
+    zero_node(&g_sub_ver_page,     node_vptr, g_sub_ver_ptrs, 5, &g_subpage_props);
 
     zero_node(&g_p3_nodes[4], node_vptr, g_ptp_raw_opt_ptrs,   2, &g_p4_ptp_raw_props);
     zero_node(&g_p3_nodes[5], node_vptr, g_lang_opt_ptrs,      2, &g_p4_ui_lang_props);
@@ -2038,10 +2092,28 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_sub_ftp_pages[0], node_vptr, g_sub_ftp_p1_ptrs, 6, &g_subpage_props);
     zero_node(&g_sub_ftp_pages[1], node_vptr, g_sub_ftp_p2_ptrs, 1, &g_subpage_props);
 
-    zero_node(&g_p4_nodes[0], node_vptr, g_sub_ftp_page_ptrs,   2, &g_p4_ftp_menu_props);
-    zero_node(&g_p4_nodes[1], node_vptr, g_sub_vtrig_page_ptrs, 1, &g_sub_vtrig_root_props);
-    zero_node(&g_p4_nodes[2], node_vptr, g_sub_rawov_page_ptrs, 1, &g_sub_rawov_root_props);
-    zero_node(&g_p4_nodes[3], node_vptr, g_sub_ver_page_ptrs,   1, &g_p3_ver_props);
+    {
+        static const struct cmn_setting_props *const aed_dyn_props[A7R3_AED_MAX_MODELS] = {
+            &g_opt_aed_m_d0_props, &g_opt_aed_m_d1_props, &g_opt_aed_m_d2_props,
+            &g_opt_aed_m_d3_props, &g_opt_aed_m_d4_props, &g_opt_aed_m_d5_props,
+            &g_opt_aed_m_d6_props, &g_opt_aed_m_d7_props, &g_opt_aed_m_d8_props,
+            &g_opt_aed_m_d9_props, &g_opt_aed_m_d10_props, &g_opt_aed_m_d11_props
+        };
+        int aed_n = a7r3_aed_switcher_get_count();
+        int ai;
+        if (aed_n < 0) aed_n = 0;
+        if (aed_n > A7R3_AED_MAX_MODELS) aed_n = A7R3_AED_MAX_MODELS;
+        zero_node(&g_opt_nodes_aed_model[0], node_vptr, NULL, 0, &g_opt_aed_m_scan_props);
+        zero_node(&g_opt_nodes_aed_model[1], node_vptr, NULL, 0, &g_opt_aed_m_fac_props);
+        for (ai = 0; ai < A7R3_AED_MAX_MODELS; ai++)
+            zero_node(&g_opt_nodes_aed_model[2 + ai], node_vptr, NULL, 0, aed_dyn_props[ai]);
+        zero_node(&g_p4_nodes[0], node_vptr, g_sub_ftp_page_ptrs,   2, &g_p4_ftp_menu_props);
+        zero_node(&g_p4_nodes[1], node_vptr, g_sub_vtrig_page_ptrs, 1, &g_sub_vtrig_root_props);
+        zero_node(&g_p4_nodes[2], node_vptr, g_sub_rawov_page_ptrs, 1, &g_sub_rawov_root_props);
+        zero_node(&g_p4_nodes[3], node_vptr, g_aed_model_ptrs, (unsigned)(2 + aed_n), &g_p4_aed_model_props);
+        zero_node(&g_p4_nodes[4], node_vptr, NULL,                  0, &g_p4_af_limit_props);
+        zero_node(&g_p4_nodes[5], node_vptr, g_sub_ver_page_ptrs,   1, &g_p3_ver_props);
+    }
 
     zero_node(&g_sub_dexp_nodes[0], node_vptr, g_dexp_en_ptrs,    2,                     &g_dexp_en_props);
     zero_node(&g_sub_dexp_nodes[1], node_vptr, g_dexp_blend_ptrs, A7R3_DEXP_BLEND_COUNT, &g_dexp_blend_props);
@@ -2207,7 +2279,7 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_page_nodes[0], node_vptr, g_p1_ptrs, 6, &g_page1_props);
     zero_node(&g_page_nodes[1], node_vptr, g_p2_ptrs, 6, &g_page2_props);
     zero_node(&g_page_nodes[2], node_vptr, g_p3_ptrs, 6, &g_page3_props);
-    zero_node(&g_page_nodes[3], node_vptr, g_p4_ptrs, 4, &g_page4_props);
+    zero_node(&g_page_nodes[3], node_vptr, g_p4_ptrs, 6, &g_page4_props);
 
     zero_node(&g_tab7_node, node_vptr, g_tab7_page_ptrs, 4, &g_tab7_props);
 }
@@ -2274,7 +2346,7 @@ static const char *rawov_guide(const char *text)
         return A7R3_TR("未加载 a7r3_fl4.ko 内核模块，当前不可用", "Not available: a7r3_fl4.ko is not loaded");
     if (!a7r3_raw_overrides_is_ready())
         return A7R3_TR("固件或内存校验未通过，当前不可用；可用「恢复全部默认设置」恢复原厂处理",
-                       "Not available: a safety check failed. Reset All Defaults restores stock");
+                       "Safety check failed. Reset All Defaults restores stock");
     if (a7r3_raw_overrides_was_refused())
         return A7R3_TR("上次切换未通过安全检查，请以当前显示的开关状态为准",
                        "The last change was refused. The settings shown are the real ones");
@@ -2363,7 +2435,7 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
         { NULL, (uint16_t)MSG_T7_046 },
         { NULL, (uint16_t)MSG_T7_047 },
         { NULL, (uint16_t)MSG_T7_048 },
-        { "天文红屏", 0u }
+        { "天文红屏", (uint16_t)A7R3_MSG_COUNT }
     };
     static const char *const dcal_lvl_labels[A7R3_DCAL_SLIDER_STEPS] = {
         "-30", "-27", "-24", "-21", "-18", "-15", "-12", "-9", "-6", "-3",
@@ -2477,11 +2549,20 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
     static const char *const vtrig_mode_labels[A7R3_VTRIG_MODE_COUNT] = {
         "关", "雷电 / 烟花", "运动物体 (beta)"
     };
+    static const char *const vtrig_mode_labels_en[A7R3_VTRIG_MODE_COUNT] = {
+        "Off", "Lightning / Fireworks", "Motion (beta)"
+    };
     static const char *const vtrig_sens_labels[A7R3_VTRIG_SENS_COUNT] = {
         "低敏 (抗误触)", "中敏 (推荐)", "高敏 (微弱变化)"
     };
+    static const char *const vtrig_sens_labels_en[A7R3_VTRIG_SENS_COUNT] = {
+        "Low (Anti-false)", "Medium (Rec.)", "High (Subtle)"
+    };
     static const char *const vtrig_zone_labels[A7R3_VTRIG_ZONE_COUNT] = {
         "全屏检测", "中心 50% (抗边缘误触)"
+    };
+    static const char *const vtrig_zone_labels_en[A7R3_VTRIG_ZONE_COUNT] = {
+        "Full Frame", "Center 50% (Edge-safe)"
     };
 
     if (res_id >= STR_SYN_SFX_ITEM_BASE &&
@@ -2529,8 +2610,11 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
         res_id < STR_SYN_VID_CODEC_BASE + (unsigned)A7R3_VID_CODEC_OPT_COUNT)
         return a7r3_i18n_text_ref_get(&vid_codec_labels[res_id - STR_SYN_VID_CODEC_BASE]);
     if (res_id >= STR_SYN_DCAL_OPT_BASE &&
-        res_id < STR_SYN_DCAL_OPT_BASE + (unsigned)A7R3_DCAL_PRESET_COUNT)
+        res_id < STR_SYN_DCAL_OPT_BASE + (unsigned)A7R3_DCAL_PRESET_COUNT) {
+        if (res_id == STR_SYN_DCAL_OPT_BASE + (unsigned)A7R3_DCAL_PRESET_RED)
+            return A7R3_TR("天文红屏", "Astro Red");
         return a7r3_i18n_text_ref_get(&dcal_opt_labels[res_id - STR_SYN_DCAL_OPT_BASE]);
+    }
     if (res_id >= STR_SYN_DCAL_LVL_BASE &&
         res_id < STR_SYN_DCAL_LVL_BASE + (unsigned)A7R3_DCAL_SLIDER_STEPS)
         return dcal_lvl_labels[res_id - STR_SYN_DCAL_LVL_BASE];
@@ -2645,14 +2729,23 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
     if (res_id >= STR_SYN_LANG_OPT_BASE && res_id < STR_SYN_LANG_OPT_BASE + 2u)
         return a7r3_tr((res_id == STR_SYN_LANG_OPT_BASE) ? MSG_LANG_OPT_ZH : MSG_LANG_OPT_EN);
     if (res_id >= STR_SYN_VTRIG_MODE_BASE &&
-        res_id < STR_SYN_VTRIG_MODE_BASE + (unsigned)A7R3_VTRIG_MODE_COUNT)
-        return vtrig_mode_labels[res_id - STR_SYN_VTRIG_MODE_BASE];
+        res_id < STR_SYN_VTRIG_MODE_BASE + (unsigned)A7R3_VTRIG_MODE_COUNT) {
+        unsigned idx = res_id - STR_SYN_VTRIG_MODE_BASE;
+        return (a7r3_i18n_get_lang() == A7R3_LANG_EN)
+            ? vtrig_mode_labels_en[idx] : vtrig_mode_labels[idx];
+    }
     if (res_id >= STR_SYN_VTRIG_SENS_BASE &&
-        res_id < STR_SYN_VTRIG_SENS_BASE + (unsigned)A7R3_VTRIG_SENS_COUNT)
-        return vtrig_sens_labels[res_id - STR_SYN_VTRIG_SENS_BASE];
+        res_id < STR_SYN_VTRIG_SENS_BASE + (unsigned)A7R3_VTRIG_SENS_COUNT) {
+        unsigned idx = res_id - STR_SYN_VTRIG_SENS_BASE;
+        return (a7r3_i18n_get_lang() == A7R3_LANG_EN)
+            ? vtrig_sens_labels_en[idx] : vtrig_sens_labels[idx];
+    }
     if (res_id >= STR_SYN_VTRIG_ZONE_BASE &&
-        res_id < STR_SYN_VTRIG_ZONE_BASE + (unsigned)A7R3_VTRIG_ZONE_COUNT)
-        return vtrig_zone_labels[res_id - STR_SYN_VTRIG_ZONE_BASE];
+        res_id < STR_SYN_VTRIG_ZONE_BASE + (unsigned)A7R3_VTRIG_ZONE_COUNT) {
+        unsigned idx = res_id - STR_SYN_VTRIG_ZONE_BASE;
+        return (a7r3_i18n_get_lang() == A7R3_LANG_EN)
+            ? vtrig_zone_labels_en[idx] : vtrig_zone_labels[idx];
+    }
 
     switch (res_id) {
     case STR_SYN_LANG_TITLE: return a7r3_tr(MSG_LANG_TITLE);
@@ -2855,6 +2948,82 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
     case STR_SYN_VER_DATE_T:   return A7R3_TR("编译：" __DATE__ " " __TIME__, "Build: " __DATE__ " " __TIME__);
     case STR_SYN_VER_AUTHOR_T: return A7R3_TR("作者：" A7R3_EXT_AUTHOR, "Author: " A7R3_EXT_AUTHOR);
     case STR_SYN_VER_NOTE_T:   return A7R3_TR("说明：纯内存加载 · 断电即还原", "Pure RAM only · Lost on reboot");
+    case STR_SYN_AFLIM_T:       return A7R3_TR("对焦区域限制", "Focus Area Limit");
+    case STR_SYN_AFLIM_G:       return A7R3_TR("两列勾选页面（纯内存）", "Two-column checkbox page (RAM)");
+    case STR_SYN_VER_LOADER_T: {
+        static int s_state = -1; /* -1=uninit, 0=not installed, 1=tag in s_ver, 2=unknown */
+        static char s_ver[20];
+        static char s_out[64];
+        if (s_state < 0) {
+            int fd = a7r3_open("/etc/A7R3PRE.SO", A7R3_O_RDONLY, 0);
+            if (fd < 0) {
+                s_state = 0;
+            } else {
+                static const char key[] = "SDK_LDR_VER=";
+                unsigned char win[512];
+                unsigned carry = 0u;
+                unsigned long total = 0ul;
+                int found = 0;
+                for (;;) {
+                    long n = a7r3_read(fd, win + carry, sizeof(win) - carry);
+                    if (n <= 0)
+                        break;
+                    total += (unsigned long)n;
+                    unsigned len = carry + (unsigned)n;
+                    if (!found && len >= 12u) {
+                        for (unsigned i = 0u; i + 12u < len; i++) {
+                            int match = 1;
+                            for (unsigned k = 0u; k < 12u; k++) {
+                                if (win[i + k] != (unsigned char)key[k]) { match = 0; break; }
+                            }
+                            if (match) {
+                                unsigned o = 0u;
+                                unsigned j = i + 12u;
+                                while (j < len && o + 1u < sizeof(s_ver)) {
+                                    unsigned char c = win[j++];
+                                    if (c == '\n' || c == '\r' || c == '\0' || c < 0x20u || c > 0x7eu)
+                                        break;
+                                    s_ver[o++] = (char)c;
+                                }
+                                if (o > 0u) {
+                                    s_ver[o] = '\0';
+                                    found = 1;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    carry = (len > 32u) ? 32u : len;
+                    for (unsigned i = 0u; i < carry; i++)
+                        win[i] = win[len - carry + i];
+                }
+                a7r3_close(fd);
+                if (found) {
+                    s_state = 1;
+                } else if (total == 13776ul) {
+                    s_ver[0] = 'v'; s_ver[1] = '1'; s_ver[2] = '.'; s_ver[3] = '0'; s_ver[4] = '\0';
+                    s_state = 1;
+                } else if (total == 13956ul) {
+                    s_ver[0] = 'v'; s_ver[1] = '1'; s_ver[2] = '.'; s_ver[3] = '1'; s_ver[4] = '\0';
+                    s_state = 1;
+                } else {
+                    s_state = 2;
+                }
+            }
+        }
+        if (s_state == 0)
+            return A7R3_TR("固化注入器：未安装", "Loader: Not installed");
+        if (s_state == 2)
+            return A7R3_TR("固化注入器：未知版本", "Loader: Unknown");
+        {
+            const char *p = A7R3_TR("固化注入器：", "Loader: ");
+            unsigned o = 0u;
+            while (*p && o + 1u < sizeof(s_out)) s_out[o++] = *p++;
+            for (unsigned i = 0u; s_ver[i] && o + 1u < sizeof(s_out); i++) s_out[o++] = s_ver[i];
+            s_out[o] = '\0';
+            return s_out;
+        }
+    }
     case STR_SYN_FTP_MENU_T:   return A7R3_TR("后台FTP与Wi-Fi", "BG FTP & Wi-Fi");
     case STR_SYN_FTP_MENU_G:   return A7R3_TR("查看Wi-Fi/IP/FTP状态并控制上传队列", "Wi-Fi/IP/FTP status, format filter & queue");
     case STR_SYN_FTP_SYNC_T:   return A7R3_TR("后台FTP上传", "BG FTP Upload");
@@ -2893,6 +3062,28 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
     case STR_SYN_FTP_MODE_RAW: return A7R3_TR("仅RAW", "RAW Only");
     case STR_SYN_FTP_MODE_RJ:  return "RAW+JPEG";
     case STR_SYN_FTP_MODE_JPG: return A7R3_TR("仅JPEG", "JPEG Only");
+    case STR_SYN_AED_MODEL_T:  return A7R3_TR("AED模型(RAM)", "AED Model(RAM)");
+    case STR_SYN_AED_MODEL_G:  return A7R3_TR("纯RAM切换sa_aed.bin，重启恢复原厂", "Pure-RAM sa_aed.bin swap; reboot resets");
+    case STR_SYN_AED_M_SCAN:   return A7R3_TR("扫描 SD 卡模型", "Scan SD Models");
+    case STR_SYN_AED_M_FAC:    return A7R3_TR("原厂(人/猫狗)", "Factory(Human/Pet)");
+    case STR_SYN_AED_M_DYN_BASE + 0u:
+    case STR_SYN_AED_M_DYN_BASE + 1u:
+    case STR_SYN_AED_M_DYN_BASE + 2u:
+    case STR_SYN_AED_M_DYN_BASE + 3u:
+    case STR_SYN_AED_M_DYN_BASE + 4u:
+    case STR_SYN_AED_M_DYN_BASE + 5u:
+    case STR_SYN_AED_M_DYN_BASE + 6u:
+    case STR_SYN_AED_M_DYN_BASE + 7u:
+    case STR_SYN_AED_M_DYN_BASE + 8u:
+    case STR_SYN_AED_M_DYN_BASE + 9u:
+    case STR_SYN_AED_M_DYN_BASE + 10u:
+    case STR_SYN_AED_M_DYN_BASE + 11u:
+        return a7r3_aed_switcher_get_label((int)(res_id - STR_SYN_AED_M_DYN_BASE) + 1);
+    case STR_SYN_AED_BST_T:    return A7R3_TR("动物眼连拍增强", "Animal Eye Boost");
+    case STR_SYN_AED_BST_G:
+        return a7r3_aed_boost_is_ready()
+            ? A7R3_TR("60Hz双尺度+滞回+2帧亮框，连拍不掉框", "60Hz 2-ROI + hysteresis + 2-frame lock (Pure RAM)")
+            : A7R3_TR("动物眼连拍增强模块未初始化", "Animal Eye Boost module unavailable");
     case STR_SYN_RAWOV_SUB_T: return A7R3_TR("RAW 处理旁路", "RAW correction bypass");
     case STR_SYN_RAWOV_SUB_G:
         return rawov_guide(A7R3_TR("进入二级菜单逐项跳过机内 RAW 处理（天文摄影用，纯内存，默认关，关机恢复）",
@@ -3194,7 +3385,7 @@ static int tab7_popup_open_hook(void *popup, void *open_info, void *node)
 __attribute__((noinline))
 static void tab7_text_setstr_hook(void *sprite, unsigned res_id)
 {
-    if (res_id >= STR_SYN_BASE && res_id <= 0x7f0107ffu && g_real_text_setstr_cstr) {
+    if (res_id >= STR_SYN_BASE && res_id <= 0x7f0108ffu && g_real_text_setstr_cstr) {
         const char *utf8 = lookup_synthetic_utf8(res_id);
         if (utf8) {
             g_text_hits++;
@@ -3600,6 +3791,12 @@ static int mgr_get_value_hook(void *mgr, int proc_id, int *out_val)
         case PROC_ID_EXT_FTP_MODE:
             *out_val = a7r3_ftp_sync_get_mode();
             return 1;
+        case PROC_ID_EXT_AED_MODEL:
+            *out_val = a7r3_aed_switcher_get_slot() + 1; /* 0 = Scan SD, 1 = Factory, 2.. = models */
+            return 1;
+        case PROC_ID_EXT_AED_BOOST:
+            *out_val = a7r3_aed_boost_get_enabled() ? 0 : 1;
+            return 1;
         case PROC_ID_EXT_RAWOV_ALL:
         case PROC_ID_EXT_RAWOV_PGA:
         case PROC_ID_EXT_RAWOV_LIM28:
@@ -3971,6 +4168,25 @@ static int mgr_set_value_hook(void *mgr, int proc_id, int val)
         case PROC_ID_EXT_FTP_MODE:
             a7r3_ftp_sync_set_mode(val);
             break;
+        case PROC_ID_EXT_AED_MODEL:
+            if (val == 0) {
+                int n = a7r3_aed_switcher_scan();
+                char t[28] = "AED SCAN: ";
+                unsigned p = 10u;
+                if (n < 0) n = 0;
+                if (n > A7R3_AED_MAX_MODELS) n = A7R3_AED_MAX_MODELS;
+                g_p4_nodes[3].count = 2 + n;
+                if (n >= 10) t[p++] = (char)('0' + (n / 10));
+                t[p++] = (char)('0' + (n % 10));
+                t[p++] = ' '; t[p++] = 'O'; t[p++] = 'K'; t[p] = '\0';
+                a7r3_fb_toast_show(t, 2000u);
+            } else {
+                (void)a7r3_aed_switcher_set_slot(val - 1);
+            }
+            return 1; /* pure-RAM runtime switch, do not auto-save to flash/cfg */
+        case PROC_ID_EXT_AED_BOOST:
+            a7r3_aed_boost_set_enabled(val == 0 ? 1 : 0);
+            break;
         case PROC_ID_EXT_RAWOV_ALL:
         case PROC_ID_EXT_RAWOV_PGA:
         case PROC_ID_EXT_RAWOV_LIM28:
@@ -4112,6 +4328,8 @@ static int mgr_is_grayout_hook(void *mgr, int proc_id)
         return 1;
     if (proc_id == PROC_ID_EXT_PIXEL_BIN && !a7r3_pixel_bin_is_ready())
         return 1;
+    if (proc_id == PROC_ID_EXT_AED_BOOST && !a7r3_aed_boost_is_ready())
+        return 1;
     if (is_rawov_proc(proc_id) && !a7r3_raw_overrides_is_ready())
         return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
@@ -4171,6 +4389,8 @@ static int mgr_is_grayout_val_hook(void *mgr, int proc_id, int val)
     if (proc_id == PROC_ID_EXT_LAEA5 && !a7r3_laea5_is_ready())
         return 1;
     if (proc_id == PROC_ID_EXT_PIXEL_BIN && !a7r3_pixel_bin_is_ready())
+        return 1;
+    if (proc_id == PROC_ID_EXT_AED_BOOST && !a7r3_aed_boost_is_ready())
         return 1;
     if (is_rawov_proc(proc_id) && !a7r3_raw_overrides_is_ready())
         return 1;
@@ -4304,6 +4524,9 @@ static int mgr_exec_hook(void *mgr, int proc_id)
         case PROC_ID_EXT_CFG_SAVE:
             a7r3_config_request_save_now();
             return 1;
+        case PROC_ID_EXT_AF_LIMIT:
+            a7r3_af_limit_open();
+            return 1;
         case PROC_ID_EXT_FTP_SCAN:
             a7r3_ftp_sync_trigger_scan();
             return 1;
@@ -4352,6 +4575,7 @@ static int mgr_exec_hook(void *mgr, int proc_id)
             a7r3_gyro_log_set_enabled(0);
             a7r3_vis_trig_reset();
             a7r3_raw_overrides_reset();
+            a7r3_aed_boost_reset();
             a7r3_config_mark_dirty();
             return 1;
         default:

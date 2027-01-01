@@ -16,8 +16,6 @@
     .equ PGAMMA_RESUME, 0x63DBACE5      /* after blx memcpy                 */
     .equ PHOTOA_RESUME, 0x63B7ABF3      /* after blx memcpy                 */
     .equ PHOTOB_RESUME, 0x63B7D007      /* after blx memcpy                 */
-    .equ BULB14_CHECK,  0x638E2351      /* 0x638E2350 | 1                   */
-    .equ BULB14_RESUME, 0x6391A3AF      /* 0x6391A3AE | 1                   */
 
 /* ---- coord site 0x63D8FBDE (12 bytes) --------------------------------
  * original Thumb: bl 0x63AD770C ; mov r0,r5 ; mov r1,r4 ; pop.w {r4,r5,r6,lr}
@@ -92,28 +90,5 @@ fl4_entry_photob:
     movt    r12, #:upper16:(PHOTOB_RESUME)
     bx      r12
     .size fl4_entry_photob, . - fl4_entry_photob
-
-/* ---- BULB14 scheme A hook 0x6391A3A2 (12 bytes) -----------------------
- * Original Thumb: ldr.w r0,[r4,#0x4f4] ; bl 0x638E2350 ;
- *                 ldr.w r5,[r4,#0x4f4] ; str.w r0,[r4,#0x76c]
- * The ARM trampoline calls the C remapper first, then replays the stock
- * check call and returns to the instruction after the replaced ldr r5.
- */
-    .global fl4_bulb14_entry
-    .type fl4_bulb14_entry, %function
-fl4_bulb14_entry:
-    stmdb   sp!, {r0-r3, r12, lr}
-    mov     r0, r4
-    bl      fl4_bulb14_hook_c
-    ldmia   sp!, {r0-r3, r12, lr}
-    ldr     r0, [r4, #0x4f4]
-    movw    r12, #:lower16:(BULB14_CHECK)
-    movt    r12, #:upper16:(BULB14_CHECK)
-    blx     r12
-    ldr     r5, [r4, #0x4f4]
-    movw    r12, #:lower16:(BULB14_RESUME)
-    movt    r12, #:upper16:(BULB14_RESUME)
-    bx      r12
-    .size fl4_bulb14_entry, . - fl4_bulb14_entry
 
     .section .note.GNU-stack,"",%progbits
