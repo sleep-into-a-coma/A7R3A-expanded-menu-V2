@@ -823,34 +823,17 @@ static int execute_save_cfg(int show_toast)
     return rc >= 0 ? 0 : -1;
 }
 
-int a7r3_config_load_and_apply(void)
+static unsigned apply_cached_values(int dcal_only)
 {
-    int n;
-    int is_legacy = 0;
-    unsigned i;
-    unsigned applied = 0u;
-
-    n = a7r3_shutter_sfx_read_sd_file(CFG_SD_REL_PATH, g_cfg_buf, CFG_BUF_CAP - 1u);
-    if (n <= 0) {
-        n = a7r3_shutter_sfx_read_sd_file(CFG_LEGACY_DCAL, g_cfg_buf, CFG_BUF_CAP - 1u);
-        if (n <= 0) {
-            a7r3_log_hex("SDK_CFG_LOAD=", 0UL);
-            return -1;
-        }
-        is_legacy = 1;
-    }
-    g_cfg_buf[n] = '\0';
-
-    if (parse_cfg_buffer((const char *)g_cfg_buf, n, is_legacy, is_legacy ? 0 : 1) != 0) {
-        a7r3_log_hex("SDK_CFG_TRUNC=", 1UL);
-        return -1;
-    }
+    unsigned i, applied = 0u;
 
     g_cfg_loading = 1;
     a7r3_dsb();
 
     for (i = 0u; i < CFG_TABLE_COUNT && i < CFG_MAX_ENTRIES; i++) {
         const struct a7r3_cfg_entry *e = &g_cfg_table[i];
+        if (dcal_only && e->is_ready != a7r3_display_cal_is_ready)
+            continue;
         if (!g_has_raw[i])
             continue;
         if (e->is_ready && !e->is_ready())
@@ -870,6 +853,41 @@ int a7r3_config_load_and_apply(void)
 
     a7r3_dsb();
     g_cfg_loading = 0;
+    a7r3_dsb();
+    return applied;
+}
+
+void a7r3_config_restore_display_cal(void)
+{
+    /* The first load retained these raw values while LCD RAM was unavailable.
+     * Leave other modules, pending saves and the user's dirty flag untouched. */
+    if (!g_cfg_shutting_down)
+        a7r3_log_hex("SDK_CFG_DCAL_RESTORE=", apply_cached_values(1));
+}
+
+int a7r3_config_load_and_apply(void)
+{
+    int n;
+    int is_legacy = 0;
+    unsigned applied;
+
+    n = a7r3_shutter_sfx_read_sd_file(CFG_SD_REL_PATH, g_cfg_buf, CFG_BUF_CAP - 1u);
+    if (n <= 0) {
+        n = a7r3_shutter_sfx_read_sd_file(CFG_LEGACY_DCAL, g_cfg_buf, CFG_BUF_CAP - 1u);
+        if (n <= 0) {
+            a7r3_log_hex("SDK_CFG_LOAD=", 0UL);
+            return -1;
+        }
+        is_legacy = 1;
+    }
+    g_cfg_buf[n] = '\0';
+
+    if (parse_cfg_buffer((const char *)g_cfg_buf, n, is_legacy, is_legacy ? 0 : 1) != 0) {
+        a7r3_log_hex("SDK_CFG_TRUNC=", 1UL);
+        return -1;
+    }
+
+    applied = apply_cached_values(0);
     g_dirty = 0;
     g_req_save_now = 0;
     a7r3_dsb();

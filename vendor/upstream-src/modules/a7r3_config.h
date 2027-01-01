@@ -4,6 +4,7 @@
 /* Load A7R3EXT\CONFIG.CFG (falling back to legacy A7R3EXT\DCAL.CFG) and apply
  * saved parameters in dependency order. Call after all modules and native_tab7 install. */
 int  a7r3_config_load_and_apply(void);
+void a7r3_config_restore_display_cal(void);
 
 /* Periodic worker-thread tick: flushes manual save requests and 1.5s debounced auto-saves. */
 void a7r3_config_tick(void);
