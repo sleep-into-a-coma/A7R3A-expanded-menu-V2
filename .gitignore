@@ -92,3 +92,7 @@ dumps*/
 A7R3A-dumps*/
 kmod/laea5/build/
 kmod/aed/build/
+
+# Only the two SD resources distributed in upstream v3.7.3.
+!/sd_card/A7R3EXT/MODELS/bird_c2c.bin
+!/sd_card/A7R3EXT/MODELS/bird_c3b.bin

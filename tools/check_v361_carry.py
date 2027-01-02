@@ -108,8 +108,8 @@ def main() -> int:
         raise SystemExit("carry check failed: RAW overrides are never restored at unload")
     if "SDK_PORT_UPSTREAM=v3.7.3" not in entry:
         raise SystemExit("carry check failed: A7R3A entry does not report upstream v3.7.3")
-    if 'A7R3_EXT_VERSION       "V2.25-dev2"' not in read("core/a7r3_version.h"):
-        raise SystemExit("carry check failed: version header is not V2.25-dev2")
+    if 'A7R3_EXT_VERSION       "V2.25"' not in read("core/a7r3_version.h"):
+        raise SystemExit("carry check failed: version header is not V2.25")
 
     # A7R3A RAW override addresses and guards.  These values were derived from
     # the A7R3A av-cam.bin, not copied from the R3 table in vendor/.
@@ -183,7 +183,7 @@ def main() -> int:
     if missing:
         raise SystemExit(f"carry check failed: old config keys missing: {missing}")
 
-    print("[OK] V2.25-dev2 carry markers, full v3.7.3 modules, RAW overrides and A7R3A bases present")
+    print("[OK] V2.25 carry markers, full v3.7.3 modules, RAW overrides and A7R3A bases present")
     return 0
 
 

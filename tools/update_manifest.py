@@ -26,7 +26,7 @@ PAYLOADS = (
     ("kernel", "dist/a7r3_fl4_r3a.ko"),
     ("dma", "prebuilt/a7r3_dma.ko"),
 )
-MENU_VERSION = "V2.24"
+MENU_VERSION = "V2.25"
 
 
 def sha256(path: Path) -> str:
