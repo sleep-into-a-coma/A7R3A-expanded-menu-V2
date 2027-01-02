@@ -34,6 +34,7 @@
 #include "a7r3_aed_switcher.h"
 #include "a7r3_fb.h"
 #include "a7r3_aed_boost.h"
+#include "a7r3_dof_hud.h"
 #include "a7r3_vis_trig.h"
 #include "a7r3_version.h"
 #include "a7r3_raw_overrides.h"
@@ -253,7 +254,17 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define PROC_ID_EXT_GRP_CFG          0x7f7d
 #define PROC_ID_EXT_GYRO_LOG         0x7f7f
 #define PROC_ID_EXT_AED_BOOST        0x7f99
-#define PROC_ID_EXT_MAX              0x7f99
+#define PROC_ID_EXT_DOF_ENABLE       0x7f9a
+#define PROC_ID_EXT_DOF_POS          0x7f9b
+#define PROC_ID_EXT_DOF_STYLE        0x7f9c
+#define PROC_ID_EXT_DOF_FOCAL        0x7f9d
+#define PROC_ID_EXT_DOF_DIST         0x7f9e
+#define PROC_ID_EXT_DOF_RANGE        0x7f9f
+#define PROC_ID_EXT_DOF_HYPER        0x7fa0
+#define PROC_ID_EXT_DOF_MAG          0x7fa1
+#define PROC_ID_EXT_DOF_BAR          0x7fa2
+#define PROC_ID_EXT_DOF_SUBMENU      0x7fa3
+#define PROC_ID_EXT_MAX              0x7fa3
 
 /* Custom synthetic string resource IDs */
 #define STR_SYN_BASE              0x7f010000u
@@ -538,6 +549,35 @@ static const char *a7r3_i18n_text_ref_get(const struct a7r3_i18n_text_ref *ref)
 #define STR_SYN_AED_M_DYN_BASE    0x7f010810u /* 12 dynamic slots: 0x7f010810..0x7f01081b */
 #define STR_SYN_AED_BST_T         0x7f010737u
 #define STR_SYN_AED_BST_G         0x7f010738u
+#define STR_SYN_DOF_EN_T          0x7f010820u
+#define STR_SYN_DOF_EN_G          0x7f010821u
+#define STR_SYN_DOF_POS_T         0x7f010822u
+#define STR_SYN_DOF_POS_G         0x7f010823u
+#define STR_SYN_DOF_POS_TOP       0x7f010824u
+#define STR_SYN_DOF_POS_BOT       0x7f010825u
+#define STR_SYN_DOF_STY_T         0x7f010826u
+#define STR_SYN_DOF_STY_G         0x7f010827u
+#define STR_SYN_DOF_STY_OUT       0x7f010828u
+#define STR_SYN_DOF_STY_PILL      0x7f010829u
+#define STR_SYN_DOF_FOC_T         0x7f01082au
+#define STR_SYN_DOF_FOC_G         0x7f01082bu
+#define STR_SYN_DOF_DST_T         0x7f01082cu
+#define STR_SYN_DOF_DST_G         0x7f01082du
+#define STR_SYN_DOF_RNG_T         0x7f01082eu
+#define STR_SYN_DOF_RNG_G         0x7f01082fu
+#define STR_SYN_DOF_HYP_T         0x7f010830u
+#define STR_SYN_DOF_HYP_G         0x7f010831u
+#define STR_SYN_DOF_MAG_T         0x7f010832u
+#define STR_SYN_DOF_MAG_G         0x7f010833u
+#define STR_SYN_DOF_BAR_T         0x7f010834u
+#define STR_SYN_DOF_BAR_G         0x7f010835u
+#define STR_SYN_DOF_SUB_T         0x7f010836u
+#define STR_SYN_DOF_SUB_G         0x7f010837u
+#define STR_SYN_PAGE_SHOOT1_T     0x7f010838u
+#define STR_SYN_PAGE_SHOOT2_T     0x7f010839u
+#define STR_SYN_PAGE_DISP_T       0x7f01083au
+#define STR_SYN_PAGE_EXT_T        0x7f01083bu
+#define STR_SYN_PAGE_CFG_T        0x7f01083cu
 #define STR_SYN_RAWOV_SUB_T       0x7f010780u
 #define STR_SYN_RAWOV_SUB_G       0x7f010781u
 #define STR_SYN_RAWOV_ALL_T       0x7f010782u
@@ -761,32 +801,39 @@ static const struct cmn_setting_prop_rec g_tab7_recs[] = {
 static const struct cmn_setting_props g_tab7_props = { g_tab7_recs, 7 };
 
 static const struct cmn_setting_prop_rec g_page1_recs[] = {
-    { 0x00, 0, STR_SYN_TAB_TITLE },
-    { 0x06, 0, STR_SYN_TAB_TITLE },
+    { 0x00, 0, STR_SYN_PAGE_SHOOT1_T },
+    { 0x06, 0, STR_SYN_PAGE_SHOOT1_T },
     { 0x0b, 1, 1u },
 };
 static const struct cmn_setting_props g_page1_props = { g_page1_recs, 3 };
 
 static const struct cmn_setting_prop_rec g_page2_recs[] = {
-    { 0x00, 0, STR_SYN_TAB_TITLE },
-    { 0x06, 0, STR_SYN_TAB_TITLE },
+    { 0x00, 0, STR_SYN_PAGE_SHOOT2_T },
+    { 0x06, 0, STR_SYN_PAGE_SHOOT2_T },
     { 0x0b, 1, 2u },
 };
 static const struct cmn_setting_props g_page2_props = { g_page2_recs, 3 };
 
 static const struct cmn_setting_prop_rec g_page3_recs[] = {
-    { 0x00, 0, STR_SYN_TAB_TITLE },
-    { 0x06, 0, STR_SYN_TAB_TITLE },
+    { 0x00, 0, STR_SYN_PAGE_DISP_T },
+    { 0x06, 0, STR_SYN_PAGE_DISP_T },
     { 0x0b, 1, 3u },
 };
 static const struct cmn_setting_props g_page3_props = { g_page3_recs, 3 };
 
 static const struct cmn_setting_prop_rec g_page4_recs[] = {
-    { 0x00, 0, STR_SYN_TAB_TITLE },
-    { 0x06, 0, STR_SYN_TAB_TITLE },
+    { 0x00, 0, STR_SYN_PAGE_EXT_T },
+    { 0x06, 0, STR_SYN_PAGE_EXT_T },
     { 0x0b, 1, 4u },
 };
 static const struct cmn_setting_props g_page4_props = { g_page4_recs, 3 };
+
+static const struct cmn_setting_prop_rec g_page5_recs[] = {
+    { 0x00, 0, STR_SYN_PAGE_CFG_T },
+    { 0x06, 0, STR_SYN_PAGE_CFG_T },
+    { 0x0b, 1, 5u },
+};
+static const struct cmn_setting_props g_page5_props = { g_page5_recs, 3 };
 
 static const struct cmn_setting_prop_rec g_subpage_recs[] = {
     { 0x0b, 1, 2u },
@@ -847,6 +894,7 @@ DECL_TOGGLE_ITEM(g_wb_tint,        STR_SYN_WB_TINT_T,  STR_SYN_WB_TINT_G,  PROC_
 DECL_TOGGLE_ITEM(g_wb_sr,          STR_SYN_WB_SR_T,    STR_SYN_WB_SR_G,    PROC_ID_EXT_WB_STRB_R)
 DECL_TOGGLE_ITEM(g_wb_sb,          STR_SYN_WB_SB_T,    STR_SYN_WB_SB_G,    PROC_ID_EXT_WB_STRB_B)
 DECL_SUBMENU_ITEM(g_sub_vtrig_root, STR_SYN_VTRIG_SUB_T, STR_SYN_VTRIG_SUB_G, PROC_ID_EXT_VIS_TRIG_SUBMENU)
+DECL_SUBMENU_ITEM(g_sub_dof_root,   STR_SYN_DOF_SUB_T,   STR_SYN_DOF_SUB_G,   PROC_ID_EXT_DOF_SUBMENU)
 
 #define DECL_EXEC_ITEM(TAG, STR_T, STR_G, PROC_ID) \
     static const struct cmn_setting_prop_rec TAG##_recs[] = { \
@@ -897,6 +945,15 @@ DECL_EXEC_ITEM   (g_ftp_row_ftp,  STR_SYN_FTP_SFTP_T,  STR_SYN_FTP_MENU_G,  PROC
 DECL_TOGGLE_ITEM (g_p4_ftp_mode,  STR_SYN_FTP_MODE_T,  STR_SYN_FTP_MODE_G,  PROC_ID_EXT_FTP_MODE)
 DECL_TOGGLE_ITEM (g_p4_aed_model, STR_SYN_AED_MODEL_T, STR_SYN_AED_MODEL_G, PROC_ID_EXT_AED_MODEL)
 DECL_TOGGLE_ITEM (g_p4_aed_boost, STR_SYN_AED_BST_T,   STR_SYN_AED_BST_G,   PROC_ID_EXT_AED_BOOST)
+DECL_TOGGLE_ITEM (g_dof_en,       STR_SYN_DOF_EN_T,    STR_SYN_DOF_EN_G,    PROC_ID_EXT_DOF_ENABLE)
+DECL_TOGGLE_ITEM (g_dof_pos,      STR_SYN_DOF_POS_T,   STR_SYN_DOF_POS_G,   PROC_ID_EXT_DOF_POS)
+DECL_TOGGLE_ITEM (g_dof_style,    STR_SYN_DOF_STY_T,   STR_SYN_DOF_STY_G,   PROC_ID_EXT_DOF_STYLE)
+DECL_TOGGLE_ITEM (g_dof_focal,    STR_SYN_DOF_FOC_T,   STR_SYN_DOF_FOC_G,   PROC_ID_EXT_DOF_FOCAL)
+DECL_TOGGLE_ITEM (g_dof_dist,     STR_SYN_DOF_DST_T,   STR_SYN_DOF_DST_G,   PROC_ID_EXT_DOF_DIST)
+DECL_TOGGLE_ITEM (g_dof_range,    STR_SYN_DOF_RNG_T,   STR_SYN_DOF_RNG_G,   PROC_ID_EXT_DOF_RANGE)
+DECL_TOGGLE_ITEM (g_dof_hyper,    STR_SYN_DOF_HYP_T,   STR_SYN_DOF_HYP_G,   PROC_ID_EXT_DOF_HYPER)
+DECL_TOGGLE_ITEM (g_dof_mag,      STR_SYN_DOF_MAG_T,   STR_SYN_DOF_MAG_G,   PROC_ID_EXT_DOF_MAG)
+DECL_TOGGLE_ITEM (g_dof_bar,      STR_SYN_DOF_BAR_T,   STR_SYN_DOF_BAR_G,   PROC_ID_EXT_DOF_BAR)
 DECL_SUBMENU_ITEM(g_p3_ver,       STR_SYN_VER_T,        STR_SYN_VER_G, PROC_ID_EXT_VERSION)
 DECL_EXEC_ITEM   (g_ver_row_ver,  STR_SYN_VER_VER_T,    STR_SYN_VER_G, PROC_ID_EXT_VER_VER)
 DECL_EXEC_ITEM   (g_ver_row_date, STR_SYN_VER_DATE_T,   STR_SYN_VER_G, PROC_ID_EXT_VER_DATE)
@@ -1039,6 +1096,24 @@ DECL_OPT_REC(g_opt_on_pbin,     SONY_STR_ON,  STR_SYN_PBIN_G,       SONY_ICON_ON
 DECL_OPT_REC(g_opt_off_pbin,    SONY_STR_OFF, STR_SYN_PBIN_G,       SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_on_aed_boost,  SONY_STR_ON,  STR_SYN_AED_BST_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
 DECL_OPT_REC(g_opt_off_aed_boost, SONY_STR_OFF, STR_SYN_AED_BST_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_en,     SONY_STR_ON,  STR_SYN_DOF_EN_G,   SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_en,    SONY_STR_OFF, STR_SYN_DOF_EN_G,   SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_foc,    SONY_STR_ON,  STR_SYN_DOF_FOC_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_foc,   SONY_STR_OFF, STR_SYN_DOF_FOC_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_dst,    SONY_STR_ON,  STR_SYN_DOF_DST_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_dst,   SONY_STR_OFF, STR_SYN_DOF_DST_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_rng,    SONY_STR_ON,  STR_SYN_DOF_RNG_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_rng,   SONY_STR_OFF, STR_SYN_DOF_RNG_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_hyp,    SONY_STR_ON,  STR_SYN_DOF_HYP_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_hyp,   SONY_STR_OFF, STR_SYN_DOF_HYP_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_mag,    SONY_STR_ON,  STR_SYN_DOF_MAG_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_mag,   SONY_STR_OFF, STR_SYN_DOF_MAG_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_on_dof_bar,    SONY_STR_ON,  STR_SYN_DOF_BAR_G,  SONY_ICON_ON,  SONY_STAT_ON,  0u)
+DECL_OPT_REC(g_opt_off_dof_bar,   SONY_STR_OFF, STR_SYN_DOF_BAR_G,  SONY_ICON_OFF, SONY_STAT_OFF, 1u)
+DECL_OPT_REC(g_opt_dof_pos_top,   STR_SYN_DOF_POS_TOP, STR_SYN_DOF_POS_G, 0u, 0u, 0u)
+DECL_OPT_REC(g_opt_dof_pos_bot,   STR_SYN_DOF_POS_BOT, STR_SYN_DOF_POS_G, 0u, 0u, 1u)
+DECL_OPT_REC(g_opt_dof_sty_out,   STR_SYN_DOF_STY_OUT, STR_SYN_DOF_STY_G, 0u, 0u, 0u)
+DECL_OPT_REC(g_opt_dof_sty_pill,  STR_SYN_DOF_STY_PILL, STR_SYN_DOF_STY_G, 0u, 0u, 1u)
 DECL_OPT_REC(g_opt_on_ftp,      SONY_STR_ON,  STR_SYN_FTP_SYNC_G,   SONY_ICON_ON,  SONY_STAT_ON,  0u)
 DECL_OPT_REC(g_opt_off_ftp,     SONY_STR_OFF, STR_SYN_FTP_SYNC_G,   SONY_ICON_OFF, SONY_STAT_OFF, 1u)
 DECL_OPT_REC(g_opt_ftp_m_raw,   STR_SYN_FTP_MODE_RAW, STR_SYN_FTP_MODE_G, 0u, 0u, 0u)
@@ -1284,7 +1359,7 @@ static struct cmn_setting_props g_ev_hold_opt_props[A7R3_EV_HOLD_COUNT];
 static struct cmn_setting_node g_ev_hold_opt_nodes[A7R3_EV_HOLD_COUNT];
 static void *g_ev_hold_opt_ptrs[A7R3_EV_HOLD_COUNT];
 
-static struct cmn_setting_node g_opt_nodes_onoff[62];
+static struct cmn_setting_node g_opt_nodes_onoff[76];
 static void *g_ev_opt_ptrs[2]         = { &g_opt_nodes_onoff[0],  &g_opt_nodes_onoff[1] };
 static void *g_dh_opt_ptrs[2]         = { &g_opt_nodes_onoff[2],  &g_opt_nodes_onoff[3] };
 static void *g_tch_opt_ptrs[2]        = { &g_opt_nodes_onoff[4],  &g_opt_nodes_onoff[5] };
@@ -1308,6 +1383,17 @@ static void *g_rawov_opt_ptrs[6][2] = {
     { &g_opt_nodes_onoff[58], &g_opt_nodes_onoff[59] },
 };
 static void *g_aed_boost_opt_ptrs[2]  = { &g_opt_nodes_onoff[60], &g_opt_nodes_onoff[61] };
+static void *g_dof_en_opt_ptrs[2]     = { &g_opt_nodes_onoff[62], &g_opt_nodes_onoff[63] };
+static void *g_dof_foc_opt_ptrs[2]    = { &g_opt_nodes_onoff[64], &g_opt_nodes_onoff[65] };
+static void *g_dof_dst_opt_ptrs[2]    = { &g_opt_nodes_onoff[66], &g_opt_nodes_onoff[67] };
+static void *g_dof_rng_opt_ptrs[2]    = { &g_opt_nodes_onoff[68], &g_opt_nodes_onoff[69] };
+static void *g_dof_hyp_opt_ptrs[2]    = { &g_opt_nodes_onoff[70], &g_opt_nodes_onoff[71] };
+static void *g_dof_mag_opt_ptrs[2]    = { &g_opt_nodes_onoff[72], &g_opt_nodes_onoff[73] };
+static void *g_dof_bar_opt_ptrs[2]    = { &g_opt_nodes_onoff[74], &g_opt_nodes_onoff[75] };
+static struct cmn_setting_node g_dof_pos_nodes[2];
+static void *g_dof_pos_ptrs[2]        = { &g_dof_pos_nodes[0], &g_dof_pos_nodes[1] };
+static struct cmn_setting_node g_dof_sty_nodes[2];
+static void *g_dof_sty_ptrs[2]        = { &g_dof_sty_nodes[0], &g_dof_sty_nodes[1] };
 static void *g_vid_en_opt_ptrs[2]     = { &g_opt_nodes_onoff[14], &g_opt_nodes_onoff[15] };
 static void *g_perf_opt_ptrs[2]       = { &g_opt_nodes_onoff[16], &g_opt_nodes_onoff[17] };
 static void *g_lutview_s1_opt_ptrs[2] = { &g_opt_nodes_onoff[18], &g_opt_nodes_onoff[19] };
@@ -1360,27 +1446,33 @@ static void *g_lut_scan_opt_ptrs[2] = { &g_lut_scan_opt_nodes[0], &g_lut_scan_op
 static struct cmn_setting_node g_vol_nodes[3];
 static void *g_vol_ptrs[3] = { &g_vol_nodes[0], &g_vol_nodes[1], &g_vol_nodes[2] };
 
-/* Tab 7 pure native Level-2 layout: 3 pages (6 + 6 + 6 = 18 items) */
+/* Tab 7 pure native Level-2 layout: 5 categorized pages
+ *   Page 1: 拍摄功能增强 1 (6 items)
+ *   Page 2: 拍摄功能增强 2 (3 items)
+ *   Page 3: 显示功能增强   (5 items)
+ *   Page 4: 功能拓展       (6 items)
+ *   Page 5: 拓展菜单设置   (3 items, ALWAYS the last page)
+ */
 static struct cmn_setting_node g_p1_nodes[6];
 static void *g_p1_ptrs[6] = {
     &g_p1_nodes[0], &g_p1_nodes[1], &g_p1_nodes[2],
     &g_p1_nodes[3], &g_p1_nodes[4], &g_p1_nodes[5]
 };
 
-static struct cmn_setting_node g_p2_nodes[6];
-static void *g_p2_ptrs[6] = {
-    &g_p2_nodes[0], &g_p2_nodes[1], &g_p2_nodes[2],
-    &g_p2_nodes[3], &g_p2_nodes[4], &g_p2_nodes[5]
+static struct cmn_setting_node g_p2_nodes[3];
+static void *g_p2_ptrs[3] = {
+    &g_p2_nodes[0], &g_p2_nodes[1], &g_p2_nodes[2]
 };
 
-static struct cmn_setting_node g_p3_nodes[6];
-static void *g_p3_ptrs[6] = {
+static struct cmn_setting_node g_p3_nodes[5];
+static void *g_p3_ptrs[5] = {
     &g_p3_nodes[0], &g_p3_nodes[1], &g_p3_nodes[2],
-    &g_p3_nodes[3], &g_p3_nodes[4], &g_p3_nodes[5]
+    &g_p3_nodes[3], &g_p3_nodes[4]
 };
 static struct cmn_setting_node g_p4_nodes[6];
 static void *g_p4_ptrs[6] = {
-    &g_p4_nodes[0], &g_p4_nodes[1], &g_p4_nodes[2], &g_p4_nodes[3], &g_p4_nodes[4], &g_p4_nodes[5]
+    &g_p4_nodes[0], &g_p4_nodes[1], &g_p4_nodes[2],
+    &g_p4_nodes[3], &g_p4_nodes[4], &g_p4_nodes[5]
 };
 
 static struct cmn_setting_node g_opt_nodes_aed_model[1 + A7R3_AED_SLOT_COUNT];
@@ -1414,14 +1506,32 @@ static void *g_grp_disp_ptrs[5] = {
 static struct cmn_setting_node g_grp_disp_page;
 static void *g_grp_disp_page_ptrs[1] = { &g_grp_disp_page };
 
-/* Group 2: 拍摄功能增强 (2 pages: 6 + 2 items — max 6 items/page) */
-static struct cmn_setting_node g_grp_shoot_nodes[8];
+/* Sub-menu: 光学景深 HUD (2 pages: 6 + 3 items, top-level Page 5) */
+static struct cmn_setting_node g_sub_dof_nodes[9];
+static void *g_sub_dof_p1_ptrs[6] = {
+    &g_sub_dof_nodes[0], &g_sub_dof_nodes[1], &g_sub_dof_nodes[2],
+    &g_sub_dof_nodes[3], &g_sub_dof_nodes[4], &g_sub_dof_nodes[5]
+};
+static void *g_sub_dof_p2_ptrs[3] = {
+    &g_sub_dof_nodes[6], &g_sub_dof_nodes[7], &g_sub_dof_nodes[8]
+};
+static struct cmn_setting_node g_sub_dof_pages[2];
+static void *g_sub_dof_page_ptrs[2] = { &g_sub_dof_pages[0], &g_sub_dof_pages[1] };
+
+static struct cmn_setting_node g_p5_nodes[3];
+static void *g_p5_ptrs[3] = {
+    &g_p5_nodes[0], &g_p5_nodes[1], &g_p5_nodes[2]
+};
+
+/* Group 2: 拍摄功能增强 (2 pages: 6 + 4 = 10 items — max 6 items/page) */
+static struct cmn_setting_node g_grp_shoot_nodes[10];
 static void *g_grp_shoot_p1_ptrs[6] = {
     &g_grp_shoot_nodes[0], &g_grp_shoot_nodes[1], &g_grp_shoot_nodes[2],
     &g_grp_shoot_nodes[3], &g_grp_shoot_nodes[4], &g_grp_shoot_nodes[5]
 };
-static void *g_grp_shoot_p2_ptrs[2] = {
-    &g_grp_shoot_nodes[6], &g_grp_shoot_nodes[7]
+static void *g_grp_shoot_p2_ptrs[4] = {
+    &g_grp_shoot_nodes[6], &g_grp_shoot_nodes[7],
+    &g_grp_shoot_nodes[8], &g_grp_shoot_nodes[9]
 };
 static struct cmn_setting_node g_grp_shoot_pages[2];
 static void *g_grp_shoot_page_ptrs[2] = { &g_grp_shoot_pages[0], &g_grp_shoot_pages[1] };
@@ -1721,9 +1831,9 @@ static void *g_sub_dcal_page_ptrs[4] = {
 #define NODE_SFX_SEL   (&g_sub_sfx_nodes[1])
 #define NODE_SFX_SCAN  (&g_sub_sfx_nodes[4])
 
-static struct cmn_setting_node g_page_nodes[4];
-static void *g_tab7_page_ptrs[4] = {
-    &g_page_nodes[0], &g_page_nodes[1], &g_page_nodes[2], &g_page_nodes[3]
+static struct cmn_setting_node g_page_nodes[5];
+static void *g_tab7_page_ptrs[5] = {
+    &g_page_nodes[0], &g_page_nodes[1], &g_page_nodes[2], &g_page_nodes[3], &g_page_nodes[4]
 };
 
 static struct cmn_setting_node g_tab7_node;
@@ -1774,7 +1884,7 @@ static void init_seq_opt_table(unsigned node_vptr,
 static void build_native_tree_nodes(unsigned node_vptr)
 {
     unsigned i;
-    static const struct cmn_setting_props *const onoff_props[62] = {
+    static const struct cmn_setting_props *const onoff_props[76] = {
         &g_opt_on_ev_props,        &g_opt_off_ev_props,
         &g_opt_on_dh_props,        &g_opt_off_dh_props,
         &g_opt_on_tch_props,       &g_opt_off_tch_props,
@@ -1806,10 +1916,22 @@ static void build_native_tree_nodes(unsigned node_vptr)
         &g_opt_on_rawov_lga_props, &g_opt_off_rawov_lga_props,
         &g_opt_on_rawov_mxcm_props, &g_opt_off_rawov_mxcm_props,
         &g_opt_on_aed_boost_props, &g_opt_off_aed_boost_props,
+        &g_opt_on_dof_en_props,    &g_opt_off_dof_en_props,
+        &g_opt_on_dof_foc_props,   &g_opt_off_dof_foc_props,
+        &g_opt_on_dof_dst_props,   &g_opt_off_dof_dst_props,
+        &g_opt_on_dof_rng_props,   &g_opt_off_dof_rng_props,
+        &g_opt_on_dof_hyp_props,   &g_opt_off_dof_hyp_props,
+        &g_opt_on_dof_mag_props,   &g_opt_off_dof_mag_props,
+        &g_opt_on_dof_bar_props,   &g_opt_off_dof_bar_props,
     };
 
-    for (i = 0u; i < 62u; i++)
+    for (i = 0u; i < 76u; i++)
         zero_node(&g_opt_nodes_onoff[i], node_vptr, NULL, 0, onoff_props[i]);
+
+    zero_node(&g_dof_pos_nodes[0], node_vptr, NULL, 0, &g_opt_dof_pos_top_props);
+    zero_node(&g_dof_pos_nodes[1], node_vptr, NULL, 0, &g_opt_dof_pos_bot_props);
+    zero_node(&g_dof_sty_nodes[0], node_vptr, NULL, 0, &g_opt_dof_sty_out_props);
+    zero_node(&g_dof_sty_nodes[1], node_vptr, NULL, 0, &g_opt_dof_sty_pill_props);
 
     zero_node(&g_fb_dir_nodes[0], node_vptr, NULL, 0, &g_opt_fb_dir_far_props);
     zero_node(&g_fb_dir_nodes[1], node_vptr, NULL, 0, &g_opt_fb_dir_near_props);
@@ -2017,7 +2139,21 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_grp_disp_nodes[4], node_vptr, g_lvwave_mode_ptrs,  A7R3_LV_WAVE_MODE_COUNT, &g_p4_lvwave_props);
     zero_node(&g_grp_disp_page,     node_vptr, g_grp_disp_ptrs,     5,                       &g_subpage_props);
 
-    /* Group 2: 拍摄功能增强 (2 pages: 6 + 2 items) */
+    /* Sub-menu: 光学景深 HUD (2 pages: 6 + 3 items) */
+    zero_node(&g_sub_dof_nodes[0],  node_vptr, g_dof_en_opt_ptrs,   2,                       &g_dof_en_props);
+    zero_node(&g_sub_dof_nodes[1],  node_vptr, g_dof_pos_ptrs,      A7R3_DOFHUD_POS_COUNT,   &g_dof_pos_props);
+    zero_node(&g_sub_dof_nodes[2],  node_vptr, g_dof_sty_ptrs,      A7R3_DOFHUD_STYLE_COUNT, &g_dof_style_props);
+    zero_node(&g_sub_dof_nodes[3],  node_vptr, g_dof_foc_opt_ptrs,  2,                       &g_dof_focal_props);
+    zero_node(&g_sub_dof_nodes[4],  node_vptr, g_dof_dst_opt_ptrs,  2,                       &g_dof_dist_props);
+    zero_node(&g_sub_dof_nodes[5],  node_vptr, g_dof_rng_opt_ptrs,  2,                       &g_dof_range_props);
+    zero_node(&g_sub_dof_pages[0],  node_vptr, g_sub_dof_p1_ptrs,   6,                       &g_subpage_props);
+
+    zero_node(&g_sub_dof_nodes[6],  node_vptr, g_dof_hyp_opt_ptrs,  2,                       &g_dof_hyper_props);
+    zero_node(&g_sub_dof_nodes[7],  node_vptr, g_dof_mag_opt_ptrs,  2,                       &g_dof_mag_props);
+    zero_node(&g_sub_dof_nodes[8],  node_vptr, g_dof_bar_opt_ptrs,  2,                       &g_dof_bar_props);
+    zero_node(&g_sub_dof_pages[1],  node_vptr, g_sub_dof_p2_ptrs,   3,                       &g_subpage_props);
+
+    /* Group 2: 拍摄功能增强 (2 pages: 6 + 4 items, incl. AED 模型切换 & 对焦区域限制) */
     zero_node(&g_grp_shoot_nodes[0], node_vptr, g_aspect43_opt_ptrs, 2,                      &g_p4_aspect43_props);
     zero_node(&g_grp_shoot_nodes[1], node_vptr, g_bulb14_opt_ptrs,   2,                      &g_p4_bulb14_props);
     zero_node(&g_grp_shoot_nodes[2], node_vptr, g_lexp_opt_ptrs,     A7R3_LEXP_PRESET_COUNT, &g_p4_lexp_props);
@@ -2027,7 +2163,8 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_grp_shoot_pages[0], node_vptr, g_grp_shoot_p1_ptrs, 6,                      &g_subpage_props);
     zero_node(&g_grp_shoot_nodes[6], node_vptr, g_pbin_opt_ptrs,     2,                      &g_p4_pbin_props);
     zero_node(&g_grp_shoot_nodes[7], node_vptr, g_aed_boost_opt_ptrs, 2,                     &g_p4_aed_boost_props);
-    zero_node(&g_grp_shoot_pages[1], node_vptr, g_grp_shoot_p2_ptrs, 2,                      &g_subpage_props);
+    zero_node(&g_grp_shoot_nodes[9], node_vptr, NULL,                0,                      &g_p4_af_limit_props);
+    zero_node(&g_grp_shoot_pages[1], node_vptr, g_grp_shoot_p2_ptrs, 4,                      &g_subpage_props);
 
     /* Group 3: 设定保存与重置 (1 page, 3 items) */
     zero_node(&g_grp_cfg_nodes[0], node_vptr, g_cfg_auto_opt_ptrs, 2, &g_p4_cfg_auto_props);
@@ -2041,27 +2178,30 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_sub_rad_nodes[2], node_vptr, NULL,                0,                          &g_rad_cfg_props);
     zero_node(&g_sub_rad_page,     node_vptr, g_sub_rad_ptrs,      3,                          &g_subpage_props);
 
-    /* Top-level Page 1 (6 items): DISP, 拍摄, 包围对焦, 双重曝光, AWB增强, 视频 */
-    zero_node(&g_p1_nodes[0], node_vptr, g_grp_disp_page_ptrs,  1, &g_grp_disp_root_props);
-    zero_node(&g_p1_nodes[1], node_vptr, g_grp_shoot_page_ptrs, 2, &g_grp_shoot_root_props);
-    zero_node(&g_p1_nodes[2], node_vptr, g_sub_fb_page_ptrs,    2, &g_sub_fb_root_props);
-    zero_node(&g_p1_nodes[3], node_vptr, g_sub_dexp_page_ptrs,  2, &g_sub_dexp_root_props);
-    zero_node(&g_p1_nodes[4], node_vptr, g_sub_wb_page_ptrs,    4, &g_sub_wb_root_props);
-    zero_node(&g_p1_nodes[5], node_vptr, g_sub_vid_page_ptrs,   2, &g_sub_vid_root_props);
+    /* Top-level Page 1 — 拍摄功能增强 1 (6 items):
+     * 拍摄功能增强, 视频功能增强, AWB增强, RAW旁路, 视觉自动抓拍, LUT */
+    zero_node(&g_p1_nodes[0], node_vptr, g_grp_shoot_page_ptrs, 2, &g_grp_shoot_root_props);
+    zero_node(&g_p1_nodes[1], node_vptr, g_sub_vid_page_ptrs,   2, &g_sub_vid_root_props);
+    zero_node(&g_p1_nodes[2], node_vptr, g_sub_wb_page_ptrs,    4, &g_sub_wb_root_props);
+    zero_node(&g_p1_nodes[3], node_vptr, g_sub_rawov_page_ptrs, 1, &g_sub_rawov_root_props);
+    zero_node(&g_p1_nodes[4], node_vptr, g_sub_vtrig_page_ptrs, 1, &g_sub_vtrig_root_props);
+    zero_node(&g_p1_nodes[5], node_vptr, g_sub_lut_page_ptrs,   3, &g_sub_lut_root_props);
 
-    /* Top-level Page 2 (6 items): 相册显示, LUT, 快门, 触控, 曝光补偿波轮, 5GHz Wi-Fi */
-    zero_node(&g_p2_nodes[0], node_vptr, g_sub_pbe_page_ptrs, 1,                      &g_sub_pbe_root_props);
-    zero_node(&g_p2_nodes[1], node_vptr, g_sub_lut_page_ptrs, 3,                      &g_sub_lut_root_props);
-    zero_node(&g_p2_nodes[2], node_vptr, g_sub_sfx_page_ptrs, 1,                      &g_sub_sfx_root_props);
-    zero_node(&g_p2_nodes[3], node_vptr, g_tch_opt_ptrs,      2,                      &g_p1_tch_props);
-    zero_node(&g_p2_nodes[4], node_vptr, g_sub_ev_page_ptrs,  1,                      &g_sub_ev_root_props);
-    zero_node(&g_p2_nodes[5], node_vptr, g_wifi5g_opt_ptrs,   A7R3_WIFI5G_MODE_COUNT, &g_p4_wifi5g_props);
+    /* Top-level Page 2 — 拍摄功能增强 2 (3 items):
+     * 包围对焦, 机内双重曝光, USB RAW直出 */
+    zero_node(&g_p2_nodes[0], node_vptr, g_sub_fb_page_ptrs,   2, &g_sub_fb_root_props);
+    zero_node(&g_p2_nodes[1], node_vptr, g_sub_dexp_page_ptrs, 2, &g_sub_dexp_root_props);
+    zero_node(&g_p2_nodes[2], node_vptr, g_ptp_raw_opt_ptrs,   2, &g_p4_ptp_raw_props);
 
-    /* Top-level Page 3 (6 items): 机背屏60fps, 机背屏幕校色, 圆环菜单, 设定保存与重置, USB RAW直出, 语言切换 */
-    zero_node(&g_p3_nodes[0], node_vptr, g_rlcd60_opt_ptrs,    2, &g_p4_rlcd60_props);
-    zero_node(&g_p3_nodes[1], node_vptr, g_sub_dcal_page_ptrs, 4, &g_sub_dcal_root_props);
-    zero_node(&g_p3_nodes[2], node_vptr, g_sub_rad_page_ptrs,  1, &g_sub_rad_root_props);
-    zero_node(&g_p3_nodes[3], node_vptr, g_grp_cfg_page_ptrs,  1, &g_grp_cfg_root_props);
+    /* Top-level Page 3 — 显示功能增强 (5 items):
+     * DISP增强, 光学景深 HUD, 相册显示增强, 机背屏幕校色, 机背屏60fps取景 */
+    zero_node(&g_p3_nodes[0], node_vptr, g_grp_disp_page_ptrs, 1, &g_grp_disp_root_props);
+    zero_node(&g_p3_nodes[1], node_vptr, g_sub_dof_page_ptrs,  2, &g_sub_dof_root_props);
+    zero_node(&g_p3_nodes[2], node_vptr, g_sub_pbe_page_ptrs,  1, &g_sub_pbe_root_props);
+    zero_node(&g_p3_nodes[3], node_vptr, g_sub_dcal_page_ptrs, 4, &g_sub_dcal_root_props);
+    zero_node(&g_p3_nodes[4], node_vptr, g_rlcd60_opt_ptrs,    2, &g_p4_rlcd60_props);
+
+    /* Sub-menu: 版本信息 (native Sony style read-only info card) */
     zero_node(&g_sub_ver_nodes[0], node_vptr, NULL, 0, &g_ver_row_ver_props);
     zero_node(&g_sub_ver_nodes[1], node_vptr, NULL, 0, &g_ver_row_date_props);
     zero_node(&g_sub_ver_nodes[2], node_vptr, NULL, 0, &g_ver_row_auth_props);
@@ -2069,8 +2209,20 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_sub_ver_nodes[4], node_vptr, NULL, 0, &g_ver_row_ldr_props);
     zero_node(&g_sub_ver_page,     node_vptr, g_sub_ver_ptrs, 5, &g_subpage_props);
 
-    zero_node(&g_p3_nodes[4], node_vptr, g_ptp_raw_opt_ptrs,   2, &g_p4_ptp_raw_props);
-    zero_node(&g_p3_nodes[5], node_vptr, g_lang_opt_ptrs,      2, &g_p4_ui_lang_props);
+    /* Top-level Page 4 — 功能拓展 (6 items):
+     * 快门音效, 菜单触摸, 曝光补偿波轮, 圆环菜单, 5GHz Wi-Fi, FTP传图 */
+    zero_node(&g_p4_nodes[0], node_vptr, g_sub_sfx_page_ptrs, 1,                      &g_sub_sfx_root_props);
+    zero_node(&g_p4_nodes[1], node_vptr, g_tch_opt_ptrs,      2,                      &g_p1_tch_props);
+    zero_node(&g_p4_nodes[2], node_vptr, g_sub_ev_page_ptrs,  1,                      &g_sub_ev_root_props);
+    zero_node(&g_p4_nodes[3], node_vptr, g_sub_rad_page_ptrs, 1,                      &g_sub_rad_root_props);
+    zero_node(&g_p4_nodes[4], node_vptr, g_wifi5g_opt_ptrs,   A7R3_WIFI5G_MODE_COUNT, &g_p4_wifi5g_props);
+    zero_node(&g_p4_nodes[5], node_vptr, g_sub_ftp_page_ptrs, 2,                      &g_p4_ftp_menu_props);
+
+    /* Top-level Page 5 — 拓展菜单设置 (3 items, ALWAYS the last page):
+     * 语言设定, 设定保存与重置, 版本信息 */
+    zero_node(&g_p5_nodes[0], node_vptr, g_lang_opt_ptrs,     2, &g_p4_ui_lang_props);
+    zero_node(&g_p5_nodes[1], node_vptr, g_grp_cfg_page_ptrs, 1, &g_grp_cfg_root_props);
+    zero_node(&g_p5_nodes[2], node_vptr, g_sub_ver_page_ptrs, 1, &g_p3_ver_props);
 
     /* Sub-menu: 视觉自动抓拍（抓拍模式 + 抓拍灵敏度 + 检测区域，1 个子页 3 项） */
     zero_node(&g_sub_vtrig_nodes[0], node_vptr, g_vtrig_mode_ptrs, A7R3_VTRIG_MODE_COUNT, &g_p5_vtrig_mode_props);
@@ -2107,12 +2259,7 @@ static void build_native_tree_nodes(unsigned node_vptr)
         zero_node(&g_opt_nodes_aed_model[1], node_vptr, NULL, 0, &g_opt_aed_m_fac_props);
         for (ai = 0; ai < A7R3_AED_MAX_MODELS; ai++)
             zero_node(&g_opt_nodes_aed_model[2 + ai], node_vptr, NULL, 0, aed_dyn_props[ai]);
-        zero_node(&g_p4_nodes[0], node_vptr, g_sub_ftp_page_ptrs,   2, &g_p4_ftp_menu_props);
-        zero_node(&g_p4_nodes[1], node_vptr, g_sub_vtrig_page_ptrs, 1, &g_sub_vtrig_root_props);
-        zero_node(&g_p4_nodes[2], node_vptr, g_sub_rawov_page_ptrs, 1, &g_sub_rawov_root_props);
-        zero_node(&g_p4_nodes[3], node_vptr, g_aed_model_ptrs, (unsigned)(2 + aed_n), &g_p4_aed_model_props);
-        zero_node(&g_p4_nodes[4], node_vptr, NULL,                  0, &g_p4_af_limit_props);
-        zero_node(&g_p4_nodes[5], node_vptr, g_sub_ver_page_ptrs,   1, &g_p3_ver_props);
+        zero_node(&g_grp_shoot_nodes[8], node_vptr, g_aed_model_ptrs, (unsigned)(2 + aed_n), &g_p4_aed_model_props);
     }
 
     zero_node(&g_sub_dexp_nodes[0], node_vptr, g_dexp_en_ptrs,    2,                     &g_dexp_en_props);
@@ -2277,11 +2424,12 @@ static void build_native_tree_nodes(unsigned node_vptr)
     zero_node(&g_sub_dcal_pages[3], node_vptr, g_sub_dcal_p4_ptrs, 2, &g_subpage_props);
 
     zero_node(&g_page_nodes[0], node_vptr, g_p1_ptrs, 6, &g_page1_props);
-    zero_node(&g_page_nodes[1], node_vptr, g_p2_ptrs, 6, &g_page2_props);
-    zero_node(&g_page_nodes[2], node_vptr, g_p3_ptrs, 6, &g_page3_props);
+    zero_node(&g_page_nodes[1], node_vptr, g_p2_ptrs, 3, &g_page2_props);
+    zero_node(&g_page_nodes[2], node_vptr, g_p3_ptrs, 5, &g_page3_props);
     zero_node(&g_page_nodes[3], node_vptr, g_p4_ptrs, 6, &g_page4_props);
+    zero_node(&g_page_nodes[4], node_vptr, g_p5_ptrs, 3, &g_page5_props);
 
-    zero_node(&g_tab7_node, node_vptr, g_tab7_page_ptrs, 4, &g_tab7_props);
+    zero_node(&g_tab7_node, node_vptr, g_tab7_page_ptrs, 5, &g_tab7_props);
 }
 
 /* =========================================================================
@@ -3084,6 +3232,36 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
         return a7r3_aed_boost_is_ready()
             ? A7R3_TR("60Hz双尺度+滞回+2帧亮框，连拍不掉框", "60Hz 2-ROI + hysteresis + 2-frame lock (Pure RAM)")
             : A7R3_TR("动物眼连拍增强模块未初始化", "Animal Eye Boost module unavailable");
+    case STR_SYN_DOF_SUB_T:   return A7R3_TR("光学景深 HUD", "Optical DoF HUD");
+    case STR_SYN_DOF_SUB_G:
+        return a7r3_dof_hud_is_ready()
+            ? A7R3_TR("进入二级菜单自定义焦距/物距/景深/超焦距/标尺显示", "Customize live focal/dist/DoF/H/mag/bar HUD")
+            : A7R3_TR("光学景深 HUD 模块未就绪", "Optical DoF HUD module unavailable");
+    case STR_SYN_DOF_EN_T:    return A7R3_TR("显示开关", "Enable DoF HUD");
+    case STR_SYN_DOF_EN_G:
+        return a7r3_dof_hud_is_ready()
+            ? A7R3_TR("纯只读实时显示实时光学与景深参数(零写入/零Hook)", "Read-only live optical & DoF HUD (zero-write)")
+            : A7R3_TR("光学景深 HUD 模块未就绪", "Optical DoF HUD module unavailable");
+    case STR_SYN_DOF_POS_T:   return A7R3_TR("景深 HUD 位置", "DoF HUD Position");
+    case STR_SYN_DOF_POS_G:   return A7R3_TR("顶部避开视频音频表；底部避开PP OFF与CISO", "Top avoids audio/wave; bottom clears PP OFF & CISO");
+    case STR_SYN_DOF_POS_TOP: return A7R3_TR("顶部安全带", "Top Safe Band");
+    case STR_SYN_DOF_POS_BOT: return A7R3_TR("底部走廊", "Bottom Corridor");
+    case STR_SYN_DOF_STY_T:   return A7R3_TR("景深 HUD 风格", "DoF HUD Style");
+    case STR_SYN_DOF_STY_G:   return A7R3_TR("极简无底描边贴合原厂；半透胶囊适合强逆光", "Outline matches Sony OSD; pill boosts contrast");
+    case STR_SYN_DOF_STY_OUT: return A7R3_TR("无底描边", "Outline Only");
+    case STR_SYN_DOF_STY_PILL:return A7R3_TR("半透胶囊", "Dark Pill");
+    case STR_SYN_DOF_FOC_T:   return A7R3_TR("景深项: 焦距", "DoF Item: Focal");
+    case STR_SYN_DOF_FOC_G:   return A7R3_TR("显示当前变焦镜头精确焦距(如 50mm / S35)", "Show live lens focal length (e.g. 50mm / S35)");
+    case STR_SYN_DOF_DST_T:   return A7R3_TR("景深项: 对焦距离", "DoF Item: Distance");
+    case STR_SYN_DOF_DST_G:   return A7R3_TR("显示实时对焦距离 D (米 / 无穷远)", "Show real-time focus distance D (meters / INF)");
+    case STR_SYN_DOF_RNG_T:   return A7R3_TR("景深项: 景深范围", "DoF Item: Sharp Range");
+    case STR_SYN_DOF_RNG_G:   return A7R3_TR("显示近远清晰范围，达超焦距无穷远时亮绿", "Show near-far DoF; emerald highlight at INF");
+    case STR_SYN_DOF_HYP_T:   return A7R3_TR("景深项: 超焦距 H", "DoF Item: Hyperfocal");
+    case STR_SYN_DOF_HYP_G:   return A7R3_TR("显示当前光圈焦距的超焦距 H (风光估焦)", "Show hyperfocal distance H for current f & F");
+    case STR_SYN_DOF_MAG_T:   return A7R3_TR("景深项: 放大倍率", "DoF Item: Magnification");
+    case STR_SYN_DOF_MAG_G:   return A7R3_TR("显示微距/静物实时光学放大倍率 (如 1:3.2)", "Show live optical magnification (e.g. 1:3.2)");
+    case STR_SYN_DOF_BAR_T:   return A7R3_TR("景深项: 景深标尺条", "DoF Item: Scale Bar");
+    case STR_SYN_DOF_BAR_G:   return A7R3_TR("附加对数景深绿条、焦点白针与超焦距金标", "Attach logarithmic DoF bar + focus needle + H");
     case STR_SYN_RAWOV_SUB_T: return A7R3_TR("RAW 处理旁路", "RAW correction bypass");
     case STR_SYN_RAWOV_SUB_G:
         return rawov_guide(A7R3_TR("进入二级菜单逐项跳过机内 RAW 处理（天文摄影用，纯内存，默认关，关机恢复）",
@@ -3342,6 +3520,11 @@ static const char *lookup_synthetic_utf8(unsigned res_id)
             : ((a7r3_lut_get_caps() & 1)
                 ? a7r3_tr(MSG_T7_374)
                 : a7r3_tr(MSG_T7_375));
+    case STR_SYN_PAGE_SHOOT1_T: return A7R3_TR("拍摄功能增强1", "Shooting Enh. 1");
+    case STR_SYN_PAGE_SHOOT2_T: return A7R3_TR("拍摄功能增强2", "Shooting Enh. 2");
+    case STR_SYN_PAGE_DISP_T:   return A7R3_TR("显示功能增强", "Display Enh.");
+    case STR_SYN_PAGE_EXT_T:    return A7R3_TR("功能拓展", "Feature Ext.");
+    case STR_SYN_PAGE_CFG_T:    return A7R3_TR("拓展菜单设置", "Extension Settings");
     default:                  return NULL;
     }
 }
@@ -3797,6 +3980,33 @@ static int mgr_get_value_hook(void *mgr, int proc_id, int *out_val)
         case PROC_ID_EXT_AED_BOOST:
             *out_val = a7r3_aed_boost_get_enabled() ? 0 : 1;
             return 1;
+        case PROC_ID_EXT_DOF_ENABLE:
+            *out_val = a7r3_dof_hud_get_enabled() ? 0 : 1;
+            return 1;
+        case PROC_ID_EXT_DOF_POS:
+            *out_val = a7r3_dof_hud_get_pos();
+            return 1;
+        case PROC_ID_EXT_DOF_STYLE:
+            *out_val = a7r3_dof_hud_get_style();
+            return 1;
+        case PROC_ID_EXT_DOF_FOCAL:
+            *out_val = a7r3_dof_hud_get_item(A7R3_DOFHUD_BIT_FOCAL) ? 0 : 1;
+            return 1;
+        case PROC_ID_EXT_DOF_DIST:
+            *out_val = a7r3_dof_hud_get_item(A7R3_DOFHUD_BIT_DIST) ? 0 : 1;
+            return 1;
+        case PROC_ID_EXT_DOF_RANGE:
+            *out_val = a7r3_dof_hud_get_item(A7R3_DOFHUD_BIT_DOF) ? 0 : 1;
+            return 1;
+        case PROC_ID_EXT_DOF_HYPER:
+            *out_val = a7r3_dof_hud_get_item(A7R3_DOFHUD_BIT_HYPER) ? 0 : 1;
+            return 1;
+        case PROC_ID_EXT_DOF_MAG:
+            *out_val = a7r3_dof_hud_get_item(A7R3_DOFHUD_BIT_MAG) ? 0 : 1;
+            return 1;
+        case PROC_ID_EXT_DOF_BAR:
+            *out_val = a7r3_dof_hud_get_item(A7R3_DOFHUD_BIT_BAR) ? 0 : 1;
+            return 1;
         case PROC_ID_EXT_RAWOV_ALL:
         case PROC_ID_EXT_RAWOV_PGA:
         case PROC_ID_EXT_RAWOV_LIM28:
@@ -4175,7 +4385,7 @@ static int mgr_set_value_hook(void *mgr, int proc_id, int val)
                 unsigned p = 10u;
                 if (n < 0) n = 0;
                 if (n > A7R3_AED_MAX_MODELS) n = A7R3_AED_MAX_MODELS;
-                g_p4_nodes[3].count = 2 + n;
+                g_grp_shoot_nodes[8].count = 2 + n;
                 if (n >= 10) t[p++] = (char)('0' + (n / 10));
                 t[p++] = (char)('0' + (n % 10));
                 t[p++] = ' '; t[p++] = 'O'; t[p++] = 'K'; t[p] = '\0';
@@ -4186,6 +4396,33 @@ static int mgr_set_value_hook(void *mgr, int proc_id, int val)
             return 1; /* pure-RAM runtime switch, do not auto-save to flash/cfg */
         case PROC_ID_EXT_AED_BOOST:
             a7r3_aed_boost_set_enabled(val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_ENABLE:
+            a7r3_dof_hud_set_enabled(val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_POS:
+            a7r3_dof_hud_set_pos(val);
+            break;
+        case PROC_ID_EXT_DOF_STYLE:
+            a7r3_dof_hud_set_style(val);
+            break;
+        case PROC_ID_EXT_DOF_FOCAL:
+            a7r3_dof_hud_set_item(A7R3_DOFHUD_BIT_FOCAL, val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_DIST:
+            a7r3_dof_hud_set_item(A7R3_DOFHUD_BIT_DIST, val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_RANGE:
+            a7r3_dof_hud_set_item(A7R3_DOFHUD_BIT_DOF, val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_HYPER:
+            a7r3_dof_hud_set_item(A7R3_DOFHUD_BIT_HYPER, val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_MAG:
+            a7r3_dof_hud_set_item(A7R3_DOFHUD_BIT_MAG, val == 0 ? 1 : 0);
+            break;
+        case PROC_ID_EXT_DOF_BAR:
+            a7r3_dof_hud_set_item(A7R3_DOFHUD_BIT_BAR, val == 0 ? 1 : 0);
             break;
         case PROC_ID_EXT_RAWOV_ALL:
         case PROC_ID_EXT_RAWOV_PGA:
@@ -4330,6 +4567,9 @@ static int mgr_is_grayout_hook(void *mgr, int proc_id)
         return 1;
     if (proc_id == PROC_ID_EXT_AED_BOOST && !a7r3_aed_boost_is_ready())
         return 1;
+    if (proc_id >= PROC_ID_EXT_DOF_ENABLE && proc_id <= PROC_ID_EXT_DOF_SUBMENU &&
+        !a7r3_dof_hud_is_ready())
+        return 1;
     if (is_rawov_proc(proc_id) && !a7r3_raw_overrides_is_ready())
         return 1;
     if (is_dcal_proc(proc_id) && !a7r3_display_cal_is_ready())
@@ -4391,6 +4631,9 @@ static int mgr_is_grayout_val_hook(void *mgr, int proc_id, int val)
     if (proc_id == PROC_ID_EXT_PIXEL_BIN && !a7r3_pixel_bin_is_ready())
         return 1;
     if (proc_id == PROC_ID_EXT_AED_BOOST && !a7r3_aed_boost_is_ready())
+        return 1;
+    if (proc_id >= PROC_ID_EXT_DOF_ENABLE && proc_id <= PROC_ID_EXT_DOF_SUBMENU &&
+        !a7r3_dof_hud_is_ready())
         return 1;
     if (is_rawov_proc(proc_id) && !a7r3_raw_overrides_is_ready())
         return 1;
@@ -4576,6 +4819,7 @@ static int mgr_exec_hook(void *mgr, int proc_id)
             a7r3_vis_trig_reset();
             a7r3_raw_overrides_reset();
             a7r3_aed_boost_reset();
+            a7r3_dof_hud_reset();
             a7r3_config_mark_dirty();
             return 1;
         default:

@@ -14,6 +14,8 @@ Sony 固件。本仓库与 Sony、所列项目均无从属或背书关系。
 
 ### 1. 主要移植来源 A7R3 核心菜单与功能
 
+开发分支 V2.26-dev 在以下稳定基线上选择移植同一项目 [v3.7.4](https://github.com/Kevin2651486613/a7r3-ram-extension-menu/tree/7d2bc9a6546d7e177abd44b19b47536d46b6f89e) 的光学景深 HUD、配置及五页菜单，沿用 GPL-3.0。具体改动见 [V2.26 开发记录](docs/PORT-V226.md)。
+
 - 项目：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
 - 版本/提交：`v3.7.3`，commit
   `64c4ecb66e65d3f8e01a5141470b4c7f6e703256`

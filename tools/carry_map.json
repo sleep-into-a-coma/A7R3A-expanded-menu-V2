@@ -786,5 +786,21 @@
   "RT_PTP_MAKE_DAT_HDR_OFF": {
     "source": "A7R3A fw1.00: checked exported symbol for remote_transfer",
     "value": 46891
+  },
+  "PA_OPT_DIST_01MM": {
+    "source": "A7R3A fw1.00: distance +0xfc in lens telemetry",
+    "value": 70478224
+  },
+  "PA_OPT_BLOCK_179C": {
+    "source": "A7R3A fw1.00: magnification and focal length +0x12",
+    "value": 73575972
+  },
+  "PA_OPT_IRIS_TARGET": {
+    "source": "A7R3A fw1.00: us_Iris1 u16 descriptor at 0x64732674, camera check pending",
+    "value": 73780416
+  },
+  "PA_OPT_APSC_FLAG": {
+    "source": "A7R3A fw1.00: crop flag at camera context +0x1e4",
+    "value": 73472092
   }
 }

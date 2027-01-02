@@ -1,6 +1,6 @@
-# build.ps1 - A7R3A port of the latest upstream a7r3-ram-extension-menu
+# build.ps1 - independently maintained A7R3A menu with selected R3 features
 #
-# Pipeline:  vendor (pristine latest) -> build/src (rebase + A7R3A patches
+# Pipeline:  vendor (adapted sources) -> build/src (rebase + A7R3A patches
 #            + local overrides) -> addon_lut.so -> doctor/undef checks.
 #
 #   .\build.ps1                 full build
@@ -52,7 +52,9 @@ $sys = Join-Path $root "sysroot"
 if (-not $Out) { $Out = Join-Path $root "build\addon_lut.so" }
 
 # ---------------------------------------------------------------- 1. rebase
-Write-Host "[1/6] rebase latest upstream -> build/src" -ForegroundColor Cyan
+& $py (Join-Path $root "tools\check_feature_origins.py")
+if ($LASTEXITCODE -ne 0) { throw "feature origin check failed" }
+Write-Host "[1/6] rebase A7R3A sources -> build/src" -ForegroundColor Cyan
 & $py (Join-Path $root "tools\rebase_latest.py")
 if ($LASTEXITCODE -ne 0) { throw "rebase_latest.py failed" }
 Write-Host "[1b/6] runtime i18n catalog check" -ForegroundColor Cyan
@@ -105,7 +107,7 @@ $moduleNames = @(
     "a7r3_long_exp.c", "a7r3_kmod.c",
     "a7r3_sw_jpeg.c", "a7r3_double_exp.c", "a7r3_wb_ext.c", "a7r3_ptp_raw.c", "a7r3_liro.c",
     "a7r3_gyro_log.c", "a7r3_laea5.c", "a7r3_pixel_bin.c", "a7r3_ftp_sync.c", "a7r3_vis_trig.c",
-    "a7r3_raw_overrides.c", "a7r3_remote_transfer.c", "a7r3_af_limit.c",
+    "a7r3_raw_overrides.c", "a7r3_remote_transfer.c", "a7r3_af_limit.c", "a7r3_dof_hud.c",
     "a7r3_aed_switcher.c", "a7r3_aed_boost.c",
     "a7r3_feature_stubs.c"
 )
@@ -171,7 +173,7 @@ if ($LASTEXITCODE -ne 0) { throw "aspect43 fix regression check failed" }
 & $py (Join-Path $root "tools\check_liro_fix.py") $Out
 if ($LASTEXITCODE -ne 0) { throw "LIRO build regression check failed" }
 & $py (Join-Path $root "tools\check_v361_carry.py")
-if ($LASTEXITCODE -ne 0) { throw "v3.7.3 / V2.25 carry check failed" }
+if ($LASTEXITCODE -ne 0) { throw "v3.7.4 / V2.26-dev carry check failed" }
 
 if ((Get-Item -LiteralPath $Out).Length -gt 3MB) { throw "addon exceeds the 3 MiB persistence limit" }
 Write-Host "[6/6] done" -ForegroundColor Cyan

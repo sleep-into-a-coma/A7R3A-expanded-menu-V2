@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Guard the A7R3A port while carrying upstream v3.7.3.
+"""Guard the A7R3A port while carrying upstream v3.7.4.
 
 This is intentionally a source-marker check.  It does not replace camera
 validation; it prevents the most damaging failure mode from the earlier
-merge: silently losing A7R3A fixes or compiling new v3.7.3 features as
+merge: silently losing A7R3A fixes or compiling new v3.7.4 features as
 no-op stubs while leaving their menu rows present.
 """
 from __future__ import annotations
@@ -61,7 +61,7 @@ def main() -> int:
     require("modules/a7r3_lv_wave.c", "LV_UI_SETTLE_MS")
     require("modules/a7r3_aspect43.c", "Do not free replaced sub-array entries")
 
-    # New v3.6.1/v3.7.3 modules and their A7R3A runtime bases.  The VU3/VU5 playback
+    # New v3.6.1/v3.7.4 modules and their A7R3A runtime bases.  The VU3/VU5 playback
     # zoom/delete view hooks are intentionally guarded: the dumped A7R3A
     # fw1.00 library set contains viewUnified2/4/7, not the R3 v3.10 pair.
     require("modules/a7r3_pb_focus.c",
@@ -86,7 +86,7 @@ def main() -> int:
     build = (ROOT / "build.ps1").read_text(encoding="utf-8", errors="replace")
     if re.search(r"A7R3_FEAT_[A-Z0-9_]+=0", build):
         raise SystemExit("carry check failed: a v3.6.1 feature is disabled in build.ps1")
-    for module in ("a7r3_gyro_log.c", "a7r3_laea5.c", "a7r3_pixel_bin.c",
+    for module in ("a7r3_dof_hud.c", "a7r3_gyro_log.c", "a7r3_laea5.c", "a7r3_pixel_bin.c",
                    "a7r3_ftp_sync.c", "a7r3_vis_trig.c", "a7r3_raw_overrides.c"):
         if module not in build:
             raise SystemExit(f"carry check failed: {module} is not compiled")
@@ -100,16 +100,34 @@ def main() -> int:
     for install in (
         "a7r3_gyro_log_install", "a7r3_laea5_install", "a7r3_pixel_bin_install",
         "a7r3_ftp_sync_install", "a7r3_vis_trig_install",
-        "a7r3_raw_overrides_install",
+        "a7r3_raw_overrides_install", "a7r3_dof_hud_install",
     ):
         if f"{install}();" not in entry:
             raise SystemExit(f"carry check failed: {install} is not called by the A7R3A entry")
     if "a7r3_raw_overrides_remove();" not in entry:
         raise SystemExit("carry check failed: RAW overrides are never restored at unload")
-    if "SDK_PORT_UPSTREAM=v3.7.3" not in entry:
-        raise SystemExit("carry check failed: A7R3A entry does not report upstream v3.7.3")
-    if 'A7R3_EXT_VERSION       "V2.25"' not in read("core/a7r3_version.h"):
-        raise SystemExit("carry check failed: version header is not V2.25")
+    require("modules/a7r3_dof_hud.c", "0x04336990u", "0x0462AE24u", "0x0465CCC0u", "0x0461185Cu",
+            'a7r3_open("/dev/mem", A7R3_O_RDONLY, 0)')
+    require("core/a7r3_fb.c", "g_dofh_under_a", "ov_slot_tick_locked(&g_dof_hud_slot,")
+    menu = read("modules/a7r3_native_tab7.c")
+    require("modules/a7r3_native_tab7.c", "g_tab7_page_ptrs, 5, &g_tab7_props",
+            "g_grp_shoot_nodes[8].count = 2 + n", "a7r3_dof_hud_reset();")
+    for idx, count in enumerate((6, 3, 5, 6, 3)):
+        require("modules/a7r3_native_tab7.c",
+                f"&g_page_nodes[{idx}], node_vptr, g_p{idx+1}_ptrs, {count},")
+        nodes = re.findall(rf"zero_node\(&g_p{idx+1}_nodes\[(\d+)\]", menu)
+        if sorted(map(int, nodes)) != list(range(count)):
+            raise SystemExit(f"unexpected Tab 7 page {idx+1} rows")
+    if not re.search(r"&g_p3_nodes\[1\],\s*node_vptr,\s*g_sub_dof_page_ptrs,\s*2,", menu):
+        raise SystemExit("DoF HUD missing from display page")
+    require("modules/a7r3_config.c", '"dof_hud.enable"', '"dof_hud.mask"', '"dof_hud.style"', '"dof_hud.pos"')
+    for action in ("tick()", "remove()", "set_enabled(0)"):
+        if f"a7r3_dof_hud_{action};" not in entry:
+            raise SystemExit(f"missing DoF HUD {action}")
+    if "SDK_PORT_UPSTREAM=v3.7.4" not in entry:
+        raise SystemExit("carry check failed: A7R3A entry does not report upstream v3.7.4")
+    if 'A7R3_EXT_VERSION       "V2.26-dev"' not in read("core/a7r3_version.h"):
+        raise SystemExit("carry check failed: version header is not V2.26-dev")
 
     # A7R3A RAW override addresses and guards.  These values were derived from
     # the A7R3A av-cam.bin, not copied from the R3 table in vendor/.
@@ -183,7 +201,7 @@ def main() -> int:
     if missing:
         raise SystemExit(f"carry check failed: old config keys missing: {missing}")
 
-    print("[OK] V2.25 carry markers, full v3.7.3 modules, RAW overrides and A7R3A bases present")
+    print("[OK] V2.26-dev carry markers, full v3.7.4 modules, RAW overrides and A7R3A bases present")
     return 0
 
 

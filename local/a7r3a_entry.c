@@ -42,6 +42,7 @@
 #include "a7r3_ftp_sync.h"
 #include "a7r3_aed_switcher.h"
 #include "a7r3_aed_boost.h"
+#include "a7r3_dof_hud.h"
 #include "a7r3_version.h"
 #include "a7r3_config.h"
 #include "a7r3_native_tab7.h"
@@ -141,7 +142,7 @@ static void *native_tab7_worker(void *arg)
     a7r3_log_init("/tmp_bt/addon.log");
     a7r3_log_str("SDK_TAB7_ALIVE\n");
     a7r3_log_str("SDK_A7R3A_PORT_ALIVE\n");
-    a7r3_log_str("SDK_PORT_UPSTREAM=v3.7.3\n");
+    a7r3_log_str("SDK_PORT_UPSTREAM=v3.7.4\n");
     a7r3_log_str("SDK_EXT_VER=" A7R3_EXT_VERSION "\n");
     install_fault_handlers();
     a7r3_maps_reload();
@@ -212,6 +213,7 @@ static void *native_tab7_worker(void *arg)
     a7r3_ftp_sync_install();
     a7r3_aed_switcher_install();
     a7r3_aed_boost_install();
+    a7r3_dof_hud_install();
     a7r3_radial_menu_install();
 
     if (a7r3_native_tab7_install() != 0) {
@@ -240,6 +242,7 @@ static void *native_tab7_worker(void *arg)
                 a7r3_pb_focus_set_enabled(0);
                 a7r3_pb_wave_set_mode(0);
                 a7r3_lv_wave_set_mode(0);
+                a7r3_dof_hud_set_enabled(0);
                 a7r3_shutter_sfx_set_enabled(0);
                 a7r3_menu_touch_set_enabled(0);
                 a7r3_gesture_set_enabled(0);
@@ -257,6 +260,7 @@ static void *native_tab7_worker(void *arg)
                 a7r3_ftp_sync_remove();
                 a7r3_aed_switcher_remove();
                 a7r3_aed_boost_remove();
+                a7r3_dof_hud_remove();
                 a7r3_wb_ext_remove();
                 a7r3_dexp_remove();
                 a7r3_ev_dial_remove();
@@ -325,6 +329,7 @@ static void *native_tab7_worker(void *arg)
             a7r3_pb_wave_tick();
         }
         a7r3_lv_wave_tick();
+        a7r3_dof_hud_tick();
         a7r3_disp_state_tick();
         a7r3_audio_pos_set_moved(a7r3_lv_wave_get_mode() != A7R3_LV_WAVE_OFF);
         a7r3_radial_menu_tick();

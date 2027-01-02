@@ -2,8 +2,8 @@
 #define A7R3_VERSION_H
 
 /* Single source of truth for plugin version metadata (shown in Tab 7 -> 版本).
- * A7R3A port based on upstream v3.7.3. */
-#define A7R3_EXT_VERSION       "V2.25"
+ * A7R3A port based on upstream v3.7.4. */
+#define A7R3_EXT_VERSION       "V2.26-dev"
 #define A7R3_EXT_AUTHOR        "code11 / A7R3A V2"
 #define A7R3_EXT_TARGET        "ILCE-7RM3A fw1.00"
 
