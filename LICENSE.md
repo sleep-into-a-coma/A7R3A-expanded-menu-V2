@@ -1,4 +1,4 @@
-# Licenses, upstream projects, and component inventory
+# Licenses, primary upstream, historical references, and component inventory
 
 A7R3A 拓展菜单 V2.25 is an independent, unofficial open-source project for
 ILCE-7RM3A (fw 1.00 / build `37161_01.2021032401`). It is not affiliated with or
@@ -7,20 +7,20 @@ endorsed by Sony, Kevin2651486613, or 1219864497a-tech.
 Current source repository:
 <https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>
 
-## Two upstream code projects
+## Primary upstream and historical reference
 
 | Role | Project | Ref | License |
 |---|---|---|---|
 | Core menu / feature upstream | [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) | `v3.7.3`, commit `64c4ecb66e65d3f8e01a5141470b4c7f6e703256` | GPL-3.0 |
-| A7R3A port upstream | [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu) | tag `V1.80`, commit `f026721553eaf3b7159a0389c43afd885fa220d2` (2026-12-12) | GPL-3.0 |
+| Early A7R3A port and mobile injection reference | [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu) | tag `V1.80`, commit `f026721553eaf3b7159a0389c43afd885fa220d2` (2026-12-12) | GPL-3.0 |
 
 - The core upstream v3.7.3 tree is the basis of `vendor/upstream-src/` (with A7R3A
   fixes) and of the menu, touch, playback/live-view scope, focus, display
   calibration, video, configuration, WB_EXT and PTP RAW modules.
-- The A7R3A V1.80 project supplied the ILCE-7RM3A offset tables, RAM-injection
+- The A7R3A V1.80 project served as an early port and mobile injection workflow reference. Its reused code supplied the ILCE-7RM3A offset tables, RAM-injection
   chain, driver automation, and the original R3A LUT/WiFi/BULB14/STAPLE/LUT-view
   work extended by V2.00 through V2.25.
-- See [NOTICE.md](NOTICE.md) for the full upstream attribution and third-party
+- See [NOTICE.md](NOTICE.md) for the full attribution and third-party
   notices.
 
 ## Overall license of this distribution

@@ -60,18 +60,18 @@
 > ABI 2 loader 也从 A 槽 `seq=9` 完成真冷启动。固化的高风险性质不变；不能接受风险者请
 > 只用默认纯 RAM 注入。
 
-## 两个上游项目
+## 主要上游与历史参考
 
-本独立版建立在以下两个上游项目之上，特此明确署名：
+本项目主要移植 A7R3 的核心菜单与功能。早期 A7R3A 项目提供了移植和手机注入流程参考，相关代码与素材继续保留署名。
 
 1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
    `v3.7.3`（tag `v3.7.3`，commit `64c4ecb66e65d3f8e01a5141470b4c7f6e703256`），GPL-3.0。\
    `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单，以及 v3.4 新增的白平衡增强（WB_EXT）与 USB 3.0 PTP RAW 直出模块；默认主包只移植相机端 RAM 功能，未导入上游桌面端和固化安装器。可选固化包作为单独的高风险附件分发。
-2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
+2. **A7R3A 早期移植参考**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
-   本版沿用其 ILCE-7RM3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/实时浮窗等 R3A 侧基础。
+   早期版本参考其 ILCE-7RM3A 适配、RAM 注入链路与手机注入流程。沿用的偏移表、驱动管理及 LUT/WiFi/B 门/STAPLE/实时浮窗等代码保留原始声明。
 
-旧版 V1.80 文件中的 MIT 声明保存在 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt)；完整来源与第三方素材说明见 [NOTICE.md](NOTICE.md)。本项目为独立第三方修改，与 Sony 及上述两个上游项目均无从属或背书关系。
+旧版 V1.80 文件中的 MIT 声明保存在 [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt)；完整来源与第三方素材说明见 [NOTICE.md](NOTICE.md)。本项目为独立第三方修改，与 Sony 及上述项目均无从属或背书关系。
 
 ---
 
@@ -308,7 +308,7 @@ git push origin main
   固化逐步操作指南：[docs/PERSIST-GUIDE.md](docs/PERSIST-GUIDE.md)；
   V2.10（上游 v3.3 移植）的历史记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
   V2.00 的移植过程与设计记录：[docs/PORT-V200.md](docs/PORT-V200.md)。
-- **两个上游项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
+- **主要上游与历史参考项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
 - 整体许可 **GPL-3.0-only**；组件清单、旧 MIT 声明、字体 OFL 与第三方 LUT 说明：
   [LICENSE.md](LICENSE.md)、[licenses/](licenses/)。
 - 随包 `lut/*.bin` 来自 YN-error/a7r3-toolkit ← dino2048/ZV-E10-Custom-LUT，GPL-3.0；

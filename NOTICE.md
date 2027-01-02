@@ -1,16 +1,16 @@
-# NOTICE — 两个上游项目与第三方声明
+# NOTICE — 主要上游、历史参考与第三方声明
 
 A7R3A 拓展菜单 V2.25 是一个**独立、非官方**的第三方开源项目，面向
 ILCE-7RM3A（fw 1.00 / build `37161_01.2021032401`），只写入运行内存，不修改
-Sony 固件。本仓库与 Sony、两个上游项目均无从属或背书关系。
+Sony 固件。本仓库与 Sony、所列项目均无从属或背书关系。
 
 独立仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：GNU GPL v3（见 [LICENSE](LICENSE)）；原 A7R3A 移植代码中的 MIT
 许可与字体授权见 [LICENSE.md](LICENSE.md) 和 `licenses/`。
 
-## 两个上游项目（重点署名）
+## 主要上游与历史参考
 
-### 1. 核心菜单与功能上游
+### 1. 主要上游：A7R3 核心菜单与功能
 
 - 项目：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
 - 版本/提交：`v3.7.3`，commit
@@ -22,21 +22,21 @@ Sony 固件。本仓库与 Sony、两个上游项目均无从属或背书关系�
   本仓库对原树做了 R3A 偏移、界面、内核 ABI 和稳定性修补；上游版权归原项目
   作者所有，原始许可证和版权声明继续有效。
 
-### 2. A7R3A 移植上游
+### 2. A7R3A 早期移植与手机注入流程参考
 
 - 项目：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)
 - 版本：**V1.80**（发布标签 `V1.80`，commit
   `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12）
 - 许可：**GPL-3.0**
-- 本仓库中的使用：V2.00 起继续沿用该 V1.80 移植的 ILCE-7RM3A 偏移表、RAM 注入
+- 本仓库中的使用：V2.00 起参考该 V1.80 移植及手机注入流程，沿用的 ILCE-7RM3A 偏移表、RAM 注入
   链路、驱动管理脚本，以及 LUT 用户态、5GHz WiFi、B门 14-bit、STAPLE、实时
-  LUT 浮窗等 R3A 侧基础；并在其上合入上游 v3.4 菜单、WB_EXT、PTP RAW 与新的
+  LUT 浮窗等 R3A 侧基础；核心菜单与后续功能主要移植自 A7R3 项目，包括 WB_EXT、PTP RAW 与新的
   FL4 内核 ABI。
-- 该上游 V1.80 的部分历史源文件带有 MIT 版权声明；这些声明保留在
+- 该参考项目 V1.80 的部分历史源文件带有 MIT 版权声明；这些声明保留在
   [licenses/MIT-A7R3A.txt](licenses/MIT-A7R3A.txt)。包含 GPL-3.0 上游代码的
   整体发行版仍按 GPL-3.0 分发。
 
-## 第三方素材（不属于上述两个代码上游）
+## 第三方素材（独立于上述项目）
 
 - `lut/*.bin`：来自 [YN-error/a7r3-toolkit](https://github.com/YN-error/a7r3-toolkit)
   的 `prebuilt/lut/`，原始来源为

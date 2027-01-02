@@ -16,7 +16,7 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 ## 版本与来源
 
 - 版本：**V2.25**（2027-01-02，上游 v3.7.3 移植版），ILCE-7RM3A fw 1.00。
-- 两个上游项目必须保留署名：
+- 主要上游与历史参考项目的署名均予保留。
   - [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
     `v3.7.3`（tag `v3.7.3`，commit `64c4ecb66e65d3f8e01a5141470b4c7f6e703256`），GPL-3.0。
   - [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)
