@@ -1,19 +1,19 @@
 {
   "schema": 1,
-  "update_id": "20270101-v224-48acfc31",
-  "menu_version": "V2.24",
-  "payload_commit": "d41333ea368f2e68ce6b9bd2f593bb85c8512216",
+  "update_id": "20270102-v225-c2946acf",
+  "menu_version": "V2.25",
+  "payload_commit": "2f10abdbfebb5934752fa40e7d98b4de139567c4",
   "min_app_version_code": 16,
   "assets": {
     "addon": {
       "path": "dist/addon_lut.so",
-      "size": 3006684,
-      "sha256": "48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f"
+      "size": 954452,
+      "sha256": "c2946acfe8c2ca7d3d0eccb4da6ab272c3a1c54fa5ceefccf4b9a17c0ee4aebf"
     },
     "kernel": {
       "path": "dist/a7r3_fl4_r3a.ko",
-      "size": 56724,
-      "sha256": "124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a"
+      "size": 56000,
+      "sha256": "bde86bf26faa1139173914c53b4765de27f624d990510ab9159249b92bd07821"
     },
     "dma": {
       "path": "prebuilt/a7r3_dma.ko",

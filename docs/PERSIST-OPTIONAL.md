@@ -1,7 +1,7 @@
 # 可选固化包（默认不安装 · 高风险）
 
-> **2027-01-01 · V2.24** 对应 `A7R3A-Persist-V2.24-Optional.zip`，包含插件 `48acfc31…`、FL4 `124ede28…`、原 DMA 和 ABI 2 loader。
-> 2026-12-30 完成冷启动的是 V2.24-dev 候选版（`5a0f1a69…`，A 槽 `seq=15`）。正式插件和固化安装器本轮仅做离线验证。
+> **2027-01-02 · V2.25** 对应 `A7R3A-Persist-V2.25-Optional.zip`，包含插件 `c2946acf…`、FL4 `bde86bf2…`、原 DMA 和 ABI 2 loader。
+> 机主在现有 ABI 2 加载器上确认 V2.25-dev2 候选版（A 槽 seq=17）机背校色测试通过。正式插件和固化安装器本轮仅做离线验证。
 
 > **先读危险警告**
 >
@@ -27,19 +27,19 @@
 
 ## 获取方式
 
-可选固化包是 [V2.24 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.24)
+可选固化包是 [V2.25 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)
 的独立附件，**不在**默认菜单源码 zip 内，也不会被默认一键注入或手机 APK 自动调用：
 
-- `A7R3A-Persist-V2.24-Optional.zip`
-- `A7R3A-Persist-V2.24-Optional-SHA256SUMS.txt`
+- `A7R3A-Persist-V2.25-Optional.zip`
+- `A7R3A-Persist-V2.25-Optional-SHA256SUMS.txt`
 
-归档为 16,473,583 B，SHA-256
-`2d4d5940d0655b1a78ccaa271784d63ab3154d13433abbb8eebe3212d1599ce4`。
+归档为 14,902,838 B，SHA-256
+`d95b21ee3a3b788c233bf92988d8de8f0d058839060195de0fe17c880881e890`。
 发布包通过归档 CRC、文件校验和 90 项离线测试。模拟器采用 V2 的 ABI 2，拒绝 ABI 3 清单。
 它不包含制作机的真实相机 Flash/WBI 备份、测试临时文件或安装日志。
 
 包内包含 Windows 脚本、预置的 SD 卡 `A7R3EXT\PERSIST` 槽（A/`seq=1`）、ABI 2 持久
-loader、V2.24 菜单 addon、新版 FL4 与原 DMA、只读 `nflasha10` 备份
+loader、V2.25 菜单 addon、新版 FL4 与原 DMA、只读 `nflasha10` 备份
 helper、完整风险与恢复指南以及离线测试。真实相机的 Flash/WBI 备份、安装日志和测试
 临时文件属于制作机个人数据，**不进入发布包**。
 
@@ -47,11 +47,11 @@ helper、完整风险与恢复指南以及离线测试。真实相机的 Flash/W
 
 - 适用：**ILCE-7RM3A fw 1.00 / build `37161_01.2021032401`**，Windows 10/11，Python 3.8+。
   其它机型/固件不要使用。
-- **V2.24 当前包内插件**：addon
-  **`48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f`**
-  （3,006,684 B），与 V2.24 `dist/addon_lut.so` 相同；FL4
-  **`124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a`**
-  （56,724 B）；DMA `263e6b77…`（10,512 B）与 ABI 2 loader `ffaabdd…`（225,952 B）
+- **V2.25 当前包内插件**：addon
+  **`c2946acfe8c2ca7d3d0eccb4da6ab272c3a1c54fa5ceefccf4b9a17c0ee4aebf`**
+  （954,452 B），与 V2.25 `dist/addon_lut.so` 相同；FL4
+  **`bde86bf26faa1139173914c53b4765de27f624d990510ab9159249b92bd07821`**
+  （56,000 B）；DMA `263e6b77…`（10,512 B）与 ABI 2 loader `ffaabdd…`（225,952 B）
   未变。
 - **V2.22fix 载荷实机冷启动（2026-12-30）**：见上方日志。它验证最终载荷组合的真实启动，
   不验证新可选 ZIP 的安装器整套流程；安装器、槽规划与打包由离线测试覆盖。
@@ -62,7 +62,7 @@ helper、完整风险与恢复指南以及离线测试。真实相机的 Flash/W
   `SDK_INSTALL_COMPLETE`、`SDK_PTP_RAW=BURST15_OK`、`LIBS_READY`、`SDK_KMOD_DMA=LOADED`、
   `HOOK_OK`，无 `SDK_FAULT`。用户真机复测通过。更早的 2026-12-28 使用
   `d89bde13…`（2,265,592 B）完成冷启动，`STATE.BIN=OK slot=A seq=1`。这些是历史证据，
-  不应冒充 V2.24 安装器的真机验收。
+  不应冒充 V2.25 安装器的真机验收。
 - **历史启动失败修复（现仍继承）**：旧 FL4 在 WB 扩展周期查询时与 loader 健康重探争锁，
   可能返回 `EBUSY` 并使启动以 `ARMED_RC=13` 留下 `STATE=TRYING`；旧 addon 在配置含
   `aspect43=0` 时重复执行启动早期关闭路径，导致 SIGSEGV（`ARMED_RC=12`、`SDK_FAULT=0xb`）。
@@ -124,8 +124,8 @@ helper、完整风险与恢复指南以及离线测试。真实相机的 Flash/W
 
 如果只是日常使用、不想承担不可逆风险，请使用：
 
-- Windows：V2.24 主 zip 内的 `一键注入.cmd`（纯 RAM，重新开机需再次注入）。
-- Android：A7R3A Injector 2.0.3 APK（纯 RAM，不提供固化入口）。
+- Windows：V2.25 主 zip 内的 `一键注入.cmd`（纯 RAM，重新开机需再次注入）。
+- Android：A7R3A Injector 2.0.4 APK（纯 RAM，不提供固化入口）。
 
 这两条默认路径不运行任何 Flash 写入，也不读取/依赖可选固化包。测试可选固化包前请先
 接受可能无法开机/变砖的风险。

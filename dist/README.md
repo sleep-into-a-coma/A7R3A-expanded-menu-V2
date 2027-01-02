@@ -1,12 +1,12 @@
-# dist — A7R3A 拓展菜单 V2.24（上游 v3.6.2 移植版）
+# dist — A7R3A 拓展菜单 V2.25（上游 v3.7.3 移植版）
 
-本目录为 V2.24 正式文件。请同时更新插件和 FL4。配套 Android 2.0.3 及可选固化包在 GitHub Release 单独下载。
-详见 [发布说明](../docs/V2.24-RELEASE.md)。
+本目录为 V2.25 正式文件。请同时更新插件和 FL4。配套 Android 2.0.4 及可选固化包在 GitHub Release 单独下载。
+详见 [发布说明](../docs/V2.25-RELEASE.md)。
 
 | 文件 | 用途 | 大小 | SHA-256（前 16 位） |
 |---|---|---:|---|
-| `addon_lut.so` | 菜单模块（V2.24；RAW 处理旁路 / 视觉抓拍 / LIRO 与关闭安全路径 / STAPLE / aspect43 / WB 增强 / USB RAW） | 3,006,684 B | `48acfc31b3e75ce9` |
-| `a7r3_fl4_r3a.ko` | FL4 内核模块（RAW 处理旁路 / 14-bit B 门 / 4:3 / 视频 / 长曝 / WB_EXT + LPF 阻尼 / 健康探针竞态修复） | 56,724 B | `124ede2871109b2a` |
+| `addon_lut.so` | 菜单模块（V2.25；RAW 处理旁路 / 视觉抓拍 / LIRO 与关闭安全路径 / STAPLE / aspect43 / WB 增强 / USB RAW） | 954,452 B | `c2946acfe8c2ca7d` |
+| `a7r3_fl4_r3a.ko` | FL4 内核模块（RAW 处理旁路 / 14-bit B 门 / 4:3 / 视频 / 长曝 / WB_EXT + LPF 阻尼 / 健康探针竞态修复） | 56,000 B | `bde86bf26faa1139` |
 | `a7r3_dma.ko` | A7R3A 适配 DMA（PTP RAW slot tracking） | 10,512 B | `263e6b77dd5491ff` |
 
 完整校验见 `SHA256SUMS.txt`。`dist\addon_lut.so` 与构建输出 `build\addon_lut.so`
@@ -15,35 +15,37 @@ FL4 内核模块使用仓库根 `prebuilt\a7r3_fl4_r3a.ko`（与 `dist\a7r3_fl4_
 
 ## 版本与来源
 
-- 版本：**V2.24**（2027-01-01，上游 v3.6.2 移植版），ILCE-7RM3A fw 1.00。
+- 版本：**V2.25**（2027-01-02，上游 v3.7.3 移植版），ILCE-7RM3A fw 1.00。
 - 两个上游项目必须保留署名：
   - [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
-    `v3.6.2`（tag `v3.6.2`，commit `89a99d379c49da510aa9f590b92491ea206d075a`），GPL-3.0。
+    `v3.7.3`（tag `v3.7.3`，commit `64c4ecb66e65d3f8e01a5141470b4c7f6e703256`），GPL-3.0。
   - [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)
     `V1.80`（tag `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`），GPL-3.0。
 - 整体许可 GPL-3.0-only；完整上游/第三方声明见 `..\NOTICE.md`、`..\LICENSE.md`。
 - 独立仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>。
-- 版本记录见 [V2.24](../docs/V2.24-RELEASE.md)。
+- 版本记录见 [V2.25](../docs/V2.25-RELEASE.md)。
   V2.10 的历史记录：`..\docs\PORT-V33.md`。
 
 ## 配套手机端
 
-**A7R3A Injector 2.0.3**（包名 `com.a7r3a.otg`，versionCode 20）：
-`A7R3A-Injector-Mobile-2.0.3.apk`，1,797,326 B，SHA-256
-`77c874949bbc4a07ebe0cf15bcf08839f4dd56de6b2cb228da46d642bd5bd6ab`。
-APK 随 V2.24 Release 发布，内置插件 `48acfc31…`、FL4 `124ede28…`、DMA 与原 loader。
+**A7R3A Injector 2.0.4**（包名 `com.a7r3a.otg`，versionCode 21）：
+`A7R3A-Injector-Mobile-2.0.4.apk`，1,010,894 B，SHA-256
+`c80102aac4265ee624d9a2fb9839f21342ce6ca7333717e05c870a82e198827b`。
+APK 随 V2.25 Release 发布，内置插件 `c2946acf…`、FL4 `bde86bf2…`、DMA 与原 loader。
 界面改为可折叠侧栏 + 底部 `注入/监视/传输/设置` 四页，设置可读取本仓库
 `update/manifest.json` 更新 addon/FL4/DMA；附带 6 个 LUT 包与 7 个 WAV 快门音效，
 其中一个 LUT 可随注入进 RAM、LUT/WAV 可经用户授权的相机 SD 树写入。RAW 页含手机本地
 ARW2 最新帧预览和“实时监看最新帧（不逐帧存盘）”模式。真机 UI/更新/资源/拉帧仍待复测。
-当前 `update/manifest.json` 为 `20270101-v224-48acfc31`（`menu_version=V2.24`、
-addon `48acfc31…`、FL4 `124ede28…`），与 2.0.3 内置载荷一致；2.0.0 及以上仍可在
+当前 `update/manifest.json` 为 `20270102-v225-c2946acf`（`menu_version=V2.25`、
+addon `c2946acf…`、FL4 `bde86bf2…`），与 2.0.4 内置载荷一致；2.0.0 及以上仍可在
 设置中检查更新获取同一载荷。本轮 APK 只做离线签名/载荷校验，未在手机上重新安装或复测
 UI/更新器/RAW。
 说明见 [手机注入](../docs/MOBILE-INJECT.md) 与
 `..\docs\PTP-RAW-R3A.md`；更新协议见 `..\update\README.md`。
 
 ## 验证状态
+
+- V2.25-dev2 机背校色已通过机主实测。正式版只调整了版本标识。其余历史验证记录适用于各自版本。
 
 - `addon_lut.so` 强未定义符号 0（弱引用 5 个可空）；FL4/DMA 为当前 `prebuilt/` 中对应产物的同字节副本。
 - **WB_EXT 核心与 LPF 阻尼**：A7R3A FL4 已能注入，日志 `SDK_WB_READY=1`，WB 核心经用户验证；
@@ -77,15 +79,15 @@ UI/更新器/RAW。
 
 ## 固化与 Flash 风险
 
-默认的一键注入与手机 APK 只做纯 RAM 注入，不写 Flash，拔电池即恢复。V2.24 Release
-另附独立的 PC 可选包 `A7R3A-Persist-V2.24-Optional.zip`，**默认不安装**：它会把 ABI 2 持久 loader 写入相机内部
+默认的一键注入与手机 APK 只做纯 RAM 注入，不写 Flash，拔电池即恢复。V2.25 Release
+另附独立的 PC 可选包 `A7R3A-Persist-V2.25-Optional.zip`，**默认不安装**：它会把 ABI 2 持久 loader 写入相机内部
 Flash 的 `/etc/A7R3PRE.SO` 与 `/etc/ld.so.preload`，并可能需另行授权用官方接口失效
 `/dev/nflasha5` 的 WBI 休眠快照。**错误、兼容性失败、机型/固件不匹配或写入中断电，都
 可能导致相机无法开机/变砖，严重时需服务模式或维修。**
 
 该固化方案于 2026-12-28 用较早的 `d89bde13…` 插件实测冷启动成功；2026-12-29 的 V2.21
 可选包真冷启动成功（`STATE=OK slot=B seq=3`）；2026-12-30 的 V2.22fix 最终 clean 载荷
-组合又从 A 槽 `seq=9` 真冷启动成功。V2.24 可选 ZIP 的
+组合又从 A 槽 `seq=9` 真冷启动成功。V2.25 可选 ZIP 的
 安装器整套流程本轮未重新真机重跑。
 包内的 `1c1eeb23…`、V2.20 `426be539…` 及旧 FL4 等中间组合保留为历史记录。
 完整危险警告、备份、失败恢复与卸载步骤见 `..\docs\PERSIST-OPTIONAL.md`，以及可选固化

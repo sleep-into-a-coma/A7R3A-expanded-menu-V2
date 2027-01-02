@@ -258,7 +258,7 @@ Write-Host "=== A7R3A 拓展菜单 V2.25-dev 分支（请核对选用的插件�
     # 这样“换一份 .so 再注入”不需要去覆盖 build\ 里的文件。
     $So = Resolve-ModulePath $So $Build -DefaultLut
     if (-not $Kmod) {
-        # Keep the V2.24 dist fallback paired with its own FL4.
+        # Keep the V2.25 dist fallback paired with its own FL4.
         $folder = if ([IO.Path]::GetFullPath($So) -eq (Join-Path $root "dist\addon_lut.so")) { "dist" } else { "prebuilt" }
         $Kmod = Join-Path $root "$folder\a7r3_fl4_r3a.ko"
     }

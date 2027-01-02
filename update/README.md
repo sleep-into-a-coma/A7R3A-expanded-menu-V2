@@ -3,10 +3,10 @@
 Android App **A7R3A Injector 2.0.0+** 可从本仓库的 `update/manifest.json`
 读取菜单注入包。普通菜单/内核更新不再需要重新构建 APK。
 
-当前（V2.24）manifest 为 `20270101-v224-48acfc31`：addon
-`48acfc31…`（3,006,684 B）、FL4 `124ede28…`（56,724 B）、DMA `263e6b77…`
-（10,512 B）；`menu_version` 为 `V2.24`，`payload_commit` 为产出该载荷的源提交
-`d41333e…`。手机 2.0.3 内置同一载荷；2.0.0 及以上可在设置中检查更新取得。
+当前（V2.25）manifest 为 `20270102-v225-c2946acf`：addon
+`c2946acf…`（954,452 B）、FL4 `bde86bf2…`（56,000 B）、DMA `263e6b77…`
+（10,512 B）；`menu_version` 为 `V2.25`，`payload_commit` 为产出该载荷的源提交
+`2f10abd…`。手机 2.0.4 内置同一载荷；2.0.0 及以上可在设置中检查更新取得。
 
 ## 固定读取顺序
 
@@ -40,7 +40,7 @@ git push origin main
 
 - `update_id` 为 `[A-Za-z0-9._-]{3,80}`，用于 App 私有载荷目录。
 - `payload_commit` 记录产出该 payload 的源提交（默认当前 HEAD）。
-- `menu_version` 使用菜单发布版本号，默认 `V2.24`。发布其他版本时显式传入 `--menu-version`。
+- `menu_version` 使用菜单发布版本号，默认 `V2.25`。发布其他版本时显式传入 `--menu-version`。
 - `min_app_version_code` 必须不大于兼容的 Android App versionCode；2.0.0 为 16。
 - 每次更新必须使用新的 `update_id`；manifest 会固定三个文件的大小与 SHA-256。
 - jsDelivr 可能滞后于 GitHub raw，且本仓库目前超过 jsDelivr 的 50 MB 限制而返回 403；
@@ -76,4 +76,4 @@ git push origin main
 - `20261230-v222fix-5675fd9c`：V2.22fix 完整发布清单。载荷与上一项相同（clean addon
   `5675fd9c…`、FL4 `6b6c7564…`、DMA `263e6b77…`），`menu_version` 更新为 `V2.22fix`；
   手机 APK 重建为 2.0.2fix 并内置相同载荷。Android 2.0.0 及以上仍可由 Git 更新取得。
-- `20270101-v224-48acfc31` 对应 V2.24（上游 v3.6.2）和 Android 2.0.3，更新插件及 FL4，DMA 不变。
+- `20270102-v225-c2946acf` 对应 V2.25（上游 v3.7.3）和 Android 2.0.4，更新插件及 FL4，DMA 不变。

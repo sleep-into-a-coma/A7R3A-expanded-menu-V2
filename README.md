@@ -1,31 +1,39 @@
-> **开发分支 V2.25-dev** 已移植上游 v3.7.3，当前处于真机测试阶段。请先读[构建和测试记录](docs/UPSTREAM-V373-PORT.md)。下方为已发布的 V2.24 说明。
+# A7R3A 拓展菜单 V2.25（上游 v3.7.3 移植版）
 
-# A7R3A 拓展菜单 V2.24（上游 v3.6.2 移植版）
+仅适用于 **Sony ILCE-7RM3A，固件 1.00，build `37161_01.2021032401`**。请勿用于 ILCE-7RM3 或其他机型。
 
-仅适用于 **Sony ILCE-7RM3A，固件 1.00，build `37161_01.2021032401`**。
-请勿用于 ILCE-7RM3 或其他机型。默认使用纯 RAM 注入，断电后需重新注入。
+**[下载 V2.25](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)** · [发布说明](docs/V2.25-RELEASE.md) · [功能矩阵](docs/FEATURE-MATRIX.md)
 
-**[下载 V2.24](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.24)** · [发布说明](docs/V2.24-RELEASE.md) · [功能矩阵](docs/FEATURE-MATRIX.md)
+## 从 V2.24 升级
 
-## 选择下载文件
+- **机背屏幕校色**改用新版校色模板。修复了移植测试版中部分模板未加载时整个菜单置灰的问题。开机后会重试并恢复原有校色设置。
+- 新增对焦区域限制及配置保存，优化快捷菜单与波形显示，加入 AED 模型扫描、AED 加速和 USB Remote Transfer。
+- 更新 14-bit B 门、4:3 与 LA-EA5 增强，保留 A7R3A 的 RAW 处理旁路、插灯曝光模拟和白平衡增强。
 
-- **Windows** 使用 `A7R3A-ExpandedMenu-V2.24.zip`，完整解压后运行 `一键注入.cmd`。
-- **Android** 使用 `A7R3A-Injector-Mobile-2.0.3.apk`（versionCode 20）。已装 2.0.0 及以上版本的用户也可在设置中检查菜单更新。
-- **高风险可选固化** 单独提供 `A7R3A-Persist-V2.24-Optional.zip`，仅限 PC。它会写相机内部 Flash，操作失败或断电可能导致相机无法开机。默认不安装，使用前请先读 `A7R3A-Persist-Guide.md`。主包和 APK 均不执行固化。
+## 下载与安装
 
-## 从 V2.22fix 升级
+- **Windows** 下载 `A7R3A-ExpandedMenu-V2.25.zip`，完整解压后运行 `一键注入.cmd`。请配套更新插件和 FL4。
+- **Android** 下载 `A7R3A-Injector-Mobile-2.0.4.apk`（versionCode 21）。已装 2.0.0 及以上版本也可在设置中检查菜单更新。
+- **已有固化加载器** 的相机请按指南更新 SD 槽。自动加载菜单后请勿再次注入。
+- **高风险可选固化** 单独提供 `A7R3A-Persist-V2.25-Optional.zip`，仅限 PC。它会写相机内部 Flash，操作失败或断电可能导致相机无法开机。使用前请读 `A7R3A-Persist-Guide.md`。主包和 APK 默认只做 RAM 注入。
 
-- 新增五项 RAW 处理旁路，可分别控制 PGA 增益、Lim28 空间钳位、SHD 镜头阴影、LGA 左右半幅增益和 MXCM 相位对焦串扰校正。修正了候选版中导致菜单置灰的 MXCM 描述符定位错误。
-- 合入后台 FTP 上传、Gyroflow v2.0、视觉自动抓拍、10MP 像素合并、LA-EA5 增强和 14-bit B 门更新。保留原配置键、白平衡增强、插灯曝光模拟和 4:3 修复。
-- 使用 LA-EA5 增强时，需将主包 `prebuilt/a7r3_laea5_af_r3a.ko` 复制到 SD 卡 `A7R3EXT/LAEA5_AF.KO`。仅开启该菜单项时加载。请配套更新菜单与 FL4，不要混用旧模块。
+## 选装 SD 卡资源
+
+从主包 `sd_card/A7R3EXT/` 将需要的文件合并到 SD 卡根目录的 `A7R3EXT/`。保留原有配置和 `PERSIST` 文件夹，覆盖同名文件前请备份。手机菜单更新和可选固化安装器不会自动复制这些资源。
+
+| 功能 | 相对 A7R3EXT 的文件路径 |
+|---|---|
+| 鸟类识别 | `MODELS/bird_c2c.bin`、`MODELS/bird_c3b.bin`，复制后在菜单中扫描 SD 卡模型 |
+| AED 加速 | `AED_BST.KO` |
+| LA-EA5 增强 | `LAEA5_AF.KO`，A、B 两槽共用 |
 
 ## 验证范围
 
-2026-12-30 的 V2.24-dev 候选版在相机上冷启动成功，开启全部 RAW 旁路后完成实拍。像素统计确认 PGA 旁路生效，另外四项仍需逐项对照。LA-EA5 尚无硬件实测，新增功能未全部验收。依赖 R3 专用视图库的 IndexPb 触摸增强未启用。
+机主已在 ILCE-7RM3A 上确认 A 槽 seq=17 的 V2.25-dev2 机背校色测试通过。正式版移除了开发版本后缀，重新构建两次结果一致。校色模拟测试和可选固化包 90 项离线测试通过。Android 2.0.4 沿用上版调试签名，已核验签名和内置文件。
 
-正式版插件已去掉 `-dev` 后缀。重新编译后，插件及两个内核模块的 SHA-256 与发布文件一致。APK 沿用上版调试证书，已核对签名和内置文件。可选包通过 90 项离线测试。正式插件、手机安装及固化安装器全流程本轮未重新上机验证。
+正式版未重新上机，手机安装、完整固化安装流程、USB 实际传输、鸟类模型、加速和转接环等仍需逐项实测。请用随附的 SHA256SUMS 文件核验下载内容。手机更新编号为 `20270102-v225-c2946acf`。
 
-详见 [v3.6.2 移植与 RAW 实拍记录](docs/UPSTREAM-V362-PORT.md) 和 [v3.6.1 模块移植记录](docs/UPSTREAM-V361-PORT.md)。
+[本版移植与实测记录](docs/UPSTREAM-V373-PORT.md) · [V2.24 RAW 实拍记录](docs/UPSTREAM-V362-PORT.md)
 以下历史测试结果仅适用于相应版本。
 
 > 适用机型：**ILCE-7RM3A（A7R3A）**，fw 1.00 / build `37161_01.2021032401`。  
@@ -57,7 +65,7 @@
 本独立版建立在以下两个上游项目之上，特此明确署名：
 
 1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
-   `v3.6.2`（tag `v3.6.2`，commit `89a99d379c49da510aa9f590b92491ea206d075a`），GPL-3.0。\
+   `v3.7.3`（tag `v3.7.3`，commit `64c4ecb66e65d3f8e01a5141470b4c7f6e703256`），GPL-3.0。\
    `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单，以及 v3.4 新增的白平衡增强（WB_EXT）与 USB 3.0 PTP RAW 直出模块；默认主包只移植相机端 RAM 功能，未导入上游桌面端和固化安装器。可选固化包作为单独的高风险附件分发。
 2. **A7R3A 移植上游**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)  
    **V1.80**（标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`，2026-12-12），GPL-3.0。  
@@ -138,7 +146,7 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 - **触摸追踪 / ttrack**：上游 v3.3 的 `a7r3_ttrack` 内核模块、touch-track 用户态与实验性 probe 不参与本版构建，本版不提供触摸追踪增强。
 - **固化 / Flash（可选）**：默认流程和手机 APK 仍只做纯 RAM 注入，不写 Flash。PC 可选固化包会写相机内部 Flash，可能导致无法开机/变砖；仅适合能接受风险并会保留备份的用户。历史验证与当前限制见 [docs/PERSIST-OPTIONAL.md](docs/PERSIST-OPTIONAL.md)。
 - **升级旧配置**：旧版 `CONFIG.CFG` 可能保存了关闭状态；如果触摸/双显等看起来没生效，删除 SD 卡上的 `A7R3EXT\CONFIG.CFG` 或执行“恢复全部默认设置”后重新开启。
-- **手机注入器**：**A7R3A Injector 2.0.3**（包名 `com.a7r3a.otg`，versionCode 20；APK `A7R3A-Injector-Mobile-2.0.3.apk`，1,797,326 B，SHA-256 `77c874949bbc4a07ebe0cf15bcf08839f4dd56de6b2cb228da46d642bd5bd6ab`），内置 V2.24 的 addon `48acfc31…`、FL4 `124ede28…`、DMA 与 loader。它使用原调试证书且 versionCode 更高，按设计可覆盖旧版安装；本轮只做了离线构建与校验，未在手机上重新安装测试。Android 2.0.0+ 仍可通过 Git `update/manifest.json` 取得同一载荷。
+- **手机注入器**：**A7R3A Injector 2.0.4**（包名 `com.a7r3a.otg`，versionCode 21；APK `A7R3A-Injector-Mobile-2.0.4.apk`，1,010,894 B，SHA-256 `c80102aac4265ee624d9a2fb9839f21342ce6ca7333717e05c870a82e198827b`），内置 V2.25 的 addon `c2946acf…`、FL4 `bde86bf2…`、DMA 与 loader。它使用原调试证书且 versionCode 更高，按设计可覆盖旧版安装；本轮只做了离线构建与校验，未在手机上重新安装测试。Android 2.0.0+ 仍可通过 Git `update/manifest.json` 取得同一载荷。
 - **手机端不支持固化**：手机 APK 仍然只做本次开机的 RAM 注入，不提供写相机 Flash 的固化入口。可选固化包仅在 Windows PC 上运行。
 - 仅适配 **ILCE-7RM3A fw 1.00**；不要刷写、不要替换为 A7R3 的偏移/内核模块。
 
@@ -174,15 +182,15 @@ V2.00 历史验收记录见 [docs/PORT-V200.md](docs/PORT-V200.md)。
 只有明确理解风险并愿意自行承担的用户才使用；普通用户请忽略。该包不是默认一键注入的
 替代品，也不会被一键注入或手机 APK 自动调用。
 
-1. 从 [V2.24 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.24)
-   单独下载 `A7R3A-Persist-V2.24-Optional.zip`（16,473,583 B，SHA-256
-   `2d4d5940d0655b1a78ccaa271784d63ab3154d13433abbb8eebe3212d1599ce4`），完整解压；
+1. 从 [V2.25 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)
+   单独下载 `A7R3A-Persist-V2.25-Optional.zip`（14,902,838 B，SHA-256
+   `d95b21ee3a3b788c233bf92988d8de8f0d058839060195de0fe17c880881e890`），完整解压；
    先读包内 `README.md` 与
    `docs\ONE-CLICK-PERSIST.md`。
 2. 双击 **`一键固化.cmd`**。它会申请管理员权限并明确警告：固化会写相机内部 Flash，
    **失败或中途断电可能使相机无法启动/变砖，严重时需服务模式或维修**；只有输入 `AGREE`
    （必要时再输入 `YES`）才会继续。脚本会在首次实际写入前做只读全量 `nflasha10` 备份。
-3. V2.24 安装器仅完成离线验证。需要清理或回滚时，请按包内指南使用
+3. V2.25 安装器仅完成离线验证。需要清理或回滚时，请按包内指南使用
    `--uninstall` / `--restore-prev`、SD `DISABLE` 与保留的备份；**不要**在卡在 TRYING
    时盲目删除槽或反复断电。若仍遇到失败，按指南第 6.3 节先完整备份，再把有效新槽写到
    另一槽并严格增加 `seq`，确认有效后配合不带 `--force` 的 `recover`；不要盲目强制清除。
@@ -220,7 +228,7 @@ python -m ziglang version
 `build.ps1` 会先运行 `tools/rebase_latest.py` 与 `tools/port_patches_latest.py`，
 覆盖 `local/`、同步本地 `fl4_abi.h`、用 Zig 编译 freestanding ARM `.so`，最后
 执行 `so_doctor.py`、`undef_check.py`、aspect43 回归检查
-`tools/check_aspect43_fix.py`、LIRO 回归检查 `tools/check_liro_fix.py` 与 v3.6.2 移植对照
+`tools/check_aspect43_fix.py`、LIRO 回归检查 `tools/check_liro_fix.py` 与 v3.7.3 移植对照
 `tools/check_v361_carry.py`。没有相机 sysroot 固件库时会按 freestanding 方式
 链接，要求强未定义符号为 0；`sysroot/README.md` 说明了可选链接环境。
 
@@ -233,7 +241,7 @@ python tools\gen_radial_menu_font.py --font-bold <SourceHanSansSC-Bold.otf> --fo
 python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-regular <SourceHanSansSC-Regular.otf>
 ```
 
-### V2.24 按需加载的模块
+### V2.25 按需加载的模块
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
@@ -242,12 +250,12 @@ python tools\gen_fb_view_font.py --font-bold <SourceHanSansSC-Bold.otf> --font-r
 LA-EA5 内核模块需单独放到卡上 `A7R3EXT\LAEA5_AF.KO`；addon 初始化时不会自动装载它，
 只在 LA-EA5 菜单项开启时按需加载。
 
-### V2.24 主包
+### V2.25 主包
 
 | 文件 | 大小 | SHA-256 |
 |---|---:|---|
-| `dist/addon_lut.so` | 3,006,684 B | `48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f` |
-| `dist/a7r3_fl4_r3a.ko` | 56,724 B | `124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a` |
+| `dist/addon_lut.so` | 954,452 B | `c2946acfe8c2ca7d3d0eccb4da6ab272c3a1c54fa5ceefccf4b9a17c0ee4aebf` |
+| `dist/a7r3_fl4_r3a.ko` | 56,000 B | `bde86bf26faa1139173914c53b4765de27f624d990510ab9159249b92bd07821` |
 | `dist/a7r3_dma.ko` / `prebuilt/a7r3_dma.ko` | 10,512 B | `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d` |
 | `dist/A7R3_PTP_Raw_GUI.exe` | 32,146,513 B | `d62602a7a2181c68a4a4f397a60cc4c5aadd070be02fb17c0dfebf15973c3238` |
 
@@ -255,15 +263,15 @@ LA-EA5 内核模块需单独放到卡上 `A7R3EXT\LAEA5_AF.KO`；addon 初始化
 `addon_lut.so` 强未定义符号 0（弱引用 5 个允许可空）；内核模块为 ARM ET_REL，
 `e_flags=0x05000200`。
 
-V2.24 Release 另附以下重建产物；校验和文件也在同一 Release：
+V2.25 Release 另附以下重建产物；校验和文件也在同一 Release：
 
 | Release 附件 | 大小 | SHA-256 |
 |---|---:|---|
-| `A7R3A-Injector-Mobile-2.0.3.apk`（versionCode 20） | 1,797,326 B | `77c874949bbc4a07ebe0cf15bcf08839f4dd56de6b2cb228da46d642bd5bd6ab` |
-| `A7R3A-Persist-V2.24-Optional.zip`（高风险，默认不安装） | 16,473,583 B | `2d4d5940d0655b1a78ccaa271784d63ab3154d13433abbb8eebe3212d1599ce4` |
-| `A7R3A-ExpandedMenu-V2.24.zip`（源码/发布主包） | 见 Release 校验文件 | 见 Release 校验文件 |
+| `A7R3A-Injector-Mobile-2.0.4.apk`（versionCode 21） | 1,010,894 B | `c80102aac4265ee624d9a2fb9839f21342ce6ca7333717e05c870a82e198827b` |
+| `A7R3A-Persist-V2.25-Optional.zip`（高风险，默认不安装） | 14,902,838 B | `d95b21ee3a3b788c233bf92988d8de8f0d058839060195de0fe17c880881e890` |
+| `A7R3A-ExpandedMenu-V2.25.zip`（源码/发布主包） | 见 Release 校验文件 | 见 Release 校验文件 |
 
-手机 APK 内置 V2.24 addon、新版 FL4 与原 DMA/loader；它沿用原调试证书并提高 versionCode，
+手机 APK 内置 V2.25 addon、新版 FL4 与原 DMA/loader；它沿用原调试证书并提高 versionCode，
 按设计可覆盖旧版安装，但本轮未在手机上重新安装测试。手机端 2.0.0 及以上仍可通过 Git
 更新 `update/manifest.json` 取得同一载荷，无需重装 APK。
 

@@ -1,12 +1,12 @@
-# A7R3A 可选固化指南（V2.24 / PC）
+# A7R3A 可选固化指南（V2.25 / PC）
 
-> **2027-01-01 · V2.24** 对应 `A7R3A-Persist-V2.24-Optional.zip`，包含插件 `48acfc31…`、FL4 `124ede28…`、原 DMA 和 ABI 2 loader。
-> 2026-12-30 完成冷启动的是 V2.24-dev 候选版（`5a0f1a69…`，A 槽 `seq=15`）。正式插件和固化安装器本轮仅做离线验证。
+> **2027-01-02 · V2.25** 对应 `A7R3A-Persist-V2.25-Optional.zip`，包含插件 `c2946acf…`、FL4 `bde86bf2…`、原 DMA 和 ABI 2 loader。
+> 机主在现有 ABI 2 加载器上确认 V2.25-dev2 候选版（A 槽 seq=17）机背校色测试通过。正式插件和固化安装器本轮仅做离线验证。
 
 > 适用：**Sony ILCE-7RM3A（A7R3A），fw 1.00 / build `37161_01.2021032401`**  
 > 环境：Windows 10/11 64 位、Python 3.8+、管理员权限  
-> 配套菜单：**V2.24（上游 v3.6.2 移植版）**，可选固化包 `A7R3A-Persist-V2.24-Optional.zip`
-> 更新日期为 2027-01-01。
+> 配套菜单：**V2.25（上游 v3.7.3 移植版）**，可选固化包 `A7R3A-Persist-V2.25-Optional.zip`
+> 更新日期为 2027-01-02。
 
 ## 0. 先看结论
 
@@ -18,14 +18,14 @@
 > 自动备份不能保证恢复所有故障。
 >
 > **如果你不接受这种风险，请不要继续执行任何固化命令。**
-> 直接用 V2.24 主 ZIP 的 `一键注入.cmd`，或 Android APK 2.0.3；两者都只做纯 RAM 注入，
+> 直接用 V2.25 主 ZIP 的 `一键注入.cmd`，或 Android APK 2.0.4；两者都只做纯 RAM 注入，
 > 不写 Flash，拔电池即恢复。
 
 | 你的需求 | 应使用 |
 |---|---|
 | 偶尔使用拓展菜单，愿意每次开机后重新注入 | **默认纯 RAM 一键注入**，不要固化 |
 | 希望每次冷启动自动出现拓展菜单，并已备份、能接受变砖风险 | 本指南的 PC 可选固化包 |
-| 只有手机、没有 Windows 电脑 | 只用 Android APK 2.0.3；**手机端不支持固化** |
+| 只有手机、没有 Windows 电脑 | 只用 Android APK 2.0.4；**手机端不支持固化** |
 | 相机不是 A7R3A，或固件不是 fw 1.00 | **停止**，不要使用本指南 |
 
 > 本指南的风险顺序、确认步骤与回滚原则参考了上游
@@ -33,7 +33,7 @@
 > 但上游默认包是 **ABI 3**；本指南、V2 菜单与持久包是 **ABI 2**。上游的产物版本、
 > 校验值、loader 行为与固件检查不能直接套用到本包，两套二进制不能混用。
 
-## 1. 已验证范围与当前 V2.24 组合
+## 1. 已验证范围与当前 V2.25 组合
 
 这段很重要，避免把历史成功或单项功能误解为所有功能都已验收。
 
@@ -65,16 +65,16 @@
   新 FL4 + 旧 addon `426be539…` 写 `seq=2` 发生启动崩溃，最终以 `seq=3` 写入完整
   V2.21 组合后成功。失败现场备份在制作机，不随发布包分发。
 
-### 当前 V2.24 可选包内载荷
+### 当前 V2.25 可选包内载荷
 
-- addon **`48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f`**
-  （3,006,684 B）：V2.24 构建加入 RAW 处理旁路，保留 A7R3A LIRO“插灯曝光模拟”与 mode 8，
+- addon **`c2946acfe8c2ca7d3d0eccb4da6ab272c3a1c54fa5ceefccf4b9a17c0ee4aebf`**
+  （954,452 B）：V2.25 构建修复机背校色，包含 RAW 处理旁路，保留 A7R3A LIRO“插灯曝光模拟”与 mode 8，
   关闭时等待菜单退出、实时取景就绪并稳定 300 ms 后才由后台 tick 发送原厂 `mounted`；
   包含 STAPLE `-EBUSY` 容忍、aspect43 启动延迟重建与菜单内即时切换拆分，保留 WB_EXT、
   USB RAW 延迟激活、相册删除确认弹窗上键修复、aspect43 修复与 `SDK_INSTALL_COMPLETE`
   健康标记。移除已废弃的 Shot Result Preview 命令路线与 C1 研究探针。
-- FL4 **`124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a`**
-  （56,724 B）新增 RAW 控制与 14-bit B 门支持，并保留下列修复。
+- FL4 **`bde86bf26faa1139173914c53b4765de27f624d990510ab9159249b92bd07821`**
+  （56,000 B）更新 14-bit B 门，保留 RAW 控制，并保留下列修复。
   1. **WB LPF 阻尼实现**：在 A7R3A 的 WB aim 钩子内用 Q8 定点滤波实现
      FAST / SLOW / VERY_SLOW / FREEZE；关闭阻尼或回到 STOCK 时复位，LOCK 路径保持冻结，
      `QUERY` 返回实际的 `lpf_applied`。不依赖尚未定位的 A7R3 固件 LPF 系数表。
@@ -82,9 +82,9 @@
      在写锁忙时跳过本次诊断并返回 0，不再让 loader 的健康重探得到 `EBUSY`。其它 FL4
      控制仍使用原写锁，loader 与 `/etc` 均未改动。
 - DMA `263e6b77…`（10,512 B）与 ABI 2 loader 变体 `ffaabdd…`（225,952 B）保持不变；
-  SD 槽 A 母本已按 V2.24 addon/FL4 重新生成（`seq=1`），清单见
+  SD 槽 A 母本已按 V2.25 addon/FL4 重新生成（`seq=1`），清单见
   `SD_CARD-SHA256SUMS.txt`。
-- **验证范围** 本版仅验证过候选插件的冷启动。正式版 ZIP 安装器没有重新在相机上执行。
+- **验证范围** 本版候选插件完成了冷启动与机背校色实测。正式版 ZIP 安装器没有重新在相机上执行。
   最近一次完整可选 ZIP 安装到冷启动的真机记录是 2026-12-29 的 V2.21 历史包。
 
 ### V2.21 历史可选包内载荷
@@ -102,47 +102,47 @@
 - LPF 阻尼已由用户真机复测通过，但日志不记录各档位的视觉差异，不能据此补写具体档位数值。
 - PTP RAW 日志到 `BURST15_OK`/`HOOK_OK`（历史 V2.21 记录），实际拍照后拉帧、手机预览与
   PC 传输仍无成功验收记录。
-- 手机 APK 已重建为 2.0.3 并完成离线签名/载荷校验，但 UI、Git 更新、SAF 资源写入、
+- 手机 APK 已重建为 2.0.4 并完成离线签名/载荷校验，但 UI、Git 更新、SAF 资源写入、
   RAM LUT 与拍照→拉帧→显示未在本轮真机验收。
-- V2.24 可选包通过 90 项离线测试。主机模拟器已按本包 ABI 2 运行，并验证错误的 ABI 3 清单会被拒绝。
+- V2.25 可选包通过 90 项离线测试。主机模拟器已按本包 ABI 2 运行，并验证错误的 ABI 3 清单会被拒绝。
 
 ## 2. 获取、版本与校验
 
 ### 文件位置
 
-从 [V2.24 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.24)
+从 [V2.25 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)
 单独下载以下两个文件：
 
-- `A7R3A-Persist-V2.24-Optional.zip`
-- `A7R3A-Persist-V2.24-Optional-SHA256SUMS.txt`
+- `A7R3A-Persist-V2.25-Optional.zip`
+- `A7R3A-Persist-V2.25-Optional-SHA256SUMS.txt`
 
 文件信息：
 
 | 项 | 值 |
 |---|---|
-| 可选固化 ZIP 大小 | 16,473,583 B |
-| 可选固化 ZIP SHA-256 | `2d4d5940d0655b1a78ccaa271784d63ab3154d13433abbb8eebe3212d1599ce4` |
-| 内置菜单 addon | `48acfc31b3e75ce9fd207d41c48848c3315803075ccbc6ee00aec60d0c6ea88f`（3,006,684 B） |
-| 内置 WB FL4 | `124ede2871109b2ac8fcc64ec7e2aa2bc44387292bd25aaf42a5e1afe2b3547a`（56,724 B） |
+| 可选固化 ZIP 大小 | 14,902,838 B |
+| 可选固化 ZIP SHA-256 | `d95b21ee3a3b788c233bf92988d8de8f0d058839060195de0fe17c880881e890` |
+| 内置菜单 addon | `c2946acfe8c2ca7d3d0eccb4da6ab272c3a1c54fa5ceefccf4b9a17c0ee4aebf`（954,452 B） |
+| 内置 WB FL4 | `bde86bf26faa1139173914c53b4765de27f624d990510ab9159249b92bd07821`（56,000 B） |
 | 内置 A7R3A DMA | `263e6b77dd5491ff0a5f704045c3b4e21fe97ca2183ced8711f27ffd65996e7d`（10,512 B） |
 | ABI 2 loader 变体 | `ffaabddac0bdc663e4a326c7e6858d3e461fdc38242db5355517840500ea8741`（225,952 B） |
 
 > FL4 与 DMA 的完整校验值以包内 `prebuilt\oneclick-v2-a7r3a-20261228\SHA256SUMS.txt`、
 > `SD_CARD-SHA256SUMS.txt` 和 `V2-BUNDLE-SHA256SUMS.txt` 为准。
-> 目录名中的 `20261228` 是历史命名，当前内容已更新为 V2.24 产物（addon `48acfc31…`、
-> FL4 `124ede28…`）。
+> 目录名中的 `20261228` 是历史命名，当前内容已更新为 V2.25 产物（addon `c2946acf…`、
+> FL4 `bde86bf2…`）。
 
 ### 校验下载
 
 在下载目录打开 PowerShell，执行：
 
 ```powershell
-Get-FileHash .\A7R3A-Persist-V2.24-Optional.zip -Algorithm SHA256
-Get-Content .\A7R3A-Persist-V2.24-Optional-SHA256SUMS.txt
+Get-FileHash .\A7R3A-Persist-V2.25-Optional.zip -Algorithm SHA256
+Get-Content .\A7R3A-Persist-V2.25-Optional-SHA256SUMS.txt
 ```
 
 PowerShell 输出的哈希应与校验文件及上表的
-`2d4d5940d0655b1a78ccaa271784d63ab3154d13433abbb8eebe3212d1599ce4` 完全一致
+`d95b21ee3a3b788c233bf92988d8de8f0d058839060195de0fe17c880881e890` 完全一致
 （大小写不敏感）。**不一致就不要解压运行。**
 
 ### 不要混用的包
@@ -286,7 +286,7 @@ python -u host\win_usb_driver.py restore
 
 ### 5.1 菜单验证
 
-`MENU` 第 7 个大类出现“拓展菜单”即成功；进入确认能看到 V2.24 的功能页面即可。
+`MENU` 第 7 个大类出现“拓展菜单”即成功；进入确认能看到 V2.25 的功能页面即可。
 请同时检查前一小节提到的 `STATE.BIN=OK`（下面）。
 
 ### 5.2 SD 状态验证
@@ -426,7 +426,7 @@ python -u host\oneclick_persist_a7r3a.py --sd G:\ --yes
   `SDK_ASPECT43_NOOP=…`。
 
 两种现象都说明 loader 与固件没有损坏；V2.22fix 包已继承两项修复。请使用完整
-V2.24 包，不要自行混用其它 FL4 或 ABI 3 文件；旧 V2.20 包仍带上述风险。
+V2.25 包，不要自行混用其它 FL4 或 ABI 3 文件；旧 V2.20 包仍带上述风险。
 
 **第 3 步：先写入更高序号的修复槽，再执行 `recover`。** 只有在拿到同一份已校验、
 ABI 2 的 V2.22fix（或更新）修复包后，才按下列受控流程处理。以下示例假设失败槽是 A `seq=1`、修复包来自
@@ -558,7 +558,7 @@ python -u host\oneclick_persist_a7r3a.py --uninstall
    只有 loader 升级或修复时才会真正再写 Flash。
 4. 冷启动验证成功后，loader 才会把新槽记为 `OK`。如果新槽失败，保留旧槽和现场。
 
-**V2.24 包含插件 `48acfc31…`、FL4 `124ede28…` 和原 DMA/loader**。候选版已冷启动，正式 ZIP 的安装流程未在真机上复测。
+**V2.25 包含插件 `c2946acf…`、FL4 `bde86bf2…` 和原 DMA/loader**。候选版已冷启动，正式 ZIP 的安装流程未在真机上复测。
 2026-12-29 的 V2.21 包 `97c1bb31…` + `6b6c7564…`、2026-12-28 的 `d89bde13…` 及 V2.20 的
 `426be539…` + `1723b6bb…` 均为历史组合。升级不是“以后每个版本自动保证”的替代品；
 请保留可恢复的旧槽、loader 备份和供电条件，核对新包哈希与验证记录后再更新，并继续遵守
@@ -604,7 +604,7 @@ A/B 槽与 `STATE=TRYING` 的恢复规则。
 - [ ] 已核对可选 ZIP 的 SHA-256，且在本地解压目录运行。
 - [ ] 相机是 A7R3A fw 1.00，供电稳定，USB 直连。
 - [ ] 已阅读并理解 `AGREE`/`YES` 的警告，已保留 `build\oneclick-backup-*`。
-- [ ] 已核对 V2.24 插件 `48acfc31…` 和 FL4 `124ede28…`，了解正式版仅完成离线验证。历史
+- [ ] 已核对 V2.25 插件 `c2946acf…` 和 FL4 `bde86bf2…`，了解正式版仅完成离线验证。历史
   `97c1bb31…`、`d89bde13…` 与 V2.20 组合不等于当前包。
 - [ ] 已理解 aspect43 的 4:3 运行时切换/JPEG 单独拍摄、PTP RAW 实际拉帧/预览与手机端
   多层功能仍未在本次验收中宣称通过。
@@ -614,10 +614,10 @@ A/B 槽与 `STATE=TRYING` 的恢复规则。
 
 ## 12. 参考
 
-- [V2.24 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.24)
-- [V2.24 README](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/README.md)
+- [V2.25 Release](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)
+- [V2.25 README](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/README.md)
 - [风险与验证摘要 PERSIST-OPTIONAL.md](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/docs/PERSIST-OPTIONAL.md)
-- [V2.24 移植与验证边界](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/docs/V2.24-RELEASE.md)
+- [V2.25 移植与验证边界](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/main/docs/V2.25-RELEASE.md)
 - [上游固化参考（`feat-r3a固化`，ABI 3；仅流程参考）](https://github.com/1219864497a-tech/A7R3A-expanded-menu/blob/feat-r3a%E5%9B%BA%E5%8C%96/docs/ONE-CLICK-PERSIST.md)
 - 包内详细指南：`docs\ONE-CLICK-PERSIST.md`；实机操作与恢复手册：
   `docs\A7R3A-PERSIST-OPERATIONS.md`；历史实机证据：

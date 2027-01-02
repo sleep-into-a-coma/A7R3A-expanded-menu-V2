@@ -1,10 +1,10 @@
 # 手机注入（A7R3A，外出便携方案）
 
-**Android 2.0.3**（`com.a7r3a.otg`，versionCode 20）配套 [V2.24](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.24)。
-下载 `A7R3A-Injector-Mobile-2.0.3.apk`，大小 1,797,326 B，SHA-256 `77c874949bbc4a07ebe0cf15bcf08839f4dd56de6b2cb228da46d642bd5bd6ab`。
+**Android 2.0.4**（`com.a7r3a.otg`，versionCode 21）配套 [V2.25](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)。
+下载 `A7R3A-Injector-Mobile-2.0.4.apk`，大小 1,010,894 B，SHA-256 `c80102aac4265ee624d9a2fb9839f21342ce6ca7333717e05c870a82e198827b`。
 
-APK 内置 `48acfc31…` 菜单插件、`124ede28…` FL4、原 DMA 和 RAM loader，沿用原调试证书。
-已装 2.0.0 及以上版本时，可在设置中检查更新，获取 `20270101-v224-48acfc31`。更新内容见[清单](../update/manifest.json)。
+APK 内置 `c2946acf…` 菜单插件、`bde86bf2…` FL4、原 DMA 和 RAM loader，沿用原调试证书。
+已装 2.0.0 及以上版本时，可在设置中检查更新，获取 `20270102-v225-c2946acf`。更新内容见[清单](../update/manifest.json)。
 手机端只支持 RAM 注入，不提供固化入口。本轮仅验证签名、版本、资源及载荷，未实测安装、USB 传输或预览。
 
 下文保留早期方案的历史记录。
