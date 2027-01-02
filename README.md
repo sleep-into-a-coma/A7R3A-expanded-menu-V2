@@ -1,8 +1,12 @@
-# A7R3A 拓展菜单 V2.25（上游 v3.7.3 移植版）
+# A7R3A 拓展菜单 V2.25
 
 仅适用于 **Sony ILCE-7RM3A，固件 1.00，build `37161_01.2021032401`**。请勿用于 ILCE-7RM3 或其他机型。
 
-**[下载 V2.25](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)** · [发布说明](docs/V2.25-RELEASE.md) · [功能矩阵](docs/FEATURE-MATRIX.md)
+**[下载 V2.25](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/releases/tag/V2.25)** · [发布说明](docs/V2.25-RELEASE.md) · [功能矩阵](docs/FEATURE-MATRIX.md) · [功能来源与二次开发指南](docs/FEATURE-ORIGINS.md)
+
+本仓库独立维护 A7R3A 拓展菜单，按机型需求选择移植、修改或独立开发功能。指南逐项列出原始来源、A7R3A 改动和本项目独立实现的部分。
+
+**开发中** · [V2.26-dev 光学景深 HUD 与五页菜单](https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2/blob/dev/v226-dof/docs/PORT-V226.md) 已完成离线验证，待真机测试。正式版仍为 V2.25。
 
 ## 从 V2.24 升级
 
@@ -44,7 +48,7 @@
 独立开源仓库：<https://github.com/sleep-into-a-coma/A7R3A-expanded-menu-V2>  
 整体许可：**GPL-3.0-only**（见 [LICENSE](LICENSE)、[LICENSE.md](LICENSE.md)、[NOTICE.md](NOTICE.md)）。
 
-> **V2.10 历史版本（2026-12-24，上游 v3.3 移植版）**：核心菜单与功能上游升级到 v3.3
+> **V2.10 历史版本（2026-12-24，上游 v3.3 移植版）**：核心菜单与功能来源升级到 v3.3
 > （commit `8edba593eebd1e2dd37880c0605f53574af8b410`）。合入机内 JPEG 双重曝光、
 > 圆盘快捷菜单、包围对焦侧栏等相机端功能；A7R3A 上禁用通用浮窗的 VDF pre-flip
 > 路径以修复进出菜单整机卡顿，并让波形浮窗在菜单关闭后延迟 400ms 重建底图，
@@ -60,11 +64,11 @@
 > ABI 2 loader 也从 A 槽 `seq=9` 完成真冷启动。固化的高风险性质不变；不能接受风险者请
 > 只用默认纯 RAM 注入。
 
-## 主要上游与历史参考
+## 主要移植来源与历史参考
 
-本项目主要移植 A7R3 的核心菜单与功能。早期 A7R3A 项目提供了移植和手机注入流程参考，相关代码与素材继续保留署名。
+A7R3 是核心菜单与多项功能的主要移植来源。早期 A7R3A 项目提供了移植和手机注入流程参考，相关代码与素材继续保留署名。
 
-1. **核心菜单与功能上游**：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)  
+1. **核心菜单与功能来源** [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)\
    `v3.7.3`（tag `v3.7.3`，commit `64c4ecb66e65d3f8e01a5141470b4c7f6e703256`），GPL-3.0。\
    `vendor/upstream-src/` 为该源码树的 A7R3A 移植分支，包含菜单、触摸、相册/实时取景示波器、对焦、校色、视频、双曝光、圆盘菜单，以及 v3.4 新增的白平衡增强（WB_EXT）与 USB 3.0 PTP RAW 直出模块；默认主包只移植相机端 RAM 功能，未导入上游桌面端和固化安装器。可选固化包作为单独的高风险附件分发。
 2. **A7R3A 早期移植参考**：[1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu)
@@ -308,7 +312,7 @@ git push origin main
   固化逐步操作指南：[docs/PERSIST-GUIDE.md](docs/PERSIST-GUIDE.md)；
   V2.10（上游 v3.3 移植）的历史记录：[docs/PORT-V33.md](docs/PORT-V33.md)；
   V2.00 的移植过程与设计记录：[docs/PORT-V200.md](docs/PORT-V200.md)。
-- **主要上游与历史参考项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
+- **主要移植来源与历史参考项目**的链接、版本与许可：见本页开头和 [NOTICE.md](NOTICE.md)。
 - 整体许可 **GPL-3.0-only**；组件清单、旧 MIT 声明、字体 OFL 与第三方 LUT 说明：
   [LICENSE.md](LICENSE.md)、[licenses/](licenses/)。
 - 随包 `lut/*.bin` 来自 YN-error/a7r3-toolkit ← dino2048/ZV-E10-Custom-LUT，GPL-3.0；

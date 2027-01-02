@@ -132,8 +132,8 @@ helper、完整风险与恢复指南以及离线测试。真实相机的 Flash/W
 
 ## 参考
 
-- [上游固化指南（`feat-r3a固化` 的 ONE-CLICK-PERSIST.md）](https://github.com/1219864497a-tech/A7R3A-expanded-menu/blob/feat-r3a%E5%9B%BA%E5%8C%96/docs/ONE-CLICK-PERSIST.md)：
-  流程与风险顺序参考；上游默认是 **ABI 3**，产物、哈希和 loader 不能与本包 ABI 2 混用。
+- [早期 A7R3A 固化流程参考（`feat-r3a固化` 的 ONE-CLICK-PERSIST.md）](https://github.com/1219864497a-tech/A7R3A-expanded-menu/blob/feat-r3a%E5%9B%BA%E5%8C%96/docs/ONE-CLICK-PERSIST.md)：
+  流程与风险顺序参考；该参考分支默认是 **ABI 3**，产物、哈希和 loader 不能与本包 ABI 2 混用。
 - [V2 可选固化指南（本仓库）](PERSIST-GUIDE.md)：包含 V2.22fix 载荷冷启动、V2.21 历史
   安装记录、`ARMED_RC=13` / `ARMED_RC=12` 历史失败现场与安全恢复步骤。
 - 2026-12-30 V2.22fix 载荷冷启动记录见可选固化包内的

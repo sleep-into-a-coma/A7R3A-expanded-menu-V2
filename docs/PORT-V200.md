@@ -12,11 +12,11 @@
 | 角色 | 项目 | 引用 | 许可 |
 |---|---|---|---|
 | 核心菜单/功能上游 | [Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu) | `v3.2-5-g1e1b18d`，commit `1e1b18d3556dff0d730a133c505e3ec34f4ec63d`（2026-12-15） | GPL-3.0 |
-| A7R3A 移植上游 | [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu) | 标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`（2026-12-12） | GPL-3.0 |
+| A7R3A 早期移植参考 | [1219864497a-tech/A7R3A-expanded-menu](https://github.com/1219864497a-tech/A7R3A-expanded-menu) | 标签 `V1.80`，commit `f026721553eaf3b7159a0389c43afd885fa220d2`（2026-12-12） | GPL-3.0 |
 
 V2.00 将上游 v3.2 的原生 Tab7 菜单与功能移植到 R3A，同时沿用 A7R3A V1.80 的
 R3A 偏移表、RAM 注入链路、驱动自动化，以及 LUT/WiFi/B门/STAPLE/LUT 浮窗等
-R3A 侧基础。两个上游的版本、版权与许可都在根目录 [NOTICE.md](../NOTICE.md)
+R3A 侧基础。两个项目的版本、版权与许可都在根目录 [NOTICE.md](../NOTICE.md)
 中明确标注。
 
 ## 2. 本版做了什么

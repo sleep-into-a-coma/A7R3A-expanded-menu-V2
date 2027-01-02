@@ -1,4 +1,4 @@
-# NOTICE — 主要上游、历史参考与第三方声明
+# NOTICE — 主要移植来源、历史参考与第三方声明
 
 A7R3A 拓展菜单 V2.25 是一个**独立、非官方**的第三方开源项目，面向
 ILCE-7RM3A（fw 1.00 / build `37161_01.2021032401`），只写入运行内存，不修改
@@ -8,9 +8,11 @@ Sony 固件。本仓库与 Sony、所列项目均无从属或背书关系。
 整体许可：GNU GPL v3（见 [LICENSE](LICENSE)）；原 A7R3A 移植代码中的 MIT
 许可与字体授权见 [LICENSE.md](LICENSE.md) 和 `licenses/`。
 
-## 主要上游与历史参考
+## 主要移植来源与历史参考
 
-### 1. 主要上游：A7R3 核心菜单与功能
+各功能的代码来源、机型改动和独立实现见[功能来源与二次开发指南](docs/FEATURE-ORIGINS.md)。
+
+### 1. 主要移植来源 A7R3 核心菜单与功能
 
 - 项目：[Kevin2651486613/a7r3-ram-extension-menu](https://github.com/Kevin2651486613/a7r3-ram-extension-menu)
 - 版本/提交：`v3.7.3`，commit
